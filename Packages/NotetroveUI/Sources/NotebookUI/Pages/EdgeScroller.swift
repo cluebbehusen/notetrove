@@ -59,6 +59,8 @@ final class EdgeScroller {
     }
 
     @objc private func step(_ link: CADisplayLink) {
+        // The notebook can be closed while the pen is down.
+        guard scrollView.window != nil else { return stop() }
         let inset = scrollView.adjustedContentInset
         let last = max(scrollView.contentSize.height + inset.bottom - scrollView.bounds.height, -inset.top)
         let way = speed * (link.targetTimestamp - link.timestamp)

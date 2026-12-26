@@ -83,11 +83,7 @@ final class LassoController {
         case .cancelled:
             way = []
             line.path = nil
-            if let selection, drag != nil {
-                drag?.distance = .zero
-                drag?.page = selection.page
-                finishMoving()
-            }
+            cancelMoving()
         }
     }
 
@@ -182,7 +178,12 @@ final class LassoController {
 
     /// Follows changes of the page that come from somewhere else, such as undo.
     func refresh() {
-        guard let selection, drag == nil else { return }
+        guard let selection else { return }
+        if drag != nil {
+            // Someone can undo with the keyboard while the pen still holds the strokes.
+            if pages.session.pages[selection.page.page]?.loaded?.revision != selection.revision { cancelMoving() }
+            return
+        }
         guard pages.pageViews[selection.page.page] === selection.page,
             let loaded = pages.session.pages[selection.page.page]?.loaded
         else { return deselect() }
@@ -216,6 +217,7 @@ final class LassoController {
     private func beginMoving(_ selection: Selection, at point: CGPoint) {
         let new = Drag(start: point, page: selection.page)
         drag = new
+        drawnPage = nil
         pages.heldPage = selection.page.page
         showFrame()
         guard let loaded = pages.session.pages[selection.page.page]?.loaded else { return }
@@ -267,30 +269,31 @@ final class LassoController {
         drag?.distance = distance
     }
 
+    /// Everything goes back to where it was. What the pen does until it is lifted has no effect.
+    private func cancelMoving() {
+        guard drag != nil else { return }
+        drag?.distance = .zero
+        finishMoving()
+    }
+
     private func finishMoving() {
         guard let selection, let drag else { return }
         self.drag = nil
         penPosition = nil
         scroller.stop()
         pages.heldPage = nil
-        if drag.page !== selection.page, let strokes = transfer(selection, to: drag.page, by: drag.distance) {
-            showAfterMoving(on: drag.page)
-            selection.page.hide([])
-            select(strokes, on: drag.page)
-            return
-        }
-        let distance = drag.distance
-        if distance != .zero, drag.page === selection.page {
-            let scale = selection.page.placeScale
-            change(selection) { stroke in
-                var stroke = stroke
-                let move = PageTransform.translation(x: distance.x / scale, y: distance.y / scale)
-                stroke.transform = stroke.transform.followed(by: move)
-                return [stroke]
+        var (page, strokes) = (selection.page, selection.strokes)
+        let place = place(of: selection, on: drag.page, movedBy: drag.distance)
+        if drag.distance != .zero, staysInSight(selection, at: place, on: drag.page) {
+            if drag.page === selection.page {
+                change(selection) { [$0.moved(by: place)] }
+            } else if let moved = transfer(selection, to: drag.page, at: place) {
+                (page, strokes) = (drag.page, moved)
+                selection.page.hide([])
             }
         }
-        showAfterMoving(on: selection.page)
-        select(selection.strokes, on: selection.page)
+        showAfterMoving(on: page)
+        select(strokes, on: page)
     }
 
     /// The page shows the strokes at their new place in the same frame in which the floating ones disappear.
@@ -302,23 +305,41 @@ final class LassoController {
         }
     }
 
-    /// Moves the strokes to another page, and returns them. `nil` if that isn't possible.
+    /// Leads from where the strokes are on their page to where they were dragged on this or another one.
     ///
     /// They look the same as while they were dragged, also if the other page is shown smaller.
-    private func transfer(_ selection: Selection, to target: PageView, by distance: CGPoint) -> Set<StrokeID>? {
-        guard let source = pages.session.pages[selection.page.page]?.loaded,
-            let page = pages.session.pages[target.page]?.loaded
-        else { return nil }
+    private func place(of selection: Selection, on page: PageView, movedBy distance: CGPoint) -> PageTransform {
         let corner = selection.page.convert(CGPoint.zero, to: pages.content)
-        let origin = target.convert(CGPoint(x: corner.x + distance.x, y: corner.y + distance.y), from: pages.content)
-        let scale = selection.page.placeScale / target.placeScale
-        let place = PageTransform(a: scale, b: 0, c: 0, d: scale, e: origin.x, f: origin.y)
-        let transfer = InkTransfer(of: selection.strokes, from: source, to: page) { stroke in
-            var stroke = stroke
-            stroke.transform = stroke.transform.followed(by: place)
-            return stroke
+        let origin = page.convert(CGPoint(x: corner.x + distance.x, y: corner.y + distance.y), from: pages.content)
+        let scale = selection.page.placeScale / page.placeScale
+        return PageTransform(a: scale, b: 0, c: 0, d: scale, e: origin.x, f: origin.y)
+    }
+
+    /// Whether at least one stroke can still be seen on the page. The middle of a selection can be empty.
+    private func staysInSight(_ selection: Selection, at place: PageTransform, on page: PageView) -> Bool {
+        guard let loaded = pages.session.pages[selection.page.page]?.loaded else { return false }
+        return loaded.editableLayers.flatMap(\.strokes).contains { stroke in
+            guard selection.strokes.contains(stroke.id), let bounds = StrokeTrace(stroke).bounds else { return false }
+            let corner = place.applied(to: PagePoint(x: bounds.x, y: bounds.y))
+            let size = CGSize(width: bounds.width * place.a, height: bounds.height * place.d)
+            return page.bounds.insetBy(dx: 4, dy: 4).intersects(
+                CGRect(origin: CGPoint(x: corner.x, y: corner.y), size: size)
+            )
         }
-        guard let transfer, pages.session.perform(transfer.change) else { return nil }
+    }
+
+    /// Moves the strokes to another page, and returns them. `nil` if that isn't possible.
+    private func transfer(_ selection: Selection, to target: PageView, at place: PageTransform) -> Set<StrokeID>? {
+        guard let source = pages.session.pages[selection.page.page]?.loaded,
+            let page = pages.session.pages[target.page]?.loaded,
+            let transfer = InkTransfer(
+                of: selection.strokes,
+                from: source,
+                to: page,
+                place: { $0.moved(by: place) }
+            ),
+            pages.session.perform(transfer.change)
+        else { return nil }
         pages.show(selection.page.page)
         pages.show(target.page)
         return transfer.strokes
@@ -365,5 +386,13 @@ final class LassoController {
         }
         pages.session.perform(.ink(selection.page.page, changes))
         pages.show(selection.page.page)
+    }
+}
+
+extension Stroke {
+    fileprivate func moved(by place: PageTransform) -> Stroke {
+        var stroke = self
+        stroke.transform = stroke.transform.followed(by: place)
+        return stroke
     }
 }

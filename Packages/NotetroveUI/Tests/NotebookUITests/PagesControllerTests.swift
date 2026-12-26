@@ -54,9 +54,9 @@ import UIKit
     }
 
     @discardableResult
-    private func write(_ number: UInt32, y: Double, in pages: PagesController, page: Int = 0) throws -> Stroke {
-        let id = pages.session.pageList.pages[page]
-        let points = [StrokePoint(x: 100, y: y, width: 4), StrokePoint(x: 300, y: y, width: 4)]
+    private func write(_ number: UInt32, x: Double = 100, y: Double, in pages: PagesController) throws -> Stroke {
+        let id = pages.session.pageList.pages[0]
+        let points = [StrokePoint(x: x, y: y, width: 4), StrokePoint(x: x + 200, y: y, width: 4)]
         let stroke = try #require(Stroke(id: StrokeID(value: number), ink: .pen, color: .black, points: points))
         let layer = try #require(pages.session.pages[id]?.loaded?.layer(forHighlights: false))
         #expect(pages.session.perform(.ink(id, [.adding(stroke, to: layer)])))
@@ -159,6 +159,41 @@ import UIKit
         let middle = stroke.transform.applied(to: PagePoint(x: 200, y: 200))
         #expect(abs(middle.x) < 0.01)
         #expect(abs(middle.y - 100) < 0.01)
+    }
+
+    /// Two strokes far apart, and the middle between them in the opposite corner.
+    @Test func aMoveNeverTakesEverythingOutOfSight() async throws {
+        let pages = try await pages()
+        let lines = [try write(1, y: 100, in: pages), try write(2, x: 350, y: 700, in: pages)]
+        pages.lasso.pen(.began, [try place(5, 5, in: pages)])
+        pages.lasso.pen(
+            .moved,
+            [try place(600, 5, in: pages), try place(600, 780, in: pages), try place(5, 780, in: pages)]
+        )
+        pages.lasso.pen(.ended, [])
+        pages.lasso.pen(.began, [try place(325, 400, in: pages)])
+        pages.lasso.pen(.moved, [try place(620, 0, in: pages)])
+        pages.lasso.pen(.ended, [])
+        #expect(try strokes(on: 0, in: pages) == lines)
+    }
+
+    /// Someone undoes with the keyboard while the pen still holds the stroke.
+    @Test func anUndoEndsTheMove() async throws {
+        let pages = try await pages()
+        try write(1, y: 200, in: pages)
+        let start = try place(200, 200, in: pages)
+        for phase in [PenGesture.Phase.began, .ended, .began] {
+            pages.lasso.pen(phase, [start])
+        }
+        pages.lasso.pen(.moved, [try place(300, 300, in: pages)])
+        await pages.session.undo()
+        pages.lasso.refresh()
+        #expect(pages.heldPage == nil)
+        #expect(pages.editor.selection == nil)
+        // What the pen still does has no effect.
+        pages.lasso.pen(.moved, [try place(100, 100, in: pages)])
+        pages.lasso.pen(.ended, [try place(100, 100, in: pages)])
+        #expect(try strokes(on: 0, in: pages).isEmpty)
     }
 
     @Test func aCancelledMoveChangesNothing() async throws {
