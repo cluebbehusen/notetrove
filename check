@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs every check that a pull request has to pass.
+set -eu
+cd "$(dirname "$0")"
+
+echo "Formatting"
+swift format lint --strict --parallel --recursive Packages
+
+echo "Lint"
+scripts/swiftlint lint --strict --quiet
+
+echo "Tests"
+swift test --package-path Packages/Notetrove --enable-code-coverage
+
+echo "Coverage"
+scripts/coverage "$(swift test --package-path Packages/Notetrove --show-codecov-path)"
