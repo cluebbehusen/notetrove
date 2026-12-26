@@ -1,6 +1,8 @@
-// To run the app on a device, create Local.xcconfig next to this file with your team:
+// To run the app on a device, create Local.xcconfig next to this file with your team. An identifier belongs to one team,
+// so choose your own. The container in iCloud Drive is named after it. For the Files app to show that container, its name
+// has to be changed in Info.plist too, because Xcode doesn't fill in the names of keys there.
 //     DEVELOPMENT_TEAM = ABCDE12345
-#include? "Local.xcconfig"
+//     PRODUCT_BUNDLE_IDENTIFIER = com.example.notetrove
 
 PRODUCT_NAME = Notetrove
 PRODUCT_BUNDLE_IDENTIFIER = app.notetrove
@@ -29,3 +31,6 @@ INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+CODE_SIGN_ENTITLEMENTS = Config/Notetrove.entitlements
+
+#include? "Local.xcconfig"

@@ -88,4 +88,16 @@ import Testing
         #expect(try one.ids(on: second) == [5])
         #expect(one.notes == [.editedAfterDeletion(second)])
     }
+
+    @Test func aReportedChangeDoesNotSendWhatIsBeingWritten() async throws {
+        let one = try await setting.session("one")
+        let two = try await setting.session("two")
+        try one.write(try stroke(1))
+        await one.exchange()
+        await two.exchangeIfIdle()
+        #expect(try two.ids() == [1])
+        try two.write(try stroke(2, x: 400))
+        await two.exchangeIfIdle()
+        #expect(two.hasUnsavedChanges)
+    }
 }

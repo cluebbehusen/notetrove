@@ -29,7 +29,7 @@ public actor PrivateCopy {
 
     init(at folder: URL, files: PackageFolder) throws(StoreError) {
         self.files = files
-        history = PageHistory(url: folder.appending(path: "history"))
+        history = PageHistory(ofCopyIn: folder)
         unsentMark = folder.appending(path: "unsent")
         let versions: NotebookVersions
         do {

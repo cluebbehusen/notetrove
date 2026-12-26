@@ -5,6 +5,9 @@ struct SettingsView: View {
     let app: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var isChoosingFolder = false
+    @State private var isAskingToMove = false
+    /// `nil` if they can't be counted.
+    @State private var notebooksOnDevice: Int? = 0
 
     var body: some View {
         @Bindable var settings = app.settings
@@ -71,16 +74,58 @@ struct SettingsView: View {
     private var library: some View {
         Section {
             LabeledContent("Location", value: app.library.placeName)
-            Button("Choose Another Folder…") { isChoosingFolder = true }
-            if !app.library.place.isDefault {
-                Button("Use This iPad") { Task { await app.useDefaultLibrary() } }
+            if app.library.place.kind != .cloud, app.folder.cloud.isAvailable {
+                Button("Use iCloud Drive") {
+                    if notebooksOnDevice == 0 { useCloud(movingNotebooks: false) } else { isAskingToMove = true }
+                }
             }
+            if app.library.place.kind == .cloud, notebooksOnDevice != 0 {
+                Button("Move \(notebookCount) from This iPad") { useCloud(movingNotebooks: true) }
+            }
+            if app.library.place.kind != .device {
+                Button("Use This iPad") { Task { await app.useDevice() } }
+            }
+            Button("Choose Another Folder…") { isChoosingFolder = true }
         } header: {
             Text("Library")
         } footer: {
-            Text(
-                "Notebooks are ordinary files in this folder. A folder in iCloud Drive or of another service keeps them in step with your other devices."
-            )
+            Text(explanation)
         }
+        .task(id: app.library.place.url) { notebooksOnDevice = await app.folder.notebooksOnDevice() }
+        .confirmationDialog(
+            "Move \(notebookCount) to iCloud Drive?",
+            isPresented: $isAskingToMove,
+            titleVisibility: .visible
+        ) {
+            Button("Move to iCloud Drive") { useCloud(movingNotebooks: true) }
+            Button("Leave on This iPad") { useCloud(movingNotebooks: false) }
+        } message: {
+            Text("The app shows one place at a time. Notebooks that you leave stay on this iPad.")
+        }
+    }
+
+    private var notebookCount: String {
+        switch notebooksOnDevice {
+        case nil: "Notebooks"
+        case 1?: "1 Notebook"
+        case let count?: "\(count) Notebooks"
+        }
+    }
+
+    private var explanation: String {
+        switch app.library.place.kind {
+        case .cloud: "Your notebooks are ordinary files in the folder Notetrove in iCloud Drive."
+        case .device where !app.folder.cloud.isAvailable:
+            "Your notebooks are ordinary files on this iPad. To keep them in iCloud Drive, turn it on for Notetrove in the iPad’s settings."
+        case .device:
+            "Your notebooks are ordinary files on this iPad. In iCloud Drive, your other devices have them too."
+        case .chosen: "Your notebooks are ordinary files in this folder."
+        }
+    }
+
+    /// The settings close, because moving covers the whole app.
+    private func useCloud(movingNotebooks: Bool) {
+        dismiss()
+        Task { await app.useCloud(movingNotebooks: movingNotebooks) }
     }
 }

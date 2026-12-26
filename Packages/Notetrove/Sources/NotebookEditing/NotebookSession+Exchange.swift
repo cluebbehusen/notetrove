@@ -36,6 +36,12 @@ extension NotebookSession {
         }
     }
 
+    /// Gets what others have changed. While something is waiting here, the next regular exchange does that.
+    public func exchangeIfIdle() async {
+        guard !isWaitingToSync, !hasUnsavedChanges else { return }
+        await exchange()
+    }
+
     /// Saves, and then exchanges the notebook with the library.
     public func exchange() async {
         guard !isPenDown else { return }

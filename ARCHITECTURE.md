@@ -25,6 +25,24 @@ The first five are in `Packages/Notetrove` and are tested on a Mac without a sim
 4. One second after the last change, the changed pages are saved into the private copy.
 5. The private copy is then exchanged with the library: when a notebook is opened or closed, when someone leaves the app, when the library reports a change, and every twelve seconds while something is waiting.
 
+## Where the library is
+
+The library is in iCloud Drive, in the app's folder on this iPad, or in a folder that someone has chosen (`LibraryFolder`). Until someone chooses, it is iCloud Drive if the iPad is signed in and has no notebooks yet. If there are notebooks on the iPad, the app asks whether to move them. When iCloud Drive is turned off, the app shows the notebooks on the iPad, says why, and returns to iCloud Drive when it is back.
+
+`Library.move` moves one notebook to another library:
+
+1. An exchange brings everything into the private copy.
+2. The whole package is copied, including files that the app doesn't know. It gets its name when it is complete.
+3. An exchange between the private copy and the new place shows that everything has arrived.
+4. The private copy is handed over with its history.
+5. The original goes to the trash.
+
+If a step fails, the original stays, and moving it again continues with the copy that is already there.
+
+A folder doesn't always contain or report files that iCloud hasn't downloaded yet, so a metadata query looks for them and asks for their download (`CloudQuery`). The rest of the app treats iCloud Drive like any other folder.
+
+The simulator has no iCloud Drive. In debug builds, the launch argument `-usesLocalFolderAsCloud YES` puts an ordinary folder in its place.
+
 ## Private copies
 
 The app never edits the files in the library directly. A sync service can replace them at any time, bring back an old version without a word, or deliver only some of them. Each device therefore has a private copy of every notebook that it has opened.

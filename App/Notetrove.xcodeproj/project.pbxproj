@@ -201,6 +201,7 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000007 /* Config */;
 			baseConfigurationReferenceRelativePath = App.xcconfig;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
 				INFOPLIST_FILE = "";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				PRODUCT_BUNDLE_IDENTIFIER = app.notetrove.uitests;
@@ -214,6 +215,7 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000007 /* Config */;
 			baseConfigurationReferenceRelativePath = App.xcconfig;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
 				INFOPLIST_FILE = "";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				PRODUCT_BUNDLE_IDENTIFIER = app.notetrove.uitests;
