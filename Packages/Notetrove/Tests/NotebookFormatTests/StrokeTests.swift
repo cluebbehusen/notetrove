@@ -131,6 +131,24 @@ import Testing
         #expect(stroke.fields["ext"] == nil)
     }
 
+    @Test func aCopyDiffersOnlyInItsID() throws {
+        let original = try stroke(StrokePoint(x: 0, y: 0, width: 1))
+        let copy = original.copy(as: StrokeID(value: 8))
+        #expect(copy.id == StrokeID(value: 8))
+        #expect(copy.fields["id"] == "00000008")
+        #expect(copy.copy(as: id) == original)
+    }
+
+    @Test func storesWhatOnlyPencilKitNeeds() throws {
+        var stroke = try stroke(StrokePoint(x: 0, y: 0, width: 1))
+        #expect(stroke.pencilKitExtension == nil)
+        stroke.setPencilKitExtension(["sizeW": 5], renderState: "a")
+        #expect(stroke.fields["ext"] == ["com.apple.pencilkit": ["sizeW": 5, "renderState": "a"]])
+        #expect(stroke.pencilKitExtension == ["sizeW": 5, "renderState": "a"])
+        stroke.setPencilKitExtension([:], renderState: nil)
+        #expect(stroke.fields["ext"] == nil)
+    }
+
     @Test func anUnknownInkLooksLikeAPen() throws {
         var fields = try stroke(StrokePoint(x: 0, y: 0, width: 1)).fields
         fields["ink"] = "charcoal"

@@ -59,13 +59,27 @@ let package = Package(
     ]
 )
 
+// These need functions and frameworks that only exist on Apple's systems.
 #if !os(Linux)
-    package.products.append(.library(name: "NotebookStore", targets: ["NotebookStore"]))
+    package.products += [
+        .library(name: "NotebookStore", targets: ["NotebookStore"]),
+        .library(name: "NotebookRender", targets: ["NotebookRender"]),
+    ]
     package.targets += [
         .target(name: "NotebookStore", dependencies: ["NotebookFormat"], swiftSettings: settings),
         .testTarget(
             name: "NotebookStoreTests",
             dependencies: ["NotebookStore", "NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
+        .target(
+            name: "NotebookRender",
+            dependencies: ["NotebookFormat", "NotebookGeometry"],
+            swiftSettings: settings
+        ),
+        .testTarget(
+            name: "NotebookRenderTests",
+            dependencies: ["NotebookRender", "NotebookFormat"],
             swiftSettings: settings
         ),
     ]

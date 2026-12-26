@@ -38,6 +38,8 @@ private func contents(_ items: JSONValue...) -> PageContents {
         let unknown = item(2, ["type": "hologram", "frame": [1, 2, 3, 4]])
         let group = item(3, ["type": "group", "items": [layer, unknown]])
         let page = contents(item(4, ["type": "ink", "strokes": []]), group)
+        #expect(page.width == 600)
+        #expect(page.height == 800)
         #expect(page.damage.isEmpty)
         guard case .ink(let notes) = page.items[0], case .group(let members) = page.items[1],
             case .ink(let highlights) = members[0]
