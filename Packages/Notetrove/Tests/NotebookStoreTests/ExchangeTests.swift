@@ -13,6 +13,62 @@ private let overlapping = stroke(12, x: 105, y: 105)
 private let time = "2026-12-26T12:00:00Z"
 
 @Suite struct ExchangeTests {
+    /// Someone moves the notebook in a file manager while it is exchanged. There must not be two of them afterwards.
+    @Test func aMovedNotebookIsNotMadeAgain() async throws {
+        let test = try TestFolder()
+        let copy = try test.privateCopy(of: notebook(1))
+        let shared = try test.putNotebook(notebook(1))
+        let moved = PackageFolder(test.url.appending(path: "moved"))
+        let moving = InterruptingFiles(files: shared) {
+            if FileManager.default.fileExists(atPath: shared.url.path) {
+                try FileManager.default.moveItem(at: shared.url, to: moved.url)
+            }
+        }
+        try await copy.edit { $0.write(stroke(10, x: 100, y: 100), on: .numbered(1), by: "a") }
+        await #expect(throws: StoreError.sharedNotebookIsGone) { try await copy.exchange(with: moving) }
+        #expect(!FileManager.default.fileExists(atPath: shared.url.path))
+        #expect(await copy.hasUnsentChanges)
+        _ = try await copy.exchange(with: moved)
+        #expect(try await moved.strokeIDs.count == 1)
+    }
+
+    /// Another notebook can have been put in the place of this one, and arrives file by file.
+    @Test func aNotebookWithoutItsPageListIsLeftAlone() async throws {
+        let test = try TestFolder()
+        let copy = try test.privateCopy(of: notebook(1))
+        let shared = try test.putNotebook(notebook(1))
+        let list = shared.url.appending(path: "notebook.json")
+        let contents = try Data(contentsOf: list)
+        try FileManager.default.removeItem(at: list)
+        try await copy.edit { $0.write(stroke(10, x: 100, y: 100), on: .numbered(1), by: "a") }
+        await #expect(throws: StoreError.file(.notDownloaded("notebook.json"))) {
+            try await copy.exchange(with: shared)
+        }
+        #expect(try await shared.strokeIDs.isEmpty)
+        #expect(await copy.hasUnsentChanges)
+        try contents.write(to: list)
+        _ = try await copy.exchange(with: shared)
+        #expect(try await shared.strokeIDs.count == 1)
+    }
+
+    /// A sync service keeps both versions of a page. Merging them can add a page, and someone has to hear about that.
+    @Test func mergingAConflictOfTheSyncServiceIsReported() async throws {
+        let test = try TestFolder()
+        var current = notebook(1)
+        current.write(stroke(10, x: 100, y: 100), on: .numbered(1), by: "a")
+        let copy = try test.privateCopy(of: current)
+        let shared = try test.putNotebook(current)
+        var conflict = notebook(1)
+        conflict.write(stroke(11, x: 101, y: 101), on: .numbered(1), by: "b")
+        let other = try #require(conflict.pages[.numbered(1)])
+        try test.put(DocumentFile.write(other), "shared/pages/\(other.id) (conflicted copy).json.gz")
+        let report = try await copy.exchange(with: shared)
+        #expect(await copy.pageList.pages.count == 2)
+        #expect(report.notes.contains { if case .keptBoth = $0 { true } else { false } })
+        #expect(report.notes.count == 1)
+        #expect(try await copy.exchange(with: shared).notes.isEmpty)
+    }
+
     private let test: TestFolder
 
     init() throws {
@@ -185,10 +241,10 @@ private let time = "2026-12-26T12:00:00Z"
         let shared = try test.putNotebook(notebook(1))
         try test.put([], "shared/notebook.json")
         try await copy.edit { $0.write(left, on: first, by: "a") }
-        let result = try await copy.exchange(with: shared)
-        #expect(result.problems.map(\.name) == ["notebook.json"])
+        await #expect(throws: StoreError.unreadablePageList(.empty)) { try await copy.exchange(with: shared) }
         #expect(try test.bytes("shared/notebook.json").isEmpty)
-        #expect(try DocumentFile.readPage(test.bytes("shared/pages/\(first).json.gz")).strokes.count == 1)
+        #expect(try await shared.strokeIDs.isEmpty)
+        #expect(await copy.hasUnsentChanges)
     }
 
     @Test func aNotebookThatIsGoneIsNotWrittenAgain() async throws {

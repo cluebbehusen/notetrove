@@ -92,7 +92,9 @@ private let time = "2026-12-26T12:00:00Z"
             } else {
                 do {
                     _ = try await copies[device].exchange(with: UnreliableFiles(cloud: cloud, device: device))
-                } catch StoreError.keepsChanging, StoreError.sharedNotebookIsGone {
+                } catch StoreError.keepsChanging, StoreError.sharedNotebookIsGone,
+                    StoreError.file(.notDownloaded("notebook.json"))
+                {
                     continue
                 }
             }

@@ -27,19 +27,20 @@ struct SideMerge {
         pageList: PageList
     ) throws(DifferentNotebooksError) -> (Notebook, notes: [MergeNote]) {
         let unchanged = unchanged
-        let mine = try Self.notebook(from: mine, myPages, pageList: pageList, unchanged: unchanged)
-        let theirs = try Self.notebook(from: theirs, theirPages, pageList: pageList, unchanged: unchanged)
+        let (mine, myNotes) = try Self.notebook(from: mine, myPages, pageList: pageList, unchanged: unchanged)
+        let (theirs, theirNotes) = try Self.notebook(from: theirs, theirPages, pageList: pageList, unchanged: unchanged)
         let (merged, notes) = try mine.merged(with: theirs, unchanged: unchanged)
-        return (merged, notes)
+        return (merged, (myNotes + theirNotes).filter { !notes.contains($0) } + notes)
     }
 
-    /// One notebook from all versions of one side. More than one version of a document is rare.
+    /// One notebook from all versions of one side. More than one version of a document is rare. A sync service that has
+    /// noticed a conflict keeps both, and then this is where they are merged.
     static func notebook(
         from versions: NotebookVersions,
         _ loaded: [FileEntry: Page],
         pageList: PageList,
         unchanged: [PageHeader] = []
-    ) throws(DifferentNotebooksError) -> Notebook {
+    ) throws(DifferentNotebooksError) -> (Notebook, notes: [MergeNote]) {
         var result = Notebook(pageList: versions.pageLists.first?.pageList ?? pageList, pages: [:])
         var others: [Notebook] = []
         for version in changed(in: versions, unchanged: unchanged) {
@@ -51,9 +52,13 @@ struct SideMerge {
             }
         }
         others += versions.pageLists.dropFirst().map { Notebook(pageList: $0.pageList, pages: [:]) }
+        var notes: [MergeNote] = []
         for other in others {
-            result = try result.merged(with: other, unchanged: unchanged).0
+            let (merged, new) = try result.merged(with: other, unchanged: unchanged)
+            result = merged
+            // Only a few pages are looked at here, so the others aren't missing.
+            notes += new.filter { if case .missing = $0 { false } else { !notes.contains($0) } }
         }
-        return result
+        return (result, notes)
     }
 }

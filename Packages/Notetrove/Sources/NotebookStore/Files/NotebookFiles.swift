@@ -10,11 +10,28 @@ public protocol NotebookFiles: Sendable {
     /// Fails with `changed` if the file is no longer the one in `entry`.
     func read(_ entry: FileEntry) async throws(FileError) -> [UInt8]
 
+    /// The same for several files, in the same order. Asking for access takes longer than reading a page.
+    func read(_ entries: [FileEntry]) async -> [Result<[UInt8], FileError>]
+
     /// Copies a file that can be too large to be read into memory.
     func copy(_ entry: FileEntry, to url: URL) async throws(FileError)
 
     /// Makes the changes in order and stops at the first that fails.
     func apply(_ changes: [FileChange]) async throws(FileError)
+}
+
+extension NotebookFiles {
+    public func read(_ entries: [FileEntry]) async -> [Result<[UInt8], FileError>] {
+        var results: [Result<[UInt8], FileError>] = []
+        for entry in entries {
+            do {
+                results.append(.success(try await read(entry)))
+            } catch {
+                results.append(.failure(error))
+            }
+        }
+        return results
+    }
 }
 
 /// A file as it was found.

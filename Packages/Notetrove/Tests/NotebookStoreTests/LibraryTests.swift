@@ -9,37 +9,13 @@ private let first = PageID.numbered(1)
 private let left = stroke(10, x: 100, y: 100)
 private let right = stroke(11, x: 300, y: 100)
 
-@Suite struct LibraryTests {
-    private let test: TestFolder
-    private let location: FolderLocation
-    private let library: Library
-    private let mechanics = NotebookReference(title: "Mechanics", folder: "Physics")
+@Suite struct LibraryTests: LibraryTesting {
+    let test: TestFolder
+    let location: FolderLocation
+    let library: Library
 
     init() throws {
-        test = try TestFolder()
-        let root = test.url.appending(path: "Library")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        location = FolderLocation(root)
-        library = Library(location, privateCopies: test.url.appending(path: "Private"))
-    }
-
-    /// The library of another device that shares the folder.
-    private var otherLibrary: Library {
-        Library(location, privateCopies: test.url.appending(path: "Other"))
-    }
-
-    private func createMechanics() async throws -> OpenNotebook {
-        try await location.addFolder("Physics")
-        return try await library.create(notebook(1, 2), as: mechanics)
-    }
-
-    private func write(_ stroke: JSONValue, in notebook: OpenNotebook) async throws {
-        let device = notebook.device
-        try await notebook.copy.edit { $0.write(stroke, on: first, by: device) }
-    }
-
-    private func exchange(_ notebook: OpenNotebook, _ reference: NotebookReference) async throws {
-        _ = try await notebook.copy.exchange(with: location.files(of: reference))
+        (test, location, library) = try Self.setUp()
     }
 
     @Test func listsFoldersAndNotebooks() async throws {
@@ -102,33 +78,6 @@ private let right = stroke(11, x: 300, y: 100)
         // The private copy hasn't been opened since, but it is better than nothing.
         try test.put([], "Library/\(mechanics.path)/notebook.json")
         #expect(try await library.preview(of: mechanics).strokeCount == 0)
-    }
-
-    /// A page list that is damaged, or that has arrived only in part, must not lock anyone out of their own writing.
-    @Test func aDamagedPageListInTheLibraryDoesNotPreventOpening() async throws {
-        await library.close(try await createMechanics())
-        let list = test.url.appending(path: "Library/\(mechanics.path)/notebook.json")
-        let original = try Data(contentsOf: list)
-        try test.put([], "Library/\(mechanics.path)/notebook.json")
-
-        let notebook = try await library.openNotebook(mechanics)
-        try await write(left, in: notebook)
-        do {
-            let report = try await library.exchange(notebook)
-            #expect(!report.problems.isEmpty)
-        } catch {
-            #expect(error as? StoreError == .unreadablePageList(.empty))
-        }
-        #expect(try Data(contentsOf: list).isEmpty)
-        #expect(try await library.unsentNotebooks() == [mechanics])
-        await #expect(throws: StoreError.unreadablePageList(.empty)) {
-            try await otherLibrary.openNotebook(mechanics)
-        }
-
-        try original.write(to: list)
-        _ = try await library.exchange(notebook)
-        #expect(try await library.unsentNotebooks().isEmpty)
-        #expect(try await otherLibrary.openNotebook(mechanics).copy.notebook.strokeIDs.count == 1)
     }
 
     private func modified(_ reference: NotebookReference) async throws -> Date {
@@ -281,36 +230,6 @@ private let right = stroke(11, x: 300, y: 100)
         let renewed = try await library.renewDevice(of: notebook)
         #expect(renewed.device != notebook.device)
         #expect(try await library.openNotebook(mechanics).device == renewed.device)
-    }
-
-    @Test func cleaningUpKeepsWhatIsUnsentOrInUse() async throws {
-        let copies = PrivateCopies(url: test.url.appending(path: "Private"))
-        let used = try await createMechanics()
-        try await exchange(used, mechanics)
-        let old = NotebookReference(title: "Old")
-        let unsent = NotebookReference(title: "Unsent")
-        for reference in [old, unsent] {
-            var new = notebook(1)
-            new.pageList = PageList(id: NotebookID(), pages: [first])
-            let opened = try await library.create(new, as: reference)
-            if reference == unsent { try await write(left, in: opened) }
-            var record = try #require(try copies.records().first { $0.record.place == reference }).record
-            record.lastOpened = .distantPast
-            try copies.write(record, in: opened.folder)
-        }
-        try FileManager.default.createDirectory(
-            at: test.url.appending(path: "Private/unfinished/notebook"),
-            withIntermediateDirectories: true
-        )
-        try await library.cleanUp()
-        #expect(Set(try copies.records().map(\.record.place)) == [mechanics, unsent])
-        #expect(!FileManager.default.fileExists(atPath: test.url.appending(path: "Private/unfinished").path))
-    }
-
-    @Test func removesNotebooks() async throws {
-        _ = try await createMechanics()
-        try await location.remove(mechanics)
-        #expect(await !location.exists(mechanics))
     }
 
     @Test(.timeLimit(.minutes(1))) func reportsChangesOfOthers() async throws {

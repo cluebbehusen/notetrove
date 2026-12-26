@@ -72,11 +72,10 @@ struct PrivateCopies: Sendable {
         try FileManager.default.removeItem(at: folder)
     }
 
-    /// Removes copies that hold nothing unsent and haven't been opened for a while.
-    func removeUnused(now: Date = Date()) throws {
-        for (folder, record) in try records()
-        where now.timeIntervalSince(record.lastOpened) > Self.lifetime && !hasUnsentChanges(in: folder) {
-            try remove(folder)
+    /// Copies that hold nothing unsent and haven't been opened for a while.
+    func unused(now: Date = Date()) throws -> [(folder: URL, record: PrivateCopyRecord)] {
+        try records().filter { folder, record in
+            now.timeIntervalSince(record.lastOpened) > Self.lifetime && !hasUnsentChanges(in: folder)
         }
     }
 
