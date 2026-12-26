@@ -44,6 +44,19 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
 }
 
 @InkRendering @Suite struct PagePictureTests {
+    /// A page must not look empty if there is a PDF or an image behind it.
+    @Test func aBackgroundThatCannotBeDrawnIsMarked() throws {
+        let file = try #require(AssetName(String(repeating: "a", count: 64) + ".pdf"))
+        func image(_ background: Background) throws -> CGImage {
+            let page = Page(id: PageID(), width: 100, height: 100, background: background, items: [])
+            let whole = CGRect(x: 0, y: 0, width: 100, height: 100)
+            return try #require(PagePicture(page.contents).image(of: whole, scale: 1))
+        }
+        let empty = try image(Background())
+        let marked = try image(Background(asset: Background.Asset(file: file)))
+        #expect(empty.dataProvider?.data != marked.dataProvider?.data)
+    }
+
     @Test func drawsInkWhereItIs() throws {
         let page = picture([layer([try line(1, from: (20, 50), to: (80, 50))])])
         #expect(try color(page, x: 50, y: 50).allSatisfy { $0 < 40 })

@@ -103,15 +103,18 @@ extension NotebookSession {
         }
     }
 
-    /// Adds an empty page that looks like the one before it, or like any other if that one can't be read.
+    /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read.
     public func addPage(after page: PageID) {
         guard let index = pageList.pages.firstIndex(of: page) else { return }
         let model = pages[page]?.loaded ?? pageList.pages.lazy.compactMap { self.pages[$0]?.loaded }.first
         let size = PaperSize.usual(in: .current)
+        var background = model?.contents.background ?? .ruled
+        // A PDF or an image belongs to its own page.
+        background.asset = nil
         let new = Page.empty(
             width: model?.page.width ?? size.width,
             height: model?.page.height ?? size.height,
-            background: model?.contents.background ?? .ruled
+            background: background
         )
         perform(.insertPage(new, index: index + 1))
     }

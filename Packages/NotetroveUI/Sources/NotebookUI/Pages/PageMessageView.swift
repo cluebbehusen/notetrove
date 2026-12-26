@@ -1,4 +1,5 @@
 import NotebookEditing
+import NotebookFormat
 import SwiftUI
 import UIKit
 
@@ -7,6 +8,13 @@ final class PageMessageView: UIView {
     private let label = UILabel()
     private let symbol = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
+    /// For something that is good to know and doesn't keep anyone from writing.
+    private let caption = UILabel()
+
+    /// What the page says at the moment, for VoiceOver.
+    var text: String? {
+        isHidden ? nil : caption.text ?? label.text
+    }
 
     init() {
         super.init(frame: .zero)
@@ -22,11 +30,20 @@ final class PageMessageView: UIView {
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        caption.font = .preferredFont(forTextStyle: .footnote)
+        caption.textColor = UIColor(Theme.quietText)
+        caption.numberOfLines = 0
+        caption.textAlignment = .center
+        caption.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(caption)
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 180),
             stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.7),
             symbol.heightAnchor.constraint(equalToConstant: 32),
+            caption.centerXAnchor.constraint(equalTo: centerXAnchor),
+            caption.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16),
+            caption.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.8),
         ])
     }
 
@@ -37,10 +54,16 @@ final class PageMessageView: UIView {
 
     func show(_ presentation: PagePresentation?) {
         spinner.stopAnimating()
+        caption.text = nil
         switch presentation {
-        case .ready(let page):
+        case .ready(let page) where page.isEditable:
+            isHidden = page.contents.background.asset == nil
+            label.text = nil
+            symbol.image = nil
+            caption.text = "The PDF or image behind this page can’t be shown yet. It stays in the notebook."
+        case .ready:
             // Damaged parts are left out of the picture, so the page has to say so.
-            isHidden = page.isEditable
+            isHidden = false
             say("Part of this page is damaged. It can be read, but not changed.", symbol: "exclamationmark.triangle")
         case .missing:
             isHidden = false

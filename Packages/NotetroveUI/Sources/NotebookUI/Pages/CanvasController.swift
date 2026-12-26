@@ -170,7 +170,7 @@ extension CanvasController: PKCanvasViewDelegate {
         let page = target.page
         let isHighlight = stroke.ink.inkType == .marker
         let offset = CGPoint(x: target.point.x - start.x, y: target.point.y - start.y)
-        guard let layer = page.layer(forHighlights: isHighlight) ?? page.layers.last,
+        guard let layer = page.layer(forHighlights: isHighlight) ?? page.editableLayers.last,
             var new = Stroke(stroke, id: freeID(for: StrokeID(stroke.id), on: page), offset: offset)
         else { return nil }
         // The canvas has the scale of its own page, which another one doesn't have to share.

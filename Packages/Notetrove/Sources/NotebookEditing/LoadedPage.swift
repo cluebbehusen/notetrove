@@ -38,14 +38,19 @@ public struct LoadedPage: Hashable, Sendable {
         contents.items.compactMap { if case .ink(let layer) = $0 { layer } else { nil } }
     }
 
+    /// The layers that aren't locked.
+    public var editableLayers: [InkLayer] {
+        layers.filter { !$0.isLocked }
+    }
+
     /// The layer for new strokes, `nil` if the page has none of this kind.
     public func layer(forHighlights: Bool) -> InkLayer? {
-        layers.last { $0.isForHighlights == forHighlights }
+        editableLayers.last { $0.isForHighlights == forHighlights }
     }
 
     /// Makes the change in both forms of the page.
     mutating func apply(_ change: InkChange) throws(OutdatedChangeError) {
-        guard isEditable, let layer = layers.first(where: { $0.index == change.layer }) else {
+        guard isEditable, let layer = editableLayers.first(where: { $0.index == change.layer }) else {
             throw OutdatedChangeError()
         }
         let strokes = try change.applied(to: layer.strokes)

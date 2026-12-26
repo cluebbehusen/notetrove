@@ -116,7 +116,7 @@ final class LassoController {
             return PagePoint(x: local.x, y: local.y)
         }
         let extent = way.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-        let strokes = loaded.layers.flatMap(\.strokes)
+        let strokes = loaded.editableLayers.flatMap(\.strokes)
         if max(extent.width, extent.height) * pages.scrollView.zoomScale < Self.longestTap, let point = points.first {
             // A tap selects the topmost stroke under it.
             let radius = Self.longestTap / pages.scrollView.zoomScale / page.placeScale
@@ -131,7 +131,7 @@ final class LassoController {
     /// Selects these strokes as far as they are still on the page.
     private func select(_ strokes: Set<StrokeID>, on page: PageView) {
         guard let loaded = pages.session.pages[page.page]?.loaded else { return deselect() }
-        let selected = loaded.layers.flatMap(\.strokes).filter { strokes.contains($0.id) }
+        let selected = loaded.editableLayers.flatMap(\.strokes).filter { strokes.contains($0.id) }
         let bounds = selected.compactMap { StrokeTrace($0).bounds }.reduce(CGRect.null) {
             $0.union(CGRect(x: $1.x, y: $1.y, width: $1.width, height: $1.height))
         }
@@ -276,7 +276,7 @@ final class LassoController {
     /// Puts other strokes in the place of the selected ones.
     private func change(_ selection: Selection, _ replace: (Stroke) -> [Stroke]) {
         guard let loaded = pages.session.pages[selection.page.page]?.loaded else { return }
-        let changes = loaded.layers.compactMap { layer in
+        let changes = loaded.editableLayers.compactMap { layer in
             let strokes = layer.strokes.filter { selection.strokes.contains($0.id) }
             let replacements = Dictionary(uniqueKeysWithValues: strokes.map { ($0.id, replace($0)) })
             return InkChange.replacing(replacements, in: layer)
