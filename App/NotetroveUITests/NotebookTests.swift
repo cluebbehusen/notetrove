@@ -69,14 +69,6 @@ final class NotebookTests: XCTestCase {
     }
 
     @MainActor
-    func testTheSettingsOpenFromTheLibrary() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
-        showSettings(in: app)
-        XCTAssertTrue(app.buttons["Choose Another Folder…"].firstMatch.exists)
-    }
-
-    @MainActor
     func testPagesCanBeAdded() {
         let app = launch()
         _ = createNotebook(in: app)
@@ -133,6 +125,14 @@ final class NotebookTests: XCTestCase {
         draw(from: CGVector(dx: 0.2, dy: 0.2), to: CGVector(dx: 0.7, dy: 0.22), in: app)
         expect("1 strokes", in: app)
         XCTAssertFalse(app.buttons["palette-Eraser"].exists)
+    }
+
+    @MainActor
+    func testTheSettingsOpenFromTheLibrary() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
+        showSettings(in: app)
+        XCTAssertTrue(app.buttons["Choose Another Folder…"].firstMatch.exists)
     }
 
     // MARK: Steps
