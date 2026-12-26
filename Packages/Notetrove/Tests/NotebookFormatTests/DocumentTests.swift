@@ -41,6 +41,8 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         let page = try Page(pageJSON)
         #expect(page.id == .numbered(1))
         #expect(page.clock["a"] == 3)
+        #expect(page.width == 600)
+        #expect(page.height == 800)
         #expect(page.items.isEmpty)
         #expect(page.conflictOf == nil)
         #expect(page.mergeRules == 0)

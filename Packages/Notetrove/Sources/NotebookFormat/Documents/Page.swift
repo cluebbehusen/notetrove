@@ -18,9 +18,14 @@ public struct Page: Hashable, Sendable {
         didSet { fields["items"] = JSONValue(items) }
     }
 
-    public init(id: PageID, width: Double, height: Double, items: [JSONValue]) {
+    public private(set) var width: Double
+    public private(set) var height: Double
+
+    public init(id: PageID, width: Double, height: Double, background: Background? = nil, items: [JSONValue]) {
         self.id = id
         self.items = items
+        self.width = width
+        self.height = height
         clock = VersionVector()
         fields = [
             "format": .string(Self.kind),
@@ -28,28 +33,27 @@ public struct Page: Hashable, Sendable {
             "id": .string(id.description),
             "clock": clock.json,
             "size": JSONValue([.number(width), .number(height)]),
-            "items": JSONValue(items),
         ]
+        fields["background"] = background?.json
+        fields["items"] = JSONValue(items)
     }
 
     init(_ json: JSONValue) throws(DocumentError) {
         (fields, clock) = try DocumentHeader.check(json, kind: Self.kind)
         guard let id = fields["id"]?.string.flatMap(PageID.init) else { throw .invalidField("id") }
         guard let items = fields["items"]?.elements else { throw .invalidField("items") }
-        guard Self.isValid(size: fields["size"]) else { throw .invalidField("size") }
+        guard let size = fields["size"]?.coordinates(count: 2), size.allSatisfy({ $0 > 0 && $0 <= Self.largestSide })
+        else { throw .invalidField("size") }
         self.id = id
         self.items = items
+        width = size[0]
+        height = size[1]
     }
 
     public mutating func setSize(width: Double, height: Double) {
+        self.width = width
+        self.height = height
         fields["size"] = JSONValue([.number(width), .number(height)])
-    }
-
-    private static func isValid(size: JSONValue?) -> Bool {
-        guard let numbers = size?.elements?.compactMap(\.number), numbers.count == 2, size?.elements?.count == 2 else {
-            return false
-        }
-        return numbers.allSatisfy { $0 > 0 && $0 <= largestSide }
     }
 
     /// The page this one conflicts with, if it was kept because two devices had changed the same page.
@@ -94,6 +98,8 @@ public struct Page: Hashable, Sendable {
         self.id = id
         self.clock = clock
         items = original.items
+        width = original.width
+        height = original.height
         fields = original.fields
         fields["id"] = .string(id.description)
         fields["clock"] = clock.json

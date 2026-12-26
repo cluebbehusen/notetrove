@@ -1,18 +1,43 @@
 /// A property that changes along a stroke. Its values are stored as integers, each as the difference from the last.
-enum StrokeChannel: String {
+enum StrokeChannel: String, CaseIterable, Sendable {
     case x
     case y
     case width = "w"
     case height = "h"
+    case angle
+    case time = "t"
+    case force
+    case altitude
+    case opacity
+    case spread
+    case threshold
+    case jitter
 
     private static let largestValue = 1_000_000
-    private static let mostPoints = 100_000
+    static let mostPoints = 100_000
 
-    /// How many steps make up one point.
+    /// How many steps make up one point, second, or radian.
     var scale: Int {
         switch self {
         case .x, .y: 100
-        case .width, .height: 1000
+        default: 1000
+        }
+    }
+
+    var property: any WritableKeyPath<StrokePoint, Double> & Sendable {
+        switch self {
+        case .x: \.x
+        case .y: \.y
+        case .width: \.width
+        case .height: \.height
+        case .angle: \.angle
+        case .time: \.time
+        case .force: \.force
+        case .altitude: \.altitude
+        case .opacity: \.opacity
+        case .spread: \.spread
+        case .threshold: \.threshold
+        case .jitter: \.jitter
         }
     }
 
@@ -28,6 +53,16 @@ enum StrokeChannel: String {
             guard let steps = value.integer, isAllowed(steps) else { return nil }
             return Array(repeating: steps, count: count)
         }
+    }
+
+    /// The stored form of the values at each point, or `nil` if one is out of range.
+    func json(for values: [Double]) -> JSONValue? {
+        let steps = values.compactMap { Int(exactly: ($0 * Double(scale)).rounded()) }.filter(isAllowed)
+        guard steps.count == values.count, let first = steps.first else { return nil }
+        if steps.allSatisfy({ $0 == first }) {
+            return JSONValue(first)
+        }
+        return .integers([first] + zip(steps.dropFirst(), steps).map { $0 - $1 })
     }
 
     /// Stops at the first value that is out of range, so that a damaged file can't cause an overflow.
