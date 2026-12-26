@@ -26,7 +26,7 @@ struct NotebookGrid: View {
                     spacing: 32
                 ) {
                     ForEach(entries) { entry in
-                        NotebookCard(entry: entry, library: library) {
+                        NotebookCard(entry: entry, library: library, settings: app.settings) {
                             Task { await app.open(entry.reference) }
                         }
                         .contextMenu { menu(for: entry.reference) }

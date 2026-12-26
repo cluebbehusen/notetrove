@@ -13,8 +13,10 @@ final class AppModel {
     private(set) var openTitle = ""
     var failure: Failure?
     let settings = AppSettings()
+    let tools = ToolModel()
 
     private let folder: LibraryFolder
+    private var isClosing = false
 
     /// Something that didn't work, in words for the person who tried it.
     struct Failure: Identifiable {
@@ -55,7 +57,9 @@ final class AppModel {
 
     /// Goes back to the library. The notebook stays open if something in it couldn't be saved.
     func close() async {
-        guard let session else { return }
+        guard let session, !isClosing else { return }
+        isClosing = true
+        defer { isClosing = false }
         guard await session.close() else {
             failure = Failure(
                 title: "“\(openTitle)” isn’t saved yet.",
@@ -80,9 +84,8 @@ final class AppModel {
     }
 
     func pause() async {
-        await session?.save()
         // Someone may continue on another device right away.
-        await session?.exchange()
+        await session?.finishWriting()
         library.location.pause()
     }
 

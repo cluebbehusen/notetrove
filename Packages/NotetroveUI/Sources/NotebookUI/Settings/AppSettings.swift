@@ -1,4 +1,5 @@
 import Foundation
+import NotebookFormat
 import Observation
 
 /// Settings that belong to this iPad and not to a notebook.
@@ -15,6 +16,11 @@ final class AppSettings {
     /// Without a Pencil there is no other way to write. With one, fingers scroll.
     var drawsWithFinger: Bool {
         didSet { store.set(drawsWithFinger, forKey: "drawsWithFinger") }
+    }
+
+    /// A notebook can ask for light paper, whatever the setting.
+    func showsDarkPaper(for pageList: PageList?, isDark: Bool) -> Bool {
+        isDark && paper == .matchSystem && pageList?.isAlwaysLight != true
     }
 
     private let store: UserDefaults

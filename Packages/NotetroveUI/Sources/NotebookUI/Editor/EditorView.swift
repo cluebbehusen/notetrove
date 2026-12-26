@@ -1,29 +1,206 @@
 import NotebookEditing
+import NotebookFormat
+import NotebookStore
 import SwiftUI
 
 /// An open notebook.
 struct EditorView: View {
     let app: AppModel
     let session: NotebookSession
+    @State private var editor = EditorState()
+    @State private var isShowingPages = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isDark: Bool {
+        app.settings.showsDarkPaper(for: session.pageList, isDark: colorScheme == .dark)
+    }
 
     var body: some View {
         NavigationStack {
-            Theme.desk
+            PagesView(session: session, tools: app.tools, settings: app.settings, editor: editor)
                 .ignoresSafeArea()
+                .overlay(alignment: .leading) {
+                    ToolRail(tools: app.tools, isDark: isDark)
+                        .padding(.leading, 6)
+                }
+                .overlay(alignment: .top) { EditorNotice(session: session, editor: editor) }
+                .overlay(alignment: .bottom) { pageNumber }
+                .overlay { selectionBar }
                 .navigationTitle(app.openTitle)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .navigation) {
-                        Button("Library", systemImage: "chevron.backward") {
-                            Task { await app.close() }
-                        }
-                        .accessibilityIdentifier("closeNotebook")
-                    }
-                }
+                .toolbarTitleMenu { titleMenu }
+                .toolbar { toolbar }
+                .tint(.primary)
         }
-        .background(Theme.desk)
+        .sheet(isPresented: $isShowingPages) {
+            PageOverview(session: session, currentPage: editor.currentPage, isDark: isDark) { editor.showPage?($0) }
+                .presentationSizing(.page)
+        }
         .task(id: ObjectIdentifier(session)) {
             await session.run()
         }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .navigation) {
+            Button("Library", systemImage: "chevron.backward") {
+                Task { await app.close() }
+            }
+            .accessibilityIdentifier("closeNotebook")
+            Button("Pages", systemImage: "rectangle.grid.2x2") { isShowingPages = true }
+                .accessibilityIdentifier("showPages")
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { Task { show(await session.undo()) } }
+                .disabled(!session.canUndo)
+                .keyboardShortcut("z")
+                .accessibilityIdentifier("undo")
+            Button("Redo", systemImage: "arrow.uturn.forward") { Task { show(await session.redo()) } }
+                .disabled(!session.canRedo)
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                .accessibilityIdentifier("redo")
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            Button("Add Page", systemImage: "plus") { addPage() }
+                .accessibilityIdentifier("addPage")
+        }
+    }
+
+    private var titleMenu: some View {
+        Section(status) {
+            Toggle("Always Light Paper", isOn: isAlwaysLight)
+        }
+    }
+
+    private var isAlwaysLight: Binding<Bool> {
+        Binding(
+            get: { session.pageList.isAlwaysLight },
+            set: { session.perform(.paper(isAlwaysLight: $0)) }
+        )
+    }
+
+    private var status: String {
+        if session.hasUnsavedChanges { return "Saving…" }
+        return session.isWaitingToSync ? "Saved on this iPad, not yet in the library" : "Saved in the library"
+    }
+
+    private func addPage() {
+        let pages = session.pageList.pages
+        guard pages.indices.contains(editor.currentPage - 1) else { return }
+        session.addPage(after: pages[editor.currentPage - 1])
+        guard session.pageList.pages.indices.contains(editor.currentPage) else { return }
+        let new = session.pageList.pages[editor.currentPage]
+        // The new page has a place only after the next update.
+        Task { show(new) }
+    }
+
+    /// Someone who undoes a change on another page wants to see it.
+    private func show(_ page: PageID?) {
+        guard let page, let index = session.pageList.pages.firstIndex(of: page), index + 1 != editor.currentPage else {
+            return
+        }
+        editor.showPage?(page)
+    }
+
+    /// Appears while scrolling, and fades afterwards.
+    private var pageNumber: some View {
+        Text("\(editor.currentPage) of \(session.pageList.pages.count)")
+            .font(.footnote.weight(.medium).monospacedDigit())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .glassEffect(.regular, in: .capsule)
+            .opacity(editor.isScrolling ? 1 : 0)
+            .animation(.easeOut(duration: 0.25).delay(editor.isScrolling ? 0 : 1.2), value: editor.isScrolling)
+            .padding(.bottom, 16)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var selectionBar: some View {
+        if let selection = editor.selection {
+            GeometryReader { geometry in
+                SelectionBar(isDark: isDark) { editor.selectionActions?($0) }
+                    .fixedSize()
+                    .position(SelectionBar.position(for: selection, in: geometry))
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// Says in words when something needs attention, and nothing otherwise.
+private struct EditorNotice: View {
+    let session: NotebookSession
+    let editor: EditorState
+
+    var body: some View {
+        if let text {
+            HStack(spacing: 10) {
+                Image(systemName: isSerious ? "exclamationmark.triangle.fill" : "arrow.triangle.merge")
+                    .foregroundStyle(isSerious ? Theme.margin : Theme.accent)
+                Text(text)
+                    .font(.footnote)
+                if !isSerious || editor.hasLostStroke {
+                    Button("OK", action: dismiss)
+                        .font(.footnote.weight(.semibold))
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 8)
+            .padding(.horizontal, ToolRail.gutter)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func dismiss() {
+        if editor.hasLostStroke {
+            editor.hasLostStroke = false
+        } else {
+            session.dismissNotes()
+        }
+    }
+
+    private var isSerious: Bool {
+        editor.hasLostStroke || session.saveError != nil || !unsaved.isEmpty
+            || session.exchangeError == .sharedNotebookIsGone
+            || session.exchangeError == .differentNotebook
+    }
+
+    private var unsaved: [FileProblem] {
+        session.problems.filter { problem in
+            switch problem.reason {
+            case .notWritable, .waitsForOtherPage: true
+            default: false
+            }
+        }
+    }
+
+    private var text: String? {
+        if editor.hasLostStroke {
+            return "The last stroke couldn’t be added to the page. Please write it again."
+        }
+        if let error = session.saveError {
+            return "The last changes aren’t saved. " + Wording.explanation(of: error)
+        }
+        if let problem = unsaved.first {
+            return "A page can’t be saved. " + Wording.explanation(of: problem.reason)
+        }
+        switch session.exchangeError {
+        case .sharedNotebookIsGone, .differentNotebook: return Wording.explanation(of: session.exchangeError)
+        default: break
+        }
+        let copies = session.notes.count { if case .keptBoth = $0 { true } else { false } }
+        if copies > 0 {
+            return copies == 1
+                ? "A page was changed on two devices. Both versions are here, one after the other."
+                : "\(copies) pages were changed on two devices. Both versions of each are here."
+        }
+        let hasCombined = session.notes.contains { if case .combined = $0 { true } else { false } }
+        return hasCombined ? "Writing from another device was added." : nil
     }
 }
