@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Prints the identifier of the iPad simulator with the newest system, for `xcodebuild -destination`."""
+
+import json
+import re
+import subprocess
+import sys
+
+listing = subprocess.run(
+    ["xcrun", "simctl", "list", "devices", "available", "--json"], check=True, capture_output=True, text=True
+)
+found = []
+for runtime, devices in json.loads(listing.stdout)["devices"].items():
+    version = re.search(r"iOS-(\d+)-(\d+)", runtime)
+    if version:
+        found += [
+            (int(version[1]), int(version[2]), device["state"] == "Booted", device["udid"])
+            for device in devices
+            if device["name"].startswith("iPad")
+        ]
+if not found:
+    sys.exit("There is no iPad simulator. Add one in Xcode under Settings, Components.")
+print(max(found)[-1])

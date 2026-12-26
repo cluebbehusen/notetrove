@@ -3,6 +3,7 @@
 .swiftpm/
 .tools/
 DerivedData/
+App/Config/Local.xcconfig
 xcuserdata/
 __pycache__/
 .ruff_cache/
