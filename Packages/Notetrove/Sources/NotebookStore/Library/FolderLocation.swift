@@ -69,12 +69,19 @@ public struct FolderLocation: Location {
     }
 
     public func remove(_ notebook: NotebookReference) async throws(FileError) {
-        try await coordination.write(url(notebook.path), options: .forDeleting) { url in
+        let url = url(notebook.path)
+        // The trash asks for access to the notebook by itself. It would wait forever for access that was given before.
+        let isInTrash = try await coordination.withoutAccess(to: url) {
             do {
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                return true
             } catch CocoaError.featureUnsupported {
-                try FileManager.default.removeItem(at: url)
+                return false
             }
+        }
+        guard !isInTrash else { return }
+        try await coordination.write(url, options: .forDeleting) { url in
+            try FileManager.default.removeItem(at: url)
         }
     }
 
