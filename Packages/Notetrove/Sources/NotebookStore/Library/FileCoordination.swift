@@ -32,6 +32,19 @@ struct FileCoordination: Sendable {
         }
     }
 
+    /// Runs something that can take long and asks for access by itself.
+    func withoutAccess<Value: Sendable>(
+        to url: URL,
+        _ body: @escaping @Sendable () throws -> Value
+    ) async throws(FileError) -> Value {
+        let result = await withCheckedContinuation { continuation in
+            Self.queue.async {
+                continuation.resume(returning: Result { try body() })
+            }
+        }
+        return try result.mapError { FileError($0, name: url.lastPathComponent) }.get()
+    }
+
     private func run<Value: Sendable>(
         _ url: URL,
         coordinate: @escaping @Sendable (NSFileCoordinator, NSErrorPointer, (URL) -> Void) -> Void,
