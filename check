@@ -15,9 +15,11 @@ echo "Reference tool"
 (cd Format/reference && python3 -m unittest discover --top-level-directory . --start-directory tests)
 
 echo "Swift tests"
-# Tests run in parallel. Without atomic counters, code that ran is sometimes reported as if it hadn't.
-swift test --package-path Packages/Notetrove --enable-code-coverage \
-    -Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all
-
-echo "Coverage"
-scripts/coverage "$(swift test --package-path Packages/Notetrove --show-codecov-path)"
+# A module has to be covered by its own tests. Tests run in parallel, and without atomic counters, code that ran is
+# sometimes reported as if it hadn't.
+for tests in Packages/Notetrove/Tests/*Tests; do
+    name=$(basename "$tests")
+    swift test --package-path Packages/Notetrove --enable-code-coverage --test-product "$name" \
+        -Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all
+    scripts/coverage "${name%Tests}" "$(swift test --package-path Packages/Notetrove --show-codecov-path)"
+done
