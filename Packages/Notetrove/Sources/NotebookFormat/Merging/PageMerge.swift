@@ -22,7 +22,7 @@ struct PageMerge {
 
     /// Removes the pages that were deleted after their last edit.
     mutating func remove(_ deletions: Deletions) {
-        pages = pages.filter { !deletions.apply(to: $0.value) }
+        pages = pages.filter { !deletions.apply(to: PageHeader($0.value)) }
     }
 
     /// Makes missing conflict copies again if the version that lost is at hand.

@@ -1,4 +1,5 @@
 import NotebookFormat
+import TestSupport
 import Testing
 
 @Suite struct PathDataTests {

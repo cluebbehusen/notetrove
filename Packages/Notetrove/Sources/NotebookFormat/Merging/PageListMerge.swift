@@ -1,7 +1,7 @@
 extension PageList {
     /// Merges two versions of a page list. `pages` are the pages that exist after merging, and `missing` those that
     /// should exist but aren't on this device.
-    func merged(with other: PageList, pages: [PageID: Page], missing: Set<PageID>, deletions: Deletions, rules: Int)
+    func merged(with other: PageList, pages: [PageHeader], missing: Set<PageID>, deletions: Deletions, rules: Int)
         -> PageList
     {
         let hash = ContentHash.of(self)
@@ -32,13 +32,13 @@ extension PageList {
     private static func order(
         _ first: [PageID],
         _ second: [PageID],
-        pages: [PageID: Page],
+        pages: [PageHeader],
         missing: Set<PageID>
     ) -> [PageID] {
-        let existing = Set(pages.keys).union(missing)
+        let existing = Set(pages.map(\.id)).union(missing)
         var order = first.filter(existing.contains).woven(with: second.filter(existing.contains))
         let listed = Set(order)
-        let unlisted = pages.values.filter { !listed.contains($0.id) }.sorted { $0.sortKey < $1.sortKey }
+        let unlisted = pages.filter { !listed.contains($0.id) }.sorted { $0.sortKey < $1.sortKey }
         for page in unlisted {
             let original = page.conflictOf.flatMap { order.firstIndex(of: $0) }
             order.insert(page.id, at: original.map { $0 + 1 } ?? order.count)
@@ -47,7 +47,7 @@ extension PageList {
     }
 }
 
-extension Page {
+extension PageHeader {
     fileprivate var sortKey: (String, String) {
         (conflictOf?.description ?? "", id.description)
     }

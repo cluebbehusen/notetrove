@@ -8,7 +8,7 @@ extension DeviceID: ExpressibleByStringLiteral {
 }
 
 extension PageID {
-    static func numbered(_ number: Int) -> PageID {
+    public static func numbered(_ number: Int) -> PageID {
         guard let id = PageID("aaaaaaaa-0000-4000-8000-00000000000\(number)") else {
             preconditionFailure("needs a single digit")
         }

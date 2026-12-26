@@ -40,7 +40,17 @@ let package = Package(
         .systemLibrary(name: "CZlib"),
         .target(name: "NotebookFormat", dependencies: ["CZlib"] + crypto, swiftSettings: settings),
         .target(name: "NotebookGeometry", dependencies: ["NotebookFormat"], swiftSettings: settings),
-        .testTarget(name: "NotebookFormatTests", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .target(
+            name: "TestSupport",
+            dependencies: ["NotebookFormat"],
+            path: "Tests/TestSupport",
+            swiftSettings: settings
+        ),
+        .testTarget(
+            name: "NotebookFormatTests",
+            dependencies: ["NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
         .testTarget(
             name: "NotebookGeometryTests",
             dependencies: ["NotebookGeometry", "NotebookFormat"],
@@ -49,10 +59,19 @@ let package = Package(
     ]
 )
 
-// These need frameworks that only exist on Apple's systems.
+// These need functions and frameworks that only exist on Apple's systems.
 #if !os(Linux)
-    package.products.append(.library(name: "NotebookRender", targets: ["NotebookRender"]))
+    package.products += [
+        .library(name: "NotebookStore", targets: ["NotebookStore"]),
+        .library(name: "NotebookRender", targets: ["NotebookRender"]),
+    ]
     package.targets += [
+        .target(name: "NotebookStore", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .testTarget(
+            name: "NotebookStoreTests",
+            dependencies: ["NotebookStore", "NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
         .target(
             name: "NotebookRender",
             dependencies: ["NotebookFormat", "NotebookGeometry"],

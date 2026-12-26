@@ -17,7 +17,7 @@ struct Deletions {
         )
     }
 
-    func apply(to page: Page) -> Bool {
+    func apply(to page: PageHeader) -> Bool {
         guard let mark = marks[page.id], !recovered.contains(page.id) else { return false }
         return switch page.clock.compared(to: mark.clock) {
         case .same, .older: true

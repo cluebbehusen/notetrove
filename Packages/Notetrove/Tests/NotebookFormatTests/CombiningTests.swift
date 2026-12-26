@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import NotebookFormat
@@ -23,25 +24,25 @@ private let right = stroke(11, x: 300, y: 100)
     @Test func insertsStrokesAfterTheOneTheyFollowed() {
         let (one, two) = (stroke(1, x: 0, y: 0), stroke(2, x: 0, y: 200))
         #expect(
-            ids(combine(NotebookFormatTests.page(one, two, left), NotebookFormatTests.page(one, right, two))) == [
+            ids(combine(TestSupport.page(one, two, left), TestSupport.page(one, right, two))) == [
                 1, 11, 2, 10,
             ]
         )
-        #expect(ids(combine(NotebookFormatTests.page(one), NotebookFormatTests.page(right, one))) == [11, 1])
+        #expect(ids(combine(TestSupport.page(one), TestSupport.page(right, one))) == [11, 1])
     }
 
     @Test(arguments: [(126, false), (127, false), (128, true)])
     func newStrokesMustBeSixPointsApart(x: Int, isPossible: Bool) {
-        let (one, two) = (NotebookFormatTests.page(left), NotebookFormatTests.page(stroke(2, x: x, y: 100)))
+        let (one, two) = (TestSupport.page(left), TestSupport.page(stroke(2, x: x, y: 100)))
         #expect((combine(one, two) != nil) == isPossible)
-        let (below, above) = (NotebookFormatTests.page(left), NotebookFormatTests.page(stroke(2, x: 100, y: x)))
+        let (below, above) = (TestSupport.page(left), TestSupport.page(stroke(2, x: 100, y: x)))
         #expect((combine(below, above) != nil) == isPossible)
     }
 
     @Test func theGapIsMeasuredWithoutRounding() {
         let one = stroke(1, x: 0, y: 0, changes: ["n": 1, "x": 3, "y": 0])
         let two = stroke(2, x: 0, y: 0, changes: ["n": 1, "x": 803, "y": 0])
-        #expect(combine(NotebookFormatTests.page(one), NotebookFormatTests.page(two)) != nil)
+        #expect(combine(TestSupport.page(one), TestSupport.page(two)) != nil)
     }
 
     @Test func aNewStrokeCannotShareItsIDWithAnotherLayer() {
@@ -51,9 +52,9 @@ private let right = stroke(11, x: 300, y: 100)
 
     @Test(arguments: [true, ["wrong"], [1]] as [JSONValue])
     func refusesADamagedListOfErasedStrokes(erased: JSONValue) throws {
-        var fields = NotebookFormatTests.page(right).fields
+        var fields = TestSupport.page(right).fields
         fields["erased"] = erased
-        #expect(combine(NotebookFormatTests.page(left), try Page(.object(fields))) == nil)
+        #expect(combine(TestSupport.page(left), try Page(.object(fields))) == nil)
     }
 
     @Test func leavesUnknownItemsAlone() throws {
@@ -66,13 +67,13 @@ private let right = stroke(11, x: 300, y: 100)
 
     @Test func respectsTransforms() {
         let moved = stroke(2, x: 0, y: 0, changes: ["transform": [1, 0, 0, 1, 100, 100]])
-        #expect(combine(NotebookFormatTests.page(left), NotebookFormatTests.page(moved)) == nil)
+        #expect(combine(TestSupport.page(left), TestSupport.page(moved)) == nil)
         let turned = stroke(2, x: 100, y: 100, changes: ["transform": [0, 1, -1, 0, 0, 0]])
-        #expect(combine(NotebookFormatTests.page(left), NotebookFormatTests.page(turned)) != nil)
+        #expect(combine(TestSupport.page(left), TestSupport.page(turned)) != nil)
     }
 
     @Test func remembersErasedStrokes() {
-        var (one, two) = (NotebookFormatTests.page(left), NotebookFormatTests.page(right))
+        var (one, two) = (TestSupport.page(left), TestSupport.page(right))
         one.erasedStrokes = [StrokeID(value: 7)]
         #expect(combine(one, two)?.erasedStrokes == [StrokeID(value: 7)])
         two.erasedStrokes = [StrokeID(value: 10)]
@@ -110,9 +111,9 @@ private let right = stroke(11, x: 300, y: 100)
     }
 
     @Test func refusesDifferentSettings() throws {
-        var fields = NotebookFormatTests.page(right).fields
+        var fields = TestSupport.page(right).fields
         fields["paper"] = "grid"
-        #expect(combine(NotebookFormatTests.page(left), try Page(.object(fields))) == nil)
+        #expect(combine(TestSupport.page(left), try Page(.object(fields))) == nil)
     }
 
     /// The place of a damaged stroke is unknown, so it may overlap.
@@ -129,6 +130,6 @@ private let right = stroke(11, x: 300, y: 100)
         for key in changes.keys {
             damaged[key] = changes[key] == .null ? nil : changes[key]
         }
-        #expect(combine(NotebookFormatTests.page(left), NotebookFormatTests.page(.object(damaged))) == nil)
+        #expect(combine(TestSupport.page(left), TestSupport.page(.object(damaged))) == nil)
     }
 }
