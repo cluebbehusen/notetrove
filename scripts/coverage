@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Fails if a module has less test coverage than it must have. Reads the JSON file that `swift test` writes."""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+REQUIRED = {
+    "NotebookFormat": 100,
+}
+KINDS = ("lines", "regions")
+
+
+def uncovered_regions(file):
+    for line, column, count, has_count, is_entry, *_ in file["segments"]:
+        if has_count and is_entry and count == 0:
+            yield line, column
+
+
+def main(report):
+    totals = defaultdict(lambda: {kind: [0, 0] for kind in KINDS})
+    gaps = defaultdict(list)
+    for file in json.loads(Path(report).read_text())["data"][0]["files"]:
+        path = Path(file["filename"])
+        if "Sources" not in path.parts:
+            continue
+        module = path.parts[path.parts.index("Sources") + 1]
+        for kind in KINDS:
+            totals[module][kind][0] += file["summary"][kind]["covered"]
+            totals[module][kind][1] += file["summary"][kind]["count"]
+        gaps[module] += [f"{path}:{line}:{column}" for line, column in uncovered_regions(file)]
+
+    failed = False
+    for module in sorted(totals.keys() | REQUIRED.keys()):
+        required = REQUIRED.get(module)
+        shares = {kind: 100 * covered / count if count else 0 for kind, (covered, count) in totals[module].items()}
+        missing = required is not None and min(shares.values()) < required
+        failed |= missing
+        limit = "no limit" if required is None else f"required {required}%"
+        print(f"{module}: {shares['lines']:.1f}% of lines, {shares['regions']:.1f}% of regions, {limit}")
+        if missing:
+            print(*(f"  {gap}: never ran" for gap in gaps[module]), sep="\n")
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
