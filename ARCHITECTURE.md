@@ -1,0 +1,46 @@
+# Architecture
+
+This describes how the app works today. The files themselves are described in [Format/SPECIFICATION.md](Format/SPECIFICATION.md).
+
+## Modules
+
+| Module | Contents | Runs on |
+|---|---|---|
+| `NotebookFormat` | Pages, page lists, reading and writing files, clocks, and merging | iPad, Mac, Linux |
+| `NotebookGeometry` | Touching strokes, and selecting them with a lasso | iPad, Mac, Linux |
+| `NotebookStore` | Libraries, private copies, saving, and the exchange with a shared folder | iPad, Mac |
+| `NotebookRender` | Conversion to and from PencilKit, and pages as images | iPad, Mac |
+| `NotebookEditing` | An open notebook: changes, undo, and when to save | iPad, Mac |
+| `NotebookUI` | Everything that can be seen | iPad |
+
+The first five are in `Packages/Notetrove` and are tested on a Mac without a simulator. `NotebookUI` is in `Packages/NotetroveUI`. The app in `App` only shows its root view.
+
+`Format/reference` contains a second implementation of the format and of the merge rules in Python. Both implementations have to give the same results for the cases in `Format/merge-cases.jsonl`.
+
+## From the pen to the file
+
+1. A single `PKCanvasView` lies over all visible pages and contains only strokes that aren't part of a page yet (`CanvasController`).
+2. PencilKit reports a stroke a moment after the pen was lifted. It is converted and added to the page as a `NotebookChange` (`NotebookSession.perform`). Every change returns the change that takes it back, and these are the undo steps.
+3. The page draws the part that has changed as an image, and in the same frame the stroke leaves the canvas (`PageView`).
+4. One second after the last change, the changed pages are saved into the private copy.
+5. The private copy is then exchanged with the library: when a notebook is opened or closed, when someone leaves the app, when the library reports a change, and every twelve seconds while something is waiting.
+
+## Private copies
+
+The app never edits the files in the library directly. A sync service can replace them at any time, bring back an old version without a word, or deliver only some of them. Each device therefore has a private copy of every notebook that it has opened.
+
+An exchange reads what has changed on both sides, merges it, saves the result into the private copy, and then writes what the library lacks. A file is only replaced if it is still the one that was read. Otherwise the exchange starts again. Merging doesn't depend on the order of the two sides, so devices that merge the same versions independently get the same result.
+
+These rules protect what people have written:
+
+- A file that can't be read is never replaced, and the app says so in its place.
+- When two versions can't be combined, both are kept, one after the other.
+- The version of a page from before a merge stays in the page history.
+- Nothing is written into a folder whose `notebook.json` is missing or unreadable, because it could belong to another notebook.
+- A private copy is removed when its notebook is deleted, or after 30 days without use if an exchange has shown that the library has everything in it.
+
+`UnreliableCloudTests` runs three devices against a simulated sync service that delays, reverts, and loses files.
+
+## Threads
+
+The user interface and `NotebookSession` are on the main actor. Each `PrivateCopy` and the `Library` are actors, so saving never blocks the pen. Everything that draws with PencilKit runs on the global actor `InkRendering`, because PencilKit can deadlock when several threads draw at once.

@@ -22,6 +22,7 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 
 - A bug fix starts with a test that fails without the fix.
 - `NotebookFormat` needs full line and region coverage. `./check` lists the places that never ran. Coverage can't tell whether a comparison such as `count > 0` was tested with both results, so check that yourself.
+- `./check` builds the UI tests in `App/NotetroveUITests` and doesn't run them, because they take several minutes. Run them in Xcode after a change to the user interface, on an iPad mini and on a 13-inch iPad.
 - Remove code that can't be reached instead of excluding it from coverage.
 
 ## Pull requests
