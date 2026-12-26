@@ -88,6 +88,7 @@ final class PageView: UIView {
     /// Shows the current state of the page. `then` runs in the same frame in which it can be seen.
     func show(_ presentation: PagePresentation?, then: (() -> Void)? = nil) {
         message.show(presentation)
+        accessibilityHint = message.text
         guard let new = presentation?.loaded else {
             loaded = nil
             picture = nil

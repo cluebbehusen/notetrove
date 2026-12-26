@@ -16,8 +16,15 @@ public struct PagePicture: Sendable {
     public init(_ contents: PageContents, reusing old: PagePicture? = nil, hiding hidden: Set<StrokeID> = []) {
         size = CGSize(width: contents.width, height: contents.height)
         background = contents.background
-        frames = Self.frames(in: contents.items)
+        frames = Self.frames(in: contents.items) + [Self.frame(of: contents.background, on: size)].compactMap(\.self)
         ink = InkPicture(contents, reusing: old?.ink, hiding: hidden)
+    }
+
+    /// The place of a PDF or an image behind the page, which this version of the app can't draw either.
+    private static func frame(of background: Background, on size: CGSize) -> CGRect? {
+        guard let asset = background.asset else { return nil }
+        // At the edge of the page, the line would be hard to see.
+        return (asset.rect.map(CGRect.init) ?? CGRect(origin: .zero, size: size)).insetBy(dx: 6, dy: 6)
     }
 
     /// The frames of items that this version of the app can't draw.
