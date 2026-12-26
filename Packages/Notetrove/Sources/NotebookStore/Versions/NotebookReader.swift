@@ -164,6 +164,7 @@ private struct VersionCollector {
         for entry in allEntries {
             switch FileName(entry.name) {
             case .page(let id, _): pages.insert(id)
+            case .asset(let asset) where entry.isConflictVersion: versions.conflictAssets[asset] = entry
             case .asset(let asset): versions.assets[asset] = entry
             default: break
             }

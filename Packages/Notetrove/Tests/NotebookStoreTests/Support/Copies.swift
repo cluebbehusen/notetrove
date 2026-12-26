@@ -118,3 +118,28 @@ struct InterruptingFiles: NotebookFiles {
         try files.apply(changes)
     }
 }
+
+/// Offers the files of a second folder as a conflict version.
+struct FilesWithConflict: NotebookFiles {
+    let files: PackageFolder
+    let conflict: PackageFolder
+
+    func list() async throws(FileError) -> [FileEntry] {
+        try files.list()
+            + conflict.list().map {
+                FileEntry(name: $0.name, mark: $0.mark, modified: $0.modified, isConflictVersion: true)
+            }
+    }
+
+    func read(_ entry: FileEntry) async throws(FileError) -> [UInt8] {
+        try entry.isConflictVersion ? conflict.read(entry) : files.read(entry)
+    }
+
+    func copy(_ entry: FileEntry, to url: URL) async throws(FileError) {
+        try entry.isConflictVersion ? conflict.copy(entry, to: url) : files.copy(entry, to: url)
+    }
+
+    func apply(_ changes: [FileChange]) async throws(FileError) {
+        try files.apply(changes)
+    }
+}

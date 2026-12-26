@@ -29,14 +29,18 @@ enum ContentHash {
         bytes.map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined()
     }
 
-    /// The version 5 UUID with the original's id as its namespace and the hash of the copied contents as its name.
     static func idOfCopy(of original: PageID, contents hash: String) -> PageID {
-        var input = withUnsafeBytes(of: original.uuid.uuid) { Data($0) }
-        input.append(contentsOf: hash.utf8)
+        PageID(uuid: uuid(namespace: original.uuid, name: hash))
+    }
+
+    /// The version 5 UUID with this namespace and name.
+    static func uuid(namespace: UUID, name: String) -> UUID {
+        var input = withUnsafeBytes(of: namespace.uuid) { Data($0) }
+        input.append(contentsOf: name.utf8)
         var bytes = Array(Insecure.SHA1.hash(data: input).prefix(16))
         bytes[6] = bytes[6] & 0x0F | 0x50
         bytes[8] = bytes[8] & 0x3F | 0x80
-        return PageID(uuid: bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) })
+        return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
     }
 
     /// The name of a device's counter in a copy. With the original names, an old version of the original could
