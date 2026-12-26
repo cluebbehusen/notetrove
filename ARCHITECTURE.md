@@ -39,7 +39,7 @@ The library is in iCloud Drive, in the app's folder on this iPad, or in a folder
 
 If a step fails, the original stays, and moving it again continues with the copy that is already there.
 
-A folder doesn't always report files that iCloud hasn't downloaded yet, so a metadata query looks for them as well (`CloudQuery`). The rest of the app treats iCloud Drive like any other folder.
+A folder doesn't always contain or report files that iCloud hasn't downloaded yet, so a metadata query looks for them and asks for their download (`CloudQuery`). The rest of the app treats iCloud Drive like any other folder.
 
 The simulator has no iCloud Drive. In debug builds, the launch argument `-usesLocalFolderAsCloud YES` puts an ordinary folder in its place.
 

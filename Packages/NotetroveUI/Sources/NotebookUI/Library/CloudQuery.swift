@@ -7,6 +7,7 @@ import NotebookStore
 final class CloudQuery {
     private let query = NSMetadataQuery()
     private var observers: [any NSObjectProtocol] = []
+    private var requested: Set<URL> = []
 
     init() {
         query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
@@ -24,7 +25,9 @@ final class CloudQuery {
         let (stream, continuation) = AsyncStream<[URL]>.makeStream()
         let names: [Notification.Name] = [.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate]
         observers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { notification in
+            NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) {
+                [weak self] notification in
+                MainActor.assumeIsolated { self?.requestNew() }
                 continuation.yield(Self.places(in: notification))
             }
         }
@@ -33,6 +36,24 @@ final class CloudQuery {
             Task { @MainActor in self.stop() }
         }
         return stream
+    }
+
+    /// A notebook from another device can be known here before the folder contains anything of it. Asking for the
+    /// download brings it into the folder, and the query reports it again.
+    private func requestNew() {
+        query.disableUpdates()
+        defer { query.enableUpdates() }
+        for case let item as NSMetadataItem in query.results {
+            guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL, !requested.contains(url),
+                !FileManager.default.fileExists(atPath: url.path)
+            else { continue }
+            do {
+                try FileManager.default.startDownloadingUbiquitousItem(at: url)
+                requested.insert(url)
+            } catch {
+                // The next report asks again.
+            }
+        }
     }
 
     private func stop() {
