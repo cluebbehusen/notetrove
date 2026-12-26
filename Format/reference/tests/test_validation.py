@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from notetrove.documents import FormatError, canonical_json, document_text, load, pack
+from notetrove.documents import FormatError, canonical_json, document_text, load, pack, read_number
 from notetrove.validation import check_notebook
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -48,6 +48,11 @@ class DocumentTests(unittest.TestCase):
     def test_numbers_survive_rewriting(self):
         for number in (0.0004, 1e-7, 123456.789012, -0.1, 1 / 3, 2**53, 1e20):
             self.assertEqual(json.loads(document_text({"value": number}))["value"], number)
+
+    def test_whole_numbers_are_integers_however_they_are_written(self):
+        for text in ("7", "7.0", "70e-1"):
+            self.assertIsInstance(read_number(text), int)
+        self.assertEqual(read_number("12345678901234567890"), 12345678901234567168)
 
     def test_canonical_json(self):
         for value, text in (
@@ -127,6 +132,8 @@ class DamageTests(unittest.TestCase):
             "text as items": lambda p: p.update(items="none"),
             "a number as an item": lambda p: p["items"].append(7),
             "a size of zero": lambda p: p.update(size=[0, 0]),
+            "no size": lambda p: p.pop("size"),
+            "a huge size": lambda p: p.update(size=[1, 20_001]),
             "another id": lambda p: p.update(id="aaaaaaaa-0000-4000-8000-000000000001"),
             "no clock": lambda p: p.pop("clock"),
             "a negative counter": lambda p: p.update(clock={"aaaaaaaa": -1}),

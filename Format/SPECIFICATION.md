@@ -270,10 +270,10 @@ Just before replacing or deleting a file, software MUST check that it is still t
 1. **Pages.** A page only one version knows is kept. Otherwise the newer one is kept. If the two have the same contents apart from `conflictOf`, keep the newer one, or the one with the greater `conflictOf` if neither is newer, and give it the highest of each counter.
 2. **Conflicting pages.** First try to **combine** them. This is possible if
    - the pages differ only in `id`, `conflictOf`, `clock`, `merged`, `erased`, and the strokes of their top-level ink layers,
-   - no layer in which they differ has a damaged stroke id, or the same id twice,
+   - no layer in which they differ has a damaged stroke id, or the same id twice, and `erased` is not damaged,
    - every stroke that both have is identical in both,
-   - no stroke that only one of them has is in the `erased` of either, or in another layer of the other page under the same id,
-   - and the new strokes are apart: the bounding box of each stroke only one page has is at least 6 points away, horizontally or vertically, from the box of each stroke only the other has. A stroke's box holds its control points, extended on all sides by half the largest `w` or `h`, and is then transformed. Masks are ignored. Compute in units of 1/2000 point: without a transform, all edges are then integers, and software agrees on strokes that are exactly 6 points apart. With a transform, compute the corners as (a·x + c·y) + 2000·e and (b·x + d·y) + 2000·f in this order, rounding to a double after each operation. A stroke with a damaged channel is never apart from another.
+   - no stroke that only one of them has is in the `erased` of either, or in another top-level layer of either page under the same id,
+   - and the new strokes are apart: the bounding box of each stroke only one page has is at least 6 points away, horizontally or vertically, from the box of each stroke only the other has. A stroke's box holds its control points, extended on all sides by half the largest `w` or `h`, and is then transformed. Masks are ignored. Compute in units of 1/2000 point: without a transform, all edges are then integers, and software agrees on strokes that are exactly 6 points apart. With a transform, compute the corners as (a·x + c·y) + 2000·e and (b·x + d·y) + 2000·f in this order, rounding to a double after each operation. A stroke whose `x`, `y`, `w`, or `h` is damaged is never apart from another.
 
    The result is the page with the greater hash (below), with the strokes only the other has inserted after the stroke they followed there, or at the bottom if there is none. It gets the highest of each counter, and the `erased` ids of both that are not in its ink layers.
 
@@ -294,7 +294,7 @@ A page that is listed but not available is *missing*, not deleted, unless there 
 
 - A reader MUST refuse to *edit* a file whose major version it does not know, and SHOULD still show what it can. A higher minor version only adds optional fields and item types, which are preserved.
 - Files migrate one at a time, when they are next saved.
-- Treat every notebook as untrusted. A page or `notebook.json` is unreadable if it is empty, a symbolic link, damaged, or larger than 64 MiB before or after unpacking. Ignore a stroke or item, and only that, if a coordinate is beyond ±1,000,000, a channel's length is not `n`, or an asset name does not match section 2. Never build a path from document contents without that check.
+- Treat every notebook as untrusted. A page or `notebook.json` is unreadable if it is empty, a symbolic link, damaged, larger than 64 MiB before or after unpacking, or if a required field of the document itself is missing or invalid. Ignore a stroke or item, and only that, if a coordinate is beyond ±1,000,000, a channel's length is not `n`, or an asset name does not match section 2. Never build a path from document contents without that check.
 - One bad item does not invalidate a page, and one bad page does not invalidate a notebook. Show the rest, and make a page with ignored content read-only. Unknown fields, inks, and item types are not damage and do not count. Show a placeholder for a missing or altered asset; such a page stays editable.
 
 The folder that contains this document also has files for testing other implementations:

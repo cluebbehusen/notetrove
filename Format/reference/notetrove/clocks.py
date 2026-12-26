@@ -22,7 +22,7 @@ def join(a, b):
 def advance(clock, device, floor=None):
     """The clock after an edit by `device`. Its counter also exceeds the one in `floor`.
 
-    At the highest counter it stays the same. The edit is then settled like a conflict, which loses nothing.
+    At the highest counter it stays the same, because nobody could read a larger one.
     """
     highest = max(clock.get(device, 0), (floor or {}).get(device, 0))
     return {**clock, device: min(highest + 1, LARGEST_COUNTER)}
