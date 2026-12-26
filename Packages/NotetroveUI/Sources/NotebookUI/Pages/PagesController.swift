@@ -37,8 +37,10 @@ final class PagesController: UIViewController {
     var heldPage: PageID?
 
     private lazy var canvas = CanvasController(self)
-    private lazy var eraser = EraserController(self)
-    private lazy var lasso = LassoController(self)
+    private(set) lazy var eraser = EraserController(self)
+    private(set) lazy var lasso = LassoController(self)
+    private(set) lazy var hover = HoverController(self)
+    let traces = StrokeTraces()
     private var pencil: PencilController?
 
     init(session: NotebookSession, tools: ToolModel, settings: AppSettings, editor: EditorState) {
@@ -96,6 +98,7 @@ final class PagesController: UIViewController {
         }
         updateVisiblePages()
         lasso.refresh()
+        hover.refresh()
     }
 
     private var isDark: Bool {
@@ -318,6 +321,7 @@ extension PagesController {
         let points = positions.map { content.convert($0, from: scrollView) }
         if phase == .began {
             usedTool = tools.tool
+            hover.hide()
         }
         if usedTool == .eraser {
             eraser.pen(phase, points)
@@ -341,6 +345,7 @@ extension PagesController: UIScrollViewDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        hover.hide()
         canvas.place()
         updateVisiblePages()
         let isScrolling = scrollView.isDragging || scrollView.isDecelerating
@@ -353,6 +358,7 @@ extension PagesController: UIScrollViewDelegate {
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         updateInsets()
         canvas.place()
+        hover.hide()
         lasso.updateAppearance()
     }
 

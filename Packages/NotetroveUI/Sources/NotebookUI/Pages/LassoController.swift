@@ -93,11 +93,29 @@ final class LassoController {
 
     // MARK: Selecting
 
+    /// The stroke that a tap at this point would select. `nil` over a selection, because a touch would move it.
+    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke])? {
+        guard !isInSelection(point), let target = pages.editablePage(at: point) else { return nil }
+        let point = PagePoint(x: target.point.x, y: target.point.y)
+        return stroke(at: point, on: target.view, target.page).map { (target.view, [$0]) }
+    }
+
+    private func isInSelection(_ point: CGPoint) -> Bool {
+        guard let selection else { return false }
+        return selection.bounds.insetBy(dx: -8, dy: -8).contains(selection.page.convert(point, from: pages.content))
+    }
+
+    /// The topmost stroke at a point.
+    private func stroke(at point: PagePoint, on page: PageView, _ loaded: LoadedPage) -> Stroke? {
+        let radius = Self.longestTap / pages.scrollView.zoomScale / page.placeScale
+        return loaded.editableLayers.flatMap(\.strokes).last {
+            pages.traces.trace(of: $0, on: page.page).isTouched(from: point, to: point, radius: radius)
+        }
+    }
+
     private func begin(_ points: [CGPoint]) {
         guard let point = points.first else { return }
-        if let selection,
-            selection.bounds.insetBy(dx: -8, dy: -8).contains(selection.page.convert(point, from: pages.content))
-        {
+        if let selection, isInSelection(point) {
             beginMoving(selection, at: point)
             return
         }
@@ -126,15 +144,15 @@ final class LassoController {
             return PagePoint(x: local.x, y: local.y)
         }
         let extent = way.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-        let strokes = loaded.editableLayers.flatMap(\.strokes)
         if max(extent.width, extent.height) * pages.scrollView.zoomScale < Self.longestTap, let point = points.first {
-            // A tap selects the topmost stroke under it.
-            let radius = Self.longestTap / pages.scrollView.zoomScale / page.placeScale
-            let touched = strokes.last { StrokeTrace($0).isTouched(from: point, to: point, radius: radius) }
-            select(touched.map { [$0.id] } ?? [], on: page)
+            select(stroke(at: point, on: page, loaded).map { [$0.id] } ?? [], on: page)
         } else {
             let region = Region(lasso: points)
-            select(Set(strokes.filter { StrokeTrace($0).isMostly(in: region) }.map(\.id)), on: page)
+            let strokes = loaded.editableLayers.flatMap(\.strokes)
+            select(
+                Set(strokes.filter { pages.traces.trace(of: $0, on: page.page).isMostly(in: region) }.map(\.id)),
+                on: page
+            )
         }
     }
 
