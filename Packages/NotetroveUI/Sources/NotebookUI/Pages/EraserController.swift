@@ -62,7 +62,7 @@ final class EraserController {
     private func erase(along way: [PagePoint], on page: PageView) {
         guard let loaded = pages.session.pages[page.page]?.loaded, loaded.isEditable else { return }
         let radius = radius / page.placeScale
-        let changes = loaded.layers.compactMap { layer -> InkChange? in
+        let changes = loaded.editableLayers.compactMap { layer -> InkChange? in
             var replacements: [StrokeID: [Stroke]] = [:]
             for stroke in layer.strokes where isTouched(stroke, along: way, radius: radius) {
                 switch pages.tools.eraser {

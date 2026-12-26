@@ -55,6 +55,23 @@ private func contents(_ items: JSONValue...) -> PageContents {
         #expect(members[1] == .other(frame: PageRect(x: 1, y: 2, width: 3, height: 4)))
     }
 
+    @Test func aLockedLayerStaysLocked() throws {
+        let id = "aaaaaaaa-0000-4000-8000-0000000000"
+        let page = Page(
+            id: .numbered(1),
+            width: 600,
+            height: 800,
+            items: [
+                ["type": "ink", "id": .string(id + "01"), "locked": true, "strokes": []],
+                ["type": "ink", "id": .string(id + "02"), "strokes": []],
+            ]
+        )
+        let layers = page.contents.items.compactMap { if case .ink(let layer) = $0 { layer } else { nil } }
+        #expect(layers.map(\.isLocked) == [true, false])
+        let changed = page.contents.replacingStrokes(of: layers[0], with: [])
+        #expect(changed == page.contents)
+    }
+
     @Test func strokesCanBeReplacedInBothForms() throws {
         let (one, two) = (stroke(1, x: 0, y: 0), stroke(2, x: 0, y: 0))
         let other = item(1, ["type": "ink", "strokes": [stroke(3, x: 0, y: 0)]])

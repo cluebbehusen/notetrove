@@ -25,6 +25,8 @@ public struct InkLayer: Hashable, Sendable {
     public let isForHighlights: Bool
     /// Whether the layer is multiplied with what lies beneath it.
     public let isMultiplied: Bool
+    /// Whether editors must leave the layer as it is.
+    public let isLocked: Bool
     public let strokes: [Stroke]
 }
 
@@ -35,6 +37,7 @@ extension PageContents {
             index: layer.index,
             isForHighlights: layer.isForHighlights,
             isMultiplied: layer.isMultiplied,
+            isLocked: layer.isLocked,
             strokes: strokes
         )
         return PageContents(
@@ -129,6 +132,7 @@ private struct ContentsReader {
                 index: index,
                 isForHighlights: item["role"] == .string("highlight"),
                 isMultiplied: item["blend"] == .string("multiply"),
+                isLocked: item["locked"] == .bool(true),
                 strokes: strokes
             )
         )
