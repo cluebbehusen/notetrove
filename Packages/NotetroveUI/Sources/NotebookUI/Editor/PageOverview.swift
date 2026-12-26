@@ -85,18 +85,32 @@ private struct PageThumbnail: View {
     let page: PageID
     let isDark: Bool
     @State private var image: CGImage?
+    /// Whether there is something on this page that can't be shown.
+    @State private var isUnavailable = false
     @State private var aspectRatio: CGFloat = 612 / 792
 
     var body: some View {
         ZStack {
             Theme.paper
-            if let image { Image(decorative: image, scale: 1).resizable() }
+            if let image {
+                Image(decorative: image, scale: 1).resizable()
+            } else if isUnavailable {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.title3)
+                    .foregroundStyle(Theme.margin)
+                    .accessibilityLabel("This page can’t be shown.")
+            }
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 5))
         .shadow(color: .black.opacity(isDark ? 0 : 0.14), radius: 4, y: 1)
         .task(id: Request(page: page, revision: session.pages[page]?.loaded?.revision, isDark: isDark)) {
-            guard let contents = await session.contents(of: page) else { return }
+            guard let contents = await session.preview(of: page).loaded?.contents else {
+                image = nil
+                isUnavailable = true
+                return
+            }
+            isUnavailable = false
             aspectRatio = contents.width / contents.height
             image = await Self.draw(contents, isDark: isDark)
         }

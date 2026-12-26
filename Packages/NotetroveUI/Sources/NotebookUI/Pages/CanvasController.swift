@@ -11,6 +11,8 @@ import UIKit
 /// then the pen counts as down: pages keep their places, nothing is exchanged, and a notebook that is closed waits.
 final class CanvasController: NSObject {
     private static let longestReport = Duration.seconds(1)
+    /// In points of the screen.
+    private static let edgeTolerance: CGFloat = 12
 
     /// A finished stroke that the canvas still shows.
     private struct Handover {
@@ -77,7 +79,7 @@ final class CanvasController: NSObject {
 
     private func endStroke() {
         isDrawing = false
-        pages.setDrawing(false)
+        pages.setDrawing(false, withPencil: false)
         if unreported == 0 {
             finishReports()
         } else {
@@ -116,12 +118,18 @@ extension CanvasController: PKCanvasViewDelegate {
         isDrawing = true
         unreported += 1
         pages.session.isPenDown = true
-        pages.setDrawing(true)
-        let start = view.drawingGestureRecognizer.location(in: pages.content)
-        if pages.touches.isTwoFingerGesture || pages.editablePage(at: start) == nil {
-            // A stroke outside of all pages would have nowhere to go.
+        pages.setDrawing(true, withPencil: pages.touches.isPencilDown)
+        if pages.touches.isTwoFingerGesture || !canBeginStroke {
             discardStroke()
         }
+    }
+
+    /// Ink outside of a page can't be seen. A stroke may begin a little beside it, because an edge is easy to miss.
+    private var canBeginStroke: Bool {
+        let start = view.drawingGestureRecognizer.location(in: pages.content)
+        guard let target = pages.editablePage(at: start) else { return false }
+        let distance = Self.edgeTolerance / pages.scrollView.zoomScale / target.view.placeScale
+        return target.view.bounds.insetBy(dx: -distance, dy: -distance).contains(target.point)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {

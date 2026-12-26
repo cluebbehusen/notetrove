@@ -183,6 +183,7 @@ extension PagesController {
         layout.page(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY)).map { order[$0] }
     }
 
+    /// The page at a point, or the nearest one if there is none.
     func editablePage(at point: CGPoint) -> Target? {
         guard let id = layout.page(at: point).map({ order[$0] }), let view = pageViews[id],
             let page = session.pages[id]?.loaded, page.isEditable
@@ -299,8 +300,8 @@ extension PagesController {
     }
 
     /// Pages stay where they are while someone draws with the Pencil, even if a hand touches the screen.
-    func setDrawing(_ isDrawing: Bool) {
-        let canScroll = !isDrawing || !touches.isPencilDown
+    func setDrawing(_ isDrawing: Bool, withPencil isPencil: Bool) {
+        let canScroll = !isDrawing || !isPencil
         scrollView.isScrollEnabled = canScroll
         scrollView.pinchGestureRecognizer?.isEnabled = canScroll
     }
@@ -320,6 +321,7 @@ extension PagesController {
             usedTool = nil
         }
         session.isPenDown = isDown
+        setDrawing(isDown, withPencil: penGesture.isPencil)
     }
 }
 

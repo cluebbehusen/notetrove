@@ -71,9 +71,9 @@ extension NotebookSession {
     }
 
     /// What is on a page, for a small picture of it. The page isn't kept in memory for that.
-    public func contents(of page: PageID) async -> PageContents? {
-        if let loaded = pages[page]?.loaded { return loaded.contents }
-        return await PagePresentation.make(from: notebook.copy.page(page)).loaded?.contents
+    public func preview(of page: PageID) async -> PagePresentation {
+        if let known = pages[page], known != .loading { return known }
+        return await PagePresentation.make(from: notebook.copy.page(page))
     }
 
     /// Frees the memory of pages that are far away, unless they have unsaved changes.

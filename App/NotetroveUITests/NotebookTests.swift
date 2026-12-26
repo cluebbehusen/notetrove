@@ -52,6 +52,23 @@ final class NotebookTests: XCTestCase {
     }
 
     @MainActor
+    func testAStrokeBesideThePageIsNotKept() {
+        let app = launch()
+        _ = createNotebook(in: app)
+        app.buttons["addPage"].tap()
+        let second = page("Page 2 of 2", in: app)
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        let pages = app.scrollViews["pages"].firstMatch
+        let edge = second.frame.maxX - pages.frame.minX
+        // The gutter on the right has to be wide enough to begin in.
+        guard pages.frame.width - edge > 40 else { return }
+        let start = CGVector(dx: (edge + 30) / pages.frame.width, dy: 0.5)
+        draw(from: start, to: CGVector(dx: start.dx, dy: 0.7), in: app)
+        draw(from: CGVector(dx: 0.3, dy: 0.5), to: CGVector(dx: 0.6, dy: 0.5), in: app)
+        expect("1 strokes", on: second)
+    }
+
+    @MainActor
     func testPagesCanBeAdded() {
         let app = launch()
         _ = createNotebook(in: app)

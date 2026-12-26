@@ -335,6 +335,8 @@ import Testing
         await session.save()
         session.unloadPages(except: [])
         #expect(session.pages.isEmpty)
+        #expect(await session.preview(of: first).loaded?.page.id == first)
+        #expect(session.pages.isEmpty)
         await session.load(first)
         #expect(session.pages[first]?.loaded?.isEditable == true)
     }
@@ -351,6 +353,7 @@ import Testing
         try FileManager.default.removeItem(at: file)
         let incomplete = try await setting.session()
         #expect(incomplete.pages[id] == .missing)
+        #expect(await incomplete.preview(of: id) == .missing)
         incomplete.addPage(after: id)
         #expect(incomplete.pages[incomplete.pageList.pages[1]]?.loaded?.isEditable == true)
     }

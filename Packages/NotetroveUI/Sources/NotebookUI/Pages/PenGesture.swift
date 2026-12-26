@@ -9,6 +9,7 @@ final class PenGesture: UIGestureRecognizer {
     /// Called with the positions since the last call, in the view of the recognizer.
     var onPen: ((Phase, [CGPoint]) -> Void)?
     private var pen: UITouch?
+    private(set) var isPencil = false
 
     init() {
         super.init(target: nil, action: nil)
@@ -22,6 +23,7 @@ final class PenGesture: UIGestureRecognizer {
             return
         }
         pen = touch
+        isPencil = touch.type == .pencil
         state = .began
         onPen?(.began, [touch.preciseLocation(in: view)])
     }
