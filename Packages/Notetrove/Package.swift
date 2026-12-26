@@ -32,12 +32,19 @@ let package = Package(
     name: "Notetrove",
     platforms: [.iOS("27.0"), .macOS("27.0")],
     products: [
-        .library(name: "NotebookFormat", targets: ["NotebookFormat"])
+        .library(name: "NotebookFormat", targets: ["NotebookFormat"]),
+        .library(name: "NotebookGeometry", targets: ["NotebookGeometry"]),
     ],
     dependencies: packages,
     targets: [
         .systemLibrary(name: "CZlib"),
         .target(name: "NotebookFormat", dependencies: ["CZlib"] + crypto, swiftSettings: settings),
+        .target(name: "NotebookGeometry", dependencies: ["NotebookFormat"], swiftSettings: settings),
         .testTarget(name: "NotebookFormatTests", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .testTarget(
+            name: "NotebookGeometryTests",
+            dependencies: ["NotebookGeometry", "NotebookFormat"],
+            swiftSettings: settings
+        ),
     ]
 )
