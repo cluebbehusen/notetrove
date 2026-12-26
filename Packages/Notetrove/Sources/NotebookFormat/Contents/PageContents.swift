@@ -3,6 +3,8 @@
 /// Damaged parts are left out here and stay in the page. A page with damage must not be edited, because its file
 /// would be written again without anyone having seen everything in it.
 public struct PageContents: Hashable, Sendable {
+    public let width: Double
+    public let height: Double
     public let background: Background
     public let items: [PageItem]
     public let damage: [DamageError]
@@ -49,6 +51,8 @@ private struct ContentsReader {
         }
         let items = readItems(page.items, depth: 0)
         return PageContents(
+            width: page.width,
+            height: page.height,
             background: background.flatMap(\.self) ?? Background(),
             items: items,
             damage: damage

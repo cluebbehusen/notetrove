@@ -132,7 +132,7 @@ An ink item is a layer of strokes, first at the bottom. `role` is `notes` (defau
 | `duration` | no | How long it took, in milliseconds. Used when `t` is absent; the points are then evenly spaced in time |
 | `transform` | no | `[a, b, c, d, e, f]`: x′ = a·x + c·y + e, y′ = b·x + d·y + f. Applied to the finished mark, including its width and mask |
 | `mask` | no | `{"d": path, "rule": "nonzero" or "evenodd"}`. Only the part of the mark inside the path is visible. Coordinates are before `transform`. This is how partial erasing is stored |
-| `seed` | no | Random seed for `pencil`, `crayon`, and `watercolor`. Other inks do not need one |
+| `seed` | no | Random seed for `reed`, `pencil`, `crayon`, and `watercolor`. Other inks do not need one |
 | `wet` | no | UUID. Neighboring strokes with the same value were drawn while still wet and blend as one mark instead of darkening where they overlap. They MUST share `ink`, `color`, and opacity |
 | `ext` | no | Section 12 |
 
@@ -185,7 +185,7 @@ Handwriting takes up most of a notebook. Unless the person asked to keep full pe
 - `force`: round to steps of 0.05. Don't leave it out, because it can't be computed from the width
 - `t`: leave it out, and use `duration`
 - differences in `altitude`, and in `angle` for `pen` and `monoline`: store one mean value. The other inks need the angle at every point
-- `w` and `h`: round to 0.01 points, except for `pencil`, `crayon`, and `watercolor`
+- `w` and `h`: round to 0.01 points, except for `marker`, `reed`, `pencil`, `crayon`, and `watercolor`
 - `seed`: leave it out where it has no effect
 - `start`: round down to whole seconds
 - for a stroke cut by an eraser, control points that do not shape its visible part. Keep Pᵢ₋₁ to Pᵢ₊₂ for every segment i that touches the visible part, plus one more on each side. Do not trim `pencil`, whose grain would move, or a stroke whose `opacity` varies
@@ -309,7 +309,7 @@ The folder that contains this document also has files for testing other implemen
 
 `ext` on any object maps reverse-DNS names to private data. It MUST NOT hold anything a reader needs, and software that changes the object MUST remove extensions it does not understand from that object.
 
-`com.apple.pencilkit` on a stroke MAY hold `renderState` (opaque state that keeps grain in place on a cut stroke) and `sizeW`, `sizeH` (channels with scale 100,000: raw point sizes, when they do not follow from `w` and `h`; `sizeH` is left out if it equals `sizeW`). Store them for every `pencil` and `watercolor` stroke, because PencilKit places the grain by the exact size.
+`com.apple.pencilkit` on a stroke MAY hold `renderState` (opaque state that keeps grain in place on a cut stroke) and `sizeW`, `sizeH` (channels with scale 100,000: raw point sizes, when they do not follow from `w` and `h`; `sizeH` is left out if it equals `sizeW`). Store them for every `reed`, `pencil`, `crayon`, and `watercolor` stroke, because PencilKit places the grain by the exact size.
 
 `derived/` MAY contain `preview.png` (first page) and `text/<page id>.json`: `{"source": "<sha256 of the unpacked page file>", "engine": string, "text": string, "words": [{"text": string, "bounds": [x, y, width, height]}]}`. Ignore an entry whose `source` does not match. Software MAY delete this folder at any time and MUST ignore it when merging.
 

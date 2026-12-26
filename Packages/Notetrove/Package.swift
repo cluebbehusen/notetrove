@@ -48,3 +48,20 @@ let package = Package(
         ),
     ]
 )
+
+// These need frameworks that only exist on Apple's systems.
+#if !os(Linux)
+    package.products.append(.library(name: "NotebookRender", targets: ["NotebookRender"]))
+    package.targets += [
+        .target(
+            name: "NotebookRender",
+            dependencies: ["NotebookFormat", "NotebookGeometry"],
+            swiftSettings: settings
+        ),
+        .testTarget(
+            name: "NotebookRenderTests",
+            dependencies: ["NotebookRender", "NotebookFormat"],
+            swiftSettings: settings
+        ),
+    ]
+#endif

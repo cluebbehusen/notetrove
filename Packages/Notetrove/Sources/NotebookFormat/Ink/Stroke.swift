@@ -26,7 +26,7 @@ public struct StrokeMask: Hashable, Sendable {
 
 /// A stroke that is complete and in range. Like a page it keeps fields that this version of the app doesn't know.
 public struct Stroke: Hashable, Sendable {
-    public let id: StrokeID
+    public private(set) var id: StrokeID
     public private(set) var fields: JSONObject
     private let count: Int
     /// The extension for what only PencilKit needs, described in section 12 of the specification.
@@ -102,6 +102,14 @@ public struct Stroke: Hashable, Sendable {
         }
     }
 
+    /// The same stroke under another id, for example on another page.
+    public func copy(as id: StrokeID) -> Stroke {
+        var copy = self
+        copy.id = id
+        copy.fields["id"] = .string(id.description)
+        return copy
+    }
+
     public var points: [StrokePoint] {
         var points = Array(repeating: StrokePoint(x: 0, y: 0, width: 0), count: count)
         if let duration, count > 1 {
@@ -125,6 +133,17 @@ public struct Stroke: Hashable, Sendable {
         guard let extensions = fields["ext"]?.object else { return }
         let ours = extensions[Self.ownExtension]
         fields["ext"] = ours.map { .object([Self.ownExtension: $0]) }
+    }
+
+    /// What only PencilKit needs, described in section 12 of the specification.
+    public var pencilKitExtension: JSONObject? {
+        fields["ext"]?.object?[Self.ownExtension]?.object
+    }
+
+    public mutating func setPencilKitExtension(_ extension: JSONObject, renderState: JSONValue?) {
+        var own = `extension`
+        own["renderState"] = renderState
+        fields["ext"] = own.keys.isEmpty ? nil : .object([Self.ownExtension: .object(own)])
     }
 
     /// When the stroke began, in milliseconds since 1970.
