@@ -140,6 +140,14 @@ final class NotebookTests: XCTestCase {
         XCTAssertFalse(app.buttons["palette-Eraser"].exists)
     }
 
+    @MainActor
+    func testTheSettingsOpenFromTheLibrary() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
+        showSettings(in: app)
+        XCTAssertTrue(app.buttons["Choose Another Folder…"].firstMatch.exists)
+    }
+
     // MARK: Steps
 
     @MainActor
@@ -191,6 +199,18 @@ final class NotebookTests: XCTestCase {
         XCTAssertTrue(app.buttons["closeNotebook"].waitForExistence(timeout: 10))
         expect("0 strokes", in: app)
         return title
+    }
+
+    /// The sidebar with the button is hidden on a small iPad.
+    @MainActor
+    private func showSettings(in app: XCUIApplication) {
+        let settings = app.buttons["settings"].firstMatch
+        if !settings.waitForExistence(timeout: 3) || !settings.isHittable {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
     }
 
     @MainActor
