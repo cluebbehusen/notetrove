@@ -1,5 +1,7 @@
 """Combining two versions of a page to which both sides only added strokes. See section 10, rule 2."""
 
+from collections import Counter
+
 from .documents import DEVICE_ID as STROKE_ID
 from .documents import canonical_json, is_integer
 from .ink import channel_steps
@@ -130,14 +132,15 @@ def combine(first, second):
             return None
 
     erased = erased_ids(first) | erased_ids(second)
-    added = [stroke["id"] for stroke in ours + theirs]
-    if erased.intersection(added) or len(set(added)) != len(added):
+    added = {stroke["id"] for stroke in ours + theirs}
+    present = [i for item in items if is_ink(item) for i in strokes_by_id(item) or {}]
+    if erased & added or any(count > 1 and i in added for i, count in Counter(present).items()):
         return None
-    if not all(are_apart(bounds(one), bounds(two)) for one in ours for two in theirs):
+    our_bounds, their_bounds = [bounds(stroke) for stroke in ours], [bounds(stroke) for stroke in theirs]
+    if not all(are_apart(one, two) for one in our_bounds for two in their_bounds):
         return None
 
-    present = {i for item in items if is_ink(item) for i in strokes_by_id(item) or {}}
     page = {**without(first, "erased"), "items": items}
-    if gone := sorted(erased - present):
+    if gone := sorted(erased.difference(present)):
         page["erased"] = gone
     return page

@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from notetrove.combining import bounds, combine
@@ -90,6 +91,29 @@ class CombiningTests(unittest.TestCase):
             with self.subTest(changes):
                 self.assertIsNone(combine(page(LEFT), page({**RIGHT, **changes})))
         self.assertIsNone(combine(page(LEFT), page(RIGHT, RIGHT)))
+
+    def test_a_new_stroke_cannot_share_its_id_with_another_layer(self):
+        first, second = page(LEFT), page()
+        for side in (first, second):
+            side["items"].append(
+                {**side["items"][0], "id": "eeeeeeee-0000-4000-8000-000000000001", "strokes": [LEFT]}
+            )
+        self.assertIsNone(combine(first, second))
+        self.assertIsNone(combine(second, first))
+
+    def test_many_new_strokes_are_combined_quickly(self):
+        def side(x, first_id):
+            steps = [1] * 99
+            return page(
+                *(
+                    {**LEFT, "id": f"{first_id + i:08x}", "n": 100, "x": [x, *steps], "y": [i, *steps]}
+                    for i in range(200)
+                )
+            )
+
+        start = time.perf_counter()
+        self.assertIsNotNone(combine(side(0, 0), side(10_000, 1000)))
+        self.assertLess(time.perf_counter() - start, 1)
 
     def test_unknown_items_are_left_alone(self):
         for strokes in ([{"id": "00000001"}], "draft"):

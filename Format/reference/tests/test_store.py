@@ -204,6 +204,17 @@ class StoreTests(unittest.TestCase):
             save(self.package, opened, [FIRST])
         save(self.package, opened, [SECOND])
 
+    def test_a_page_with_an_unexpected_structure_does_not_block_the_others(self):
+        for damage in ({"background": None}, {"items": [self.nested_groups(20)]}):
+            self.page_file(FIRST).write_bytes(pack(page(**damage)))
+            opened = open_notebook(self.package)
+            self.assertEqual(opened.locked, {FIRST})
+            self.assertEqual(opened.pages.keys(), {FIRST, SECOND})
+
+    def nested_groups(self, depth):
+        items = [self.nested_groups(depth - 1)] if depth else []
+        return {"type": "group", "id": f"eeeeeeee-0000-4000-8000-{depth:012x}", "items": items}
+
     def test_a_lost_page_list_is_rebuilt_read_only(self):
         (self.package / "notebook.json").unlink()
         opened = open_notebook(self.package)

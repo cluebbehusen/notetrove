@@ -181,6 +181,15 @@ def used_assets(page, items):
 
 def check_page(page, place, report, assets=None):
     """Checks one page. `assets` are the names of the files that exist, if they are known."""
+    try:
+        check_contents(page, place, report, assets)
+    except FormatError as error:
+        report.error(place, str(error))
+    except (KeyError, TypeError, AttributeError) as error:
+        report.error(place, f"unexpected structure: {error!r}")
+
+
+def check_contents(page, place, report, assets):
     size = page.get("size")
     if not are_numbers(size, 2) or min(size) <= 0 or max(size) > LARGEST_PAGE:
         report.error(place, "size must be two numbers above 0 and at most 20000")
@@ -232,8 +241,6 @@ def check_page_file(path, page_id, place, assets, report):
         check_page(page, place, report, assets)
     except (FormatError, OSError) as error:
         report.error(place, str(error))
-    except (KeyError, TypeError, AttributeError) as error:
-        report.error(place, f"unexpected structure: {error!r}")
 
 
 def check_notebook(package):
