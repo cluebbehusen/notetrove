@@ -51,3 +51,15 @@ let package = Package(
         ),
     ]
 )
+
+#if !os(Linux)
+    package.products.append(.library(name: "NotebookStore", targets: ["NotebookStore"]))
+    package.targets += [
+        .target(name: "NotebookStore", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .testTarget(
+            name: "NotebookStoreTests",
+            dependencies: ["NotebookStore", "NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
+    ]
+#endif
