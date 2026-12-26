@@ -89,6 +89,16 @@ public struct PageList: Hashable, Sendable {
         ]
     }
 
+    init(original: PageList, id: NotebookID, clock: VersionVector) {
+        self.id = id
+        self.clock = clock
+        pages = original.pages
+        deletions = original.deletions
+        fields = original.fields
+        fields["id"] = .string(id.description)
+        fields["clock"] = clock.json
+    }
+
     init(_ json: JSONValue) throws(DocumentError) {
         (fields, clock) = try DocumentHeader.check(json, kind: Self.kind)
         guard let id = fields["id"]?.string.flatMap(NotebookID.init) else { throw .invalidField("id") }

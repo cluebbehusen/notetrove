@@ -57,6 +57,8 @@ struct NotebookVersions: Sendable {
     /// The version that is in place is the first, if there is one.
     var pages: [PageID: [PageVersion]] = [:]
     var assets: [AssetName: FileEntry] = [:]
+    /// Assets that only a conflict version has. They are gone when that version is settled.
+    var conflictAssets: [AssetName: FileEntry] = [:]
     var problems: [FileProblem] = []
     /// Incomplete files of interrupted saves.
     var garbage: [FileEntry] = []
