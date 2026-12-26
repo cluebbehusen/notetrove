@@ -10,13 +10,16 @@ final class AppModel {
     private(set) var library: LibraryModel
     /// The notebook that is open, `nil` in the library.
     private(set) var session: NotebookSession?
-    private(set) var openTitle = ""
+    var openTitle: String { reference?.title ?? "" }
     var failure: Failure?
     let settings = AppSettings()
     let tools = ToolModel()
 
     private let folder: LibraryFolder
+    private var reference: NotebookReference?
     private var isClosing = false
+    /// Notebooks that aren't shown anymore and still exchange their last changes.
+    private var closing: [NotebookReference: Task<Void, Never>] = [:]
 
     /// Something that didn't work, in words for the person who tried it.
     struct Failure: Identifiable {
@@ -32,10 +35,11 @@ final class AppModel {
     }
 
     func open(_ reference: NotebookReference) async {
+        await closing[reference]?.value
         await attempt("“\(reference.title)” can’t be opened.") {
             let notebook = try await library.library.openNotebook(reference)
             session = await NotebookSession(notebook, in: library.library)
-            openTitle = reference.title
+            self.reference = reference
         }
     }
 
@@ -51,41 +55,70 @@ final class AppModel {
                 try await library.library.create(notebook, as: reference),
                 in: library.library
             )
-            openTitle = reference.title
+            self.reference = reference
         }
     }
 
     /// Goes back to the library. The notebook stays open if something in it couldn't be saved.
     func close() async {
-        guard let session, !isClosing else { return }
+        guard let session, let reference, !isClosing else { return }
         isClosing = true
         defer { isClosing = false }
-        guard await session.close() else {
+        guard await session.finishWriting() else {
             failure = Failure(
-                title: "“\(openTitle)” isn’t saved yet.",
+                title: "“\(reference.title)” isn’t saved yet.",
                 message: "The last changes are still open. " + Wording.explanation(of: session.saveError)
             )
             return
         }
         self.session = nil
+        // Nobody has to wait for the library. Opening the same notebook again does.
+        let library = library
+        closing[reference] = Task {
+            _ = await session.close()
+            closing[reference] = nil
+            await library.refresh()
+        }
         await library.refresh()
     }
 
-    func moveLibrary(to url: URL) {
+    func moveLibrary(to url: URL) async {
+        await library.sendUnsent()
+        let old = library
         do {
             library = LibraryModel(try folder.choose(url))
+            warnAboutUnsent(in: old)
         } catch {
             failure = Failure(title: "This folder can’t be used.", message: Wording.explanation(of: error))
         }
     }
 
-    func useDefaultLibrary() {
+    func useDefaultLibrary() async {
+        await library.sendUnsent()
+        let old = library
         library = LibraryModel(folder.useDefault())
+        warnAboutUnsent(in: old)
+    }
+
+    private func warnAboutUnsent(in old: LibraryModel) {
+        Task {
+            await old.refresh()
+            guard !old.unsent.isEmpty else { return }
+            failure = Failure(
+                title: "Some changes in “\(old.placeName)” haven’t been sent.",
+                message: "They stay on this iPad, and are sent when you choose this folder again."
+            )
+        }
     }
 
     func pause() async {
-        // Someone may continue on another device right away.
-        await session?.finishWriting()
+        if let session, await session.finishWriting() {
+            // Someone may continue on another device right away.
+            await session.exchange()
+        }
+        for task in closing.values {
+            await task.value
+        }
         library.location.pause()
     }
 

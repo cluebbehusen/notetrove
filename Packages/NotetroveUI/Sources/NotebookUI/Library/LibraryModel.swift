@@ -99,7 +99,7 @@ final class LibraryModel {
     }
 
     /// Sends what was still waiting when the app was closed the last time.
-    private func sendUnsent() async {
+    func sendUnsent() async {
         do {
             for reference in try await library.unsentNotebooks() {
                 await send(reference)
@@ -148,7 +148,7 @@ final class LibraryModel {
     }
 
     func delete(_ reference: NotebookReference) async throws {
-        try await location.remove(reference)
+        try await library.remove(reference)
         await refresh()
     }
 

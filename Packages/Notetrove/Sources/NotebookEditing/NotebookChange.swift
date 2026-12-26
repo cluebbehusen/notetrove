@@ -9,6 +9,14 @@ public enum NotebookChange: Hashable, Sendable {
     case movePage(PageID, index: Int)
     case paper(isAlwaysLight: Bool)
 
+    /// Whether it depends on the order of the pages.
+    var changesPageList: Bool {
+        switch self {
+        case .insertPage, .deletePage, .movePage: true
+        case .ink, .paper: false
+        }
+    }
+
     /// The page that the change is about, `nil` for the settings of the notebook.
     var page: PageID? {
         switch self {
@@ -69,5 +77,12 @@ struct ChangeHistory {
         canExtendLast = false
         undoSteps.removeAll { $0.page == page }
         redoSteps.removeAll { $0.page == page }
+    }
+
+    /// Forgets the steps with places in a list that was changed by someone else.
+    mutating func forgetPageList() {
+        canExtendLast = false
+        undoSteps.removeAll(where: \.changesPageList)
+        redoSteps.removeAll(where: \.changesPageList)
     }
 }

@@ -57,7 +57,7 @@ struct SettingsView: View {
             }
             .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
                 switch result {
-                case .success(let url): app.moveLibrary(to: url)
+                case .success(let url): Task { await app.moveLibrary(to: url) }
                 case .failure(let error):
                     app.failure = AppModel.Failure(
                         title: "This folder can’t be used.",
@@ -73,7 +73,7 @@ struct SettingsView: View {
             LabeledContent("Location", value: app.library.placeName)
             Button("Choose Another Folder…") { isChoosingFolder = true }
             if !app.library.place.isDefault {
-                Button("Use This iPad") { app.useDefaultLibrary() }
+                Button("Use This iPad") { Task { await app.useDefaultLibrary() } }
             }
         } header: {
             Text("Library")

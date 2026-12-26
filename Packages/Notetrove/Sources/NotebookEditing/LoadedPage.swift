@@ -1,12 +1,28 @@
 public import NotebookFormat
 public import NotebookStore
+import Synchronization
 
 /// A page in memory, both as it is stored and as it can be drawn.
 public struct LoadedPage: Hashable, Sendable {
     public private(set) var page: Page
     public private(set) var contents: PageContents
-    /// Rises with every change, so that a drawing or a saved version can be compared with the current one.
-    public private(set) var revision = 0
+    /// Different for every change, so that a drawing or a saved version can be compared with the current one. A page
+    /// that was deleted and came back doesn't start again.
+    public private(set) var revision = LoadedPage.nextRevision()
+
+    private static let revisions = Atomic(0)
+    private static func nextRevision() -> Int {
+        revisions.add(1, ordering: .relaxed).newValue
+    }
+
+    /// The revision says when something was loaded, and not what it is.
+    public static func == (first: LoadedPage, second: LoadedPage) -> Bool {
+        first.page == second.page && first.contents == second.contents
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(page)
+    }
 
     init(_ page: Page) {
         self.page = page
@@ -35,7 +51,7 @@ public struct LoadedPage: Hashable, Sendable {
         let strokes = try change.applied(to: layer.strokes)
         contents = contents.replacingStrokes(of: layer, with: strokes)
         page.replaceStrokes(inLayer: layer.index, with: strokes, removed: Set(change.removed.map(\.stroke.id)))
-        revision += 1
+        revision = Self.nextRevision()
     }
 
     mutating func setClock(_ clock: VersionVector) {

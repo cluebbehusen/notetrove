@@ -11,7 +11,7 @@ public import Observation
 @Observable
 public final class NotebookSession {
     public internal(set) var pageList: PageList
-    public private(set) var pages: [PageID: PagePresentation] = [:]
+    public internal(set) var pages: [PageID: PagePresentation] = [:]
     /// Results of merges that the person hasn't seen yet.
     public internal(set) var notes: [MergeNote] = []
     public internal(set) var problems: [FileProblem] = []
@@ -38,13 +38,13 @@ public final class NotebookSession {
     let library: Library
     let timing: Timing
     @ObservationIgnored var notebook: OpenNotebook
-    private var history = ChangeHistory()
+    var history = ChangeHistory()
     var unsaved = UnsavedChanges()
     /// Pages with a new version from another device that waits until the pen is up.
     @ObservationIgnored private var postponedPages: Set<PageID> = []
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored var saveTask: Task<Void, Never>?
-    @ObservationIgnored private var isSaving = false
+    @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var failedSaves = 0
 
     public init(_ notebook: OpenNotebook, in library: Library, timing: Timing = Timing()) async {
@@ -251,10 +251,21 @@ extension NotebookSession {
         }
     }
 
-    /// Saves everything now, for example because the app goes to the background.
+    /// Saves everything now. A save that is going on is finished first.
     public func save() async {
-        guard hasUnsavedChanges, !isSaving else { return }
-        isSaving = true
+        while let saving {
+            await saving.value
+        }
+        guard hasUnsavedChanges else { return }
+        let task = Task {
+            await saveChanges()
+            saving = nil
+        }
+        saving = task
+        await task.value
+    }
+
+    private func saveChanges() async {
         firstUnsavedChange = nil
         let order = unsaved.savingOrder
         let revisions = order.reduce(into: [:]) { $0[$1] = pages[$1]?.loaded?.revision }
@@ -271,7 +282,6 @@ extension NotebookSession {
             saveError = error
             failedSaves += 1
         }
-        isSaving = false
         isWaitingToSync = await notebook.copy.hasUnsentChanges
         if hasUnsavedChanges {
             scheduleSave()

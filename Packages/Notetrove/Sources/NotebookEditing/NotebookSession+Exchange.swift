@@ -50,8 +50,14 @@ extension NotebookSession {
         isWaitingToSync = await notebook.copy.hasUnsentChanges
     }
 
-    /// Saves and exchanges everything, including a stroke whose last values are still on their way.
-    public func finishWriting() async {
+    /// How long to wait for the end of a stroke before a notebook closes.
+    private static let longestStroke = Duration.seconds(2)
+
+    /// Saves everything, including a stroke whose last values are still on their way.
+    ///
+    /// Returns `false` if something couldn't be saved. The notebook has to stay open then, because its changes only
+    /// exist here.
+    public func finishWriting() async -> Bool {
         await save()
         let end = ContinuousClock.now + Self.longestStroke
         while isPenDown, ContinuousClock.now < end, !Task.isCancelled {
@@ -62,18 +68,14 @@ extension NotebookSession {
             }
         }
         isPenDown = false
-        await exchange()
+        await save()
+        return !hasUnsavedChanges
     }
 
-    /// How long to wait for the end of a stroke before a notebook closes.
-    private static let longestStroke = Duration.seconds(2)
-
-    /// Saves, exchanges, and gives the notebook back to the library.
-    ///
-    /// Returns `false` if something couldn't be saved. The notebook then stays open, because its changes only exist here.
+    /// Saves, exchanges, and gives the notebook back to the library. Returns `false` if something couldn't be saved.
     public func close() async -> Bool {
-        await finishWriting()
-        guard !hasUnsavedChanges else { return false }
+        guard await finishWriting() else { return false }
+        await exchange()
         saveTask?.cancel()
         await library.close(notebook)
         return true
@@ -87,14 +89,28 @@ extension NotebookSession {
     func absorb(_ report: ChangeReport) async {
         problems = report.problems
         notes += report.notes.filter { !notes.contains($0) }
+        let list = await notebook.copy.pageList
         if !unsaved.includesPageList {
-            pageList = await notebook.copy.pageList
+            show(list)
         }
         for page in report.changedPages {
             await replace(page)
         }
         if report.notes.contains(where: \.needsNewDevice) {
             await renewDevice()
+        }
+    }
+
+    /// Shows a page list that a merge has made.
+    private func show(_ list: PageList) {
+        if list.pages != pageList.pages {
+            history.forgetPageList()
+        }
+        pageList = list
+        // Undoing something on a page that was deleted elsewhere would bring it back.
+        for page in pages.keys where !list.pages.contains(page) && !unsaved.pages.contains(page) {
+            pages[page] = nil
+            history.forget(page)
         }
     }
 
