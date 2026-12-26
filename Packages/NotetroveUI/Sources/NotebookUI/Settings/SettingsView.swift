@@ -6,7 +6,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isChoosingFolder = false
     @State private var isAskingToMove = false
-    @State private var notebooksOnDevice = 0
+    /// `nil` if they can't be counted.
+    @State private var notebooksOnDevice: Int? = 0
 
     var body: some View {
         @Bindable var settings = app.settings
@@ -75,10 +76,10 @@ struct SettingsView: View {
             LabeledContent("Location", value: app.library.placeName)
             if app.library.place.kind != .cloud, app.folder.cloud.isAvailable {
                 Button("Use iCloud Drive") {
-                    if notebooksOnDevice > 0 { isAskingToMove = true } else { useCloud(movingNotebooks: false) }
+                    if notebooksOnDevice == 0 { useCloud(movingNotebooks: false) } else { isAskingToMove = true }
                 }
             }
-            if app.library.place.kind == .cloud, notebooksOnDevice > 0 {
+            if app.library.place.kind == .cloud, notebooksOnDevice != 0 {
                 Button("Move \(notebookCount) from This iPad") { useCloud(movingNotebooks: true) }
             }
             if app.library.place.kind != .device {
@@ -104,7 +105,11 @@ struct SettingsView: View {
     }
 
     private var notebookCount: String {
-        notebooksOnDevice == 1 ? "1 Notebook" : "\(notebooksOnDevice) Notebooks"
+        switch notebooksOnDevice {
+        case nil: "Notebooks"
+        case 1?: "1 Notebook"
+        case let count?: "\(count) Notebooks"
+        }
     }
 
     private var explanation: String {

@@ -104,29 +104,34 @@ final class LibraryFolder {
     /// Whether nobody has decided yet, although there are notebooks that could be in iCloud Drive.
     func canOfferCloud() async -> Bool {
         guard store.string(forKey: Self.currentKey) == nil, cloud.isAvailable else { return false }
-        return await notebooksOnDevice() > 0
+        return await notebooksOnDevice() ?? 0 > 0
     }
 
-    func notebooksOnDevice() async -> Int {
+    /// `nil` if a folder can't be read, because there could be notebooks in it.
+    func notebooksOnDevice() async -> Int? {
         await Self.countNotebooks(in: deviceFolder)
     }
 
     @concurrent
-    private static func countNotebooks(in folder: URL) async -> Int {
+    private static func countNotebooks(in folder: URL) async -> Int? {
+        var isComplete = true
         // The trash is a hidden folder.
         let files = FileManager.default.enumerator(
             at: folder,
             includingPropertiesForKeys: nil,
             options: .skipsHiddenFiles
-        )
-        guard let files else { return 0 }
+        ) { _, _ in
+            isComplete = false
+            return false
+        }
+        guard let files else { return nil }
         var count = 0
         while let url = files.nextObject() as? URL {
             guard url.pathExtension == NotebookReference.fileExtension else { continue }
             count += 1
             files.skipDescendants()
         }
-        return count
+        return isComplete ? count : nil
     }
 
     // MARK: Choosing

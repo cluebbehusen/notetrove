@@ -96,6 +96,16 @@ import Testing
         #expect(await folder.current().kind == .cloud)
     }
 
+    /// There may be notebooks in it, and they would be out of sight.
+    @Test func aFolderThatCannotBeReadIsNotEmpty() async throws {
+        let physics = folder.appending(path: "iPad/Physics")
+        try FileManager.default.createDirectory(at: physics, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: physics.path)
+        defer { chmod(physics.path, 0o700) }
+        #expect(await library.notebooksOnDevice() == nil)
+        #expect(await library.current().kind == .device)
+    }
+
     /// The trash is a hidden folder next to them.
     @Test func deletedNotebooksDoNotCount() async throws {
         try FileManager.default.createDirectory(
