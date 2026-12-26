@@ -102,7 +102,56 @@ final class NotebookTests: XCTestCase {
         expect("0 strokes", on: second)
     }
 
+    @MainActor
+    func testToolsCanBeMovedAndChosenAtTheTip() {
+        let app = launch(["-railEdge", "left", "-presetCount", "4"])
+        _ = createNotebook(in: app)
+        let window = app.windows.firstMatch.frame
+        waitForRail(in: app) { $0.midX < 60 }
+        dragRail(to: CGVector(dx: 0.8, dy: 0.5), in: app)
+        waitForRail(in: app) { $0.midX > window.width - 60 }
+        dragRail(to: CGVector(dx: 0.5, dy: 0.9), in: app)
+        waitForRail(in: app) { $0.midY > window.height - 60 && $0.width > $0.height }
+
+        openPalette(in: app)
+        app.buttons["palette-Eraser"].tap()
+        XCTAssertFalse(app.buttons["palette-Eraser"].exists)
+        XCTAssertTrue(app.buttons["eraser"].isSelected)
+
+        // Whatever touches the page closes the palette, and writes at the same time.
+        openPalette(in: app)
+        app.buttons["palette-Black pen"].tap()
+        openPalette(in: app)
+        draw(from: CGVector(dx: 0.2, dy: 0.2), to: CGVector(dx: 0.7, dy: 0.22), in: app)
+        expect("1 strokes", in: app)
+        XCTAssertFalse(app.buttons["palette-Eraser"].exists)
+    }
+
     // MARK: Steps
+
+    @MainActor
+    private func dragRail(to target: CGVector, in app: XCUIApplication) {
+        app.otherElements["rail"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: target))
+    }
+
+    /// The rail moves to its place in an animation.
+    @MainActor
+    private func waitForRail(in app: XCUIApplication, line: UInt = #line, _ isInPlace: @escaping (CGRect) -> Bool) {
+        let rail = app.otherElements["rail"].firstMatch
+        let end = Date(timeIntervalSinceNow: 5)
+        while !isInPlace(rail.frame), Date() < end {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        XCTAssertTrue(isInPlace(rail.frame), "the rail is at \(rail.frame)", line: line)
+    }
+
+    @MainActor
+    private func openPalette(in app: XCUIApplication) {
+        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Test '")).firstMatch.tap()
+        app.buttons["Show Pencil Palette"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["palette-Eraser"].waitForExistence(timeout: 3))
+    }
 
     @MainActor
     private func page(_ label: String, in app: XCUIApplication) -> XCUIElement {
@@ -110,10 +159,10 @@ final class NotebookTests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(_ settings: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // The simulator has no Pencil.
-        app.launchArguments = ["-drawsWithFinger", "YES"]
+        app.launchArguments = ["-drawsWithFinger", "YES"] + settings
         app.launch()
         return app
     }

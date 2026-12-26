@@ -31,11 +31,13 @@ final class PagesController: UIViewController {
     /// Sizes stay known after a page was unloaded, so that nothing jumps.
     private var sizes: [PageID: CGSize] = [:]
     private var hasFittedZoom = false
+    private var margins = PageMargins(edge: .left)
     private var loading: Task<Void, Never>?
 
     private lazy var canvas = CanvasController(self)
     private lazy var eraser = EraserController(self)
     private lazy var lasso = LassoController(self)
+    private var pencil: PencilController?
 
     init(session: NotebookSession, tools: ToolModel, settings: AppSettings, editor: EditorState) {
         self.session = session
@@ -66,9 +68,12 @@ final class PagesController: UIViewController {
         penGesture.delegate = self
         scrollView.addGestureRecognizer(penGesture)
         touches.onTwoFingers = { [weak self] in self?.canvas.discardStroke() }
+        touches.onTouch = { [weak self] in self?.editor.palette = nil }
         scrollView.addGestureRecognizer(touches)
-        view.addInteraction(UIPencilInteraction(delegate: self))
         editor.showPage = { [weak self] in self?.scroll(to: $0) }
+        let pencil = PencilController(self)
+        self.pencil = pencil
+        editor.togglePalette = { [weak pencil] in pencil?.togglePalette() }
         editor.selectionActions = { [weak self] in self?.lasso.perform($0) }
     }
 
@@ -84,6 +89,7 @@ final class PagesController: UIViewController {
         updateTools()
         // Nothing moves under the pen. Lifting it runs this again.
         if !session.isPenDown {
+            updateMargins()
             updateLayout()
         }
         updateVisiblePages()
@@ -98,6 +104,12 @@ final class PagesController: UIViewController {
 // MARK: - Pages
 
 extension PagesController {
+    private func updateMargins() {
+        let new = PageMargins(edge: settings.railEdge)
+        guard new != margins else { return }
+        keepingPosition { margins = new }
+    }
+
     private func updateLayout() {
         let pages = session.pageList.pages
         for page in pages {
@@ -211,17 +223,13 @@ extension PagesController {
 
 extension PagesController {
     private static let largestZoom: CGFloat = 8
-    /// Wider pages make the lines of a text too long to read at a glance.
-    private static let widestPage: CGFloat = 860
-
     /// The part of the content that can be seen.
     private var visibleRect: CGRect {
         content.convert(scrollView.bounds, from: scrollView)
     }
 
     private var fittingZoom: CGFloat {
-        let width = view.bounds.width - 2 * ToolRail.gutter
-        return max(min(width, Self.widestPage) / layout.size.width, 0.1)
+        max(margins.pageWidth(in: view.bounds.width) / layout.size.width, 0.1)
     }
 
     /// Changes the layout, and then scrolls so that the same part of the same page is at the top as before.
@@ -261,14 +269,12 @@ extension PagesController {
         updateInsets()
     }
 
-    /// Centers narrow pages, and leaves room beside wide ones so that the tools don't cover them for good.
     private func updateInsets() {
-        let side = max((view.bounds.width - scrollView.contentSize.width) / 2, ToolRail.gutter)
-        let insets = UIEdgeInsets(top: 0, left: side, bottom: 40, right: side)
+        let insets = margins.insets(contentWidth: scrollView.contentSize.width, in: view.bounds.width)
         guard scrollView.contentInset != insets else { return }
         scrollView.contentInset = insets
-        if scrollView.contentSize.width + 2 * side <= view.bounds.width + 1 {
-            scrollView.contentOffset.x = -side
+        if scrollView.contentSize.width + insets.left + insets.right <= view.bounds.width + 1 {
+            scrollView.contentOffset.x = -insets.left
         }
     }
 
@@ -371,15 +377,9 @@ extension PagesController: UIScrollViewDelegate {
     }
 }
 
-// MARK: - Pencil
+// MARK: - Gestures
 
-extension PagesController: UIPencilInteractionDelegate, UIGestureRecognizerDelegate {
-    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
-        if UIPencilInteraction.preferredTapAction != .ignore {
-            tools.toggleEraser()
-        }
-    }
-
+extension PagesController: UIGestureRecognizerDelegate {
     /// Two fingers scroll and zoom while a tool waits for one.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,

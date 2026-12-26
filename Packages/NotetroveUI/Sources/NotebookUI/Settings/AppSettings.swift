@@ -18,6 +18,14 @@ final class AppSettings {
         didSet { store.set(drawsWithFinger, forKey: "drawsWithFinger") }
     }
 
+    var railEdge: RailEdge {
+        didSet { store.set(railEdge.rawValue, forKey: "railEdge") }
+    }
+
+    var palette: PaletteLayout.Shape {
+        didSet { store.set(palette.rawValue, forKey: "palette") }
+    }
+
     /// A notebook can ask for light paper, whatever the setting.
     func showsDarkPaper(for pageList: PageList?, isDark: Bool) -> Bool {
         isDark && paper == .matchSystem && pageList?.isAlwaysLight != true
@@ -29,5 +37,7 @@ final class AppSettings {
         self.store = store
         paper = store.string(forKey: "paper").flatMap(Paper.init) ?? .matchSystem
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
+        railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
+        palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc
     }
 }

@@ -7,6 +7,10 @@ final class TouchWatcher: UIGestureRecognizer {
     private(set) var isTwoFingerGesture = false
     /// Called when such a gesture begins.
     var onTwoFingers: (() -> Void)?
+    /// Called with every new touch.
+    var onTouch: (() -> Void)?
+    /// Where something has touched the pages last, in the view of the recognizer.
+    private(set) var lastPosition: CGPoint?
     private var down: Set<UITouch> = []
 
     init() {
@@ -16,7 +20,9 @@ final class TouchWatcher: UIGestureRecognizer {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        onTouch?()
         down.formUnion(touches)
+        lastPosition = touches.first?.location(in: view)
         isPencilDown = down.contains { $0.type == .pencil }
         if !isPencilDown, !isTwoFingerGesture, down.count >= 2 {
             isTwoFingerGesture = true
