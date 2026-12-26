@@ -1,5 +1,6 @@
-import NotebookFormat
 import Testing
+
+@testable import NotebookFormat
 
 @Suite struct VersionVectorTests {
     @Test(arguments: [
@@ -12,7 +13,7 @@ import Testing
         (["a": 1], ["b": 1], .conflicting),
         (["a": 2, "b": 1], ["a": 1, "b": 2], .conflicting),
     ])
-    func comparesTwoVersions(left: [String: Int], right: [String: Int], expected: VersionVector.Comparison) {
+    func comparesTwoVersions(left: [DeviceID: Int], right: [DeviceID: Int], expected: VersionVector.Comparison) {
         #expect(VersionVector(left).compared(to: VersionVector(right)) == expected)
     }
 
@@ -37,5 +38,31 @@ import Testing
     @Test func advancingNeverReusesANumber() {
         let afterDeletion = VersionVector(["a": 1]).advanced(by: "a", above: VersionVector(["a": 5]))
         #expect(afterDeletion["a"] == 6)
+    }
+
+    @Test func theHighestCounterIsNotExceeded() {
+        let highest = VersionVector(["a": VersionVector.largestCounter])
+        #expect(highest.advanced(by: "a") == highest)
+    }
+
+    @Test func renamingKeepsTheHigherCounterIfNamesCoincide() {
+        #expect(VersionVector(["a": 2, "b": 5]).renamingDevices { _ in "c" } == VersionVector(["c": 5]))
+    }
+
+    @Test func readsAndWritesJSON() {
+        let json: JSONValue = ["aaaaaaaa": 1, "bbbbbbbb": 9_007_199_254_740_991]
+        let clock = VersionVector(json)
+        #expect(clock?["b"] == VersionVector.largestCounter)
+        #expect(clock?.json == json)
+    }
+
+    @Test(
+        arguments: [
+            nil, [], ["a": 1], ["aaaaaaaa": -1], ["aaaaaaaa": 0.5], ["aaaaaaaa": "1"],
+            ["aaaaaaaa": 9_007_199_254_740_992],
+        ] as [JSONValue]
+    )
+    func rejectsInvalidJSON(json: JSONValue) {
+        #expect(VersionVector(json) == nil)
     }
 }
