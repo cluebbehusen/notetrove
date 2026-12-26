@@ -2,6 +2,15 @@
 
 import PackageDescription
 
+let settings: [SwiftSetting] = [
+    .treatAllWarnings(as: .error),
+    .defaultIsolation(MainActor.self),
+    .enableUpcomingFeature("ExistentialAny"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+]
+
 /// The user interface. It is a package of its own because it needs UIKit, and `swift test` runs the other package on a Mac.
 let package = Package(
     name: "NotetroveUI",
@@ -22,14 +31,8 @@ let package = Package(
                 .product(name: "NotebookRender", package: "Notetrove"),
                 .product(name: "NotebookStore", package: "Notetrove"),
             ],
-            swiftSettings: [
-                .treatAllWarnings(as: .error),
-                .defaultIsolation(MainActor.self),
-                .enableUpcomingFeature("ExistentialAny"),
-                .enableUpcomingFeature("InternalImportsByDefault"),
-                .enableUpcomingFeature("MemberImportVisibility"),
-                .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-            ]
-        )
+            swiftSettings: settings
+        ),
+        .testTarget(name: "NotebookUITests", dependencies: ["NotebookUI"], swiftSettings: settings),
     ]
 )

@@ -40,16 +40,25 @@ public struct RootView: View {
 
     /// The system gives the app a few more seconds to save.
     private func pauseInBackground() {
-        let application = UIApplication.shared
-        var task = UIBackgroundTaskIdentifier.invalid
-        let finish = {
-            application.endBackgroundTask(task)
-            task = .invalid
-        }
-        task = application.beginBackgroundTask(expirationHandler: finish)
+        let task = BackgroundTask()
         Task {
             await app.pause()
-            finish()
+            task.end()
         }
+    }
+}
+
+/// Keeps the app running for a short time after someone has left it.
+private final class BackgroundTask {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() {
+        id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

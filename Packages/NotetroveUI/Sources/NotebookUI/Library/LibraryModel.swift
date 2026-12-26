@@ -92,12 +92,24 @@ final class LibraryModel {
     private func sendUnsent() async {
         do {
             for reference in try await library.unsentNotebooks() {
-                let notebook = try await library.openNotebook(reference)
-                _ = try await library.exchange(notebook)
-                await library.close(notebook)
+                await send(reference)
             }
         } catch {
-            // The notebook stays marked as waiting, and opening it says why.
+            failure = Wording.explanation(of: error)
+        }
+    }
+
+    private func send(_ reference: NotebookReference) async {
+        do {
+            let notebook = try await library.openNotebook(reference)
+            do {
+                _ = try await library.exchange(notebook)
+            } catch {
+                // It stays marked as waiting in the library, and opening it says why.
+            }
+            await library.close(notebook)
+        } catch {
+            // The same. The other notebooks don't have to wait for this one.
         }
     }
 

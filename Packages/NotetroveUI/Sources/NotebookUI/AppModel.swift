@@ -81,6 +81,8 @@ final class AppModel {
 
     func pause() async {
         await session?.save()
+        // Someone may continue on another device right away.
+        await session?.exchange()
         library.location.pause()
     }
 

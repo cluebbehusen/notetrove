@@ -32,7 +32,7 @@ struct LibraryView: View {
     }
 
     /// Below this width, the sidebar leaves too little room for the notebooks. An iPad mini in portrait is narrower.
-    private static let narrowWidth: CGFloat = 800
+    private nonisolated static let narrowWidth: CGFloat = 800
 
     private var sidebar: some View {
         List(selection: $section) {
