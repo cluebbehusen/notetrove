@@ -1,7 +1,7 @@
 """Combining two versions of a page to which both sides only added strokes. See section 10, rule 2."""
 
 from .documents import DEVICE_ID as STROKE_ID
-from .documents import is_integer
+from .documents import canonical_json, is_integer
 from .ink import channel_steps
 
 UNITS_PER_POINT = 2000
@@ -11,6 +11,11 @@ VERSION_FIELDS = ("id", "conflictOf", "clock", "merged")
 
 def without(document, *fields):
     return {key: value for key, value in document.items() if key not in fields}
+
+
+def are_same(one, two):
+    """Python considers true and 1 equal, and the format doesn't."""
+    return one == two and canonical_json(one) == canonical_json(two)
 
 
 def weave(first, second):
@@ -91,10 +96,12 @@ def strokes_by_id(layer):
 
 def combine_layers(first, second):
     """The combined ink layer and the strokes that only one side has, or None if they can't be combined."""
-    if without(first, "strokes") != without(second, "strokes"):
+    if not are_same(without(first, "strokes"), without(second, "strokes")):
         return None
     ours, theirs = strokes_by_id(first), strokes_by_id(second)
-    if ours is None or theirs is None or any(ours[i] != theirs[i] for i in ours.keys() & theirs.keys()):
+    if ours is None or theirs is None:
+        return None
+    if not all(are_same(ours[i], theirs[i]) for i in ours.keys() & theirs.keys()):
         return None
     strokes = {**theirs, **ours}
     layer = {**first, "strokes": [strokes[i] for i in weave(ours, theirs)]}
@@ -106,14 +113,14 @@ def combine_layers(first, second):
 def combine(first, second):
     """The first page with the strokes of both versions, or None if they can't be combined safely."""
     ignored = (*VERSION_FIELDS, "items", "erased")
-    if without(first, *ignored) != without(second, *ignored):
+    if not are_same(without(first, *ignored), without(second, *ignored)):
         return None
     if len(first["items"]) != len(second["items"]):
         return None
 
     items, ours, theirs = [], [], []
     for one, two in zip(first["items"], second["items"], strict=True):
-        if one == two:
+        if are_same(one, two):
             items.append(one)
         elif is_ink(one) and is_ink(two) and (combined := combine_layers(one, two)):
             items.append(combined[0])

@@ -5,10 +5,11 @@ import uuid
 from dataclasses import dataclass, field
 
 from .clocks import compare, join
-from .combining import combine, weave, without
+from .combining import are_same, combine, weave, without
 from .documents import canonical_json, is_integer, is_uuid
 
 RULES = 1
+RULES_FOR_EQUAL_CLOCKS = 1
 
 
 @dataclass
@@ -44,6 +45,17 @@ def conflict_copy(page):
 def rules_of(document):
     """The version of the merge rules that last settled a conflict in a document."""
     return document["merged"] if is_integer(document.get("merged")) else 0
+
+
+def rules_for(a, b, rules):
+    """The version of the rules that settles a conflict, and the number to store in `merged`.
+
+    With equal clocks no version can be told from the result it was settled into. Devices would go on
+    exchanging them if they didn't all follow the same rules and keep the higher number.
+    """
+    if compare(a["clock"], b["clock"]) == "same":
+        return RULES_FOR_EQUAL_CLOCKS, max(RULES_FOR_EQUAL_CLOCKS, rules_of(a))
+    return rules, rules
 
 
 def original_of(page):
@@ -93,11 +105,12 @@ def add_version(pages, page, notes, rules=RULES):
 
     winner, loser = (page, other) if ours > theirs else (other, page)
     clock = join(page["clock"], other["clock"])
+    rules, mark = rules_for(page, other, rules)
     if rules >= 1 and (combined := combine(winner, loser)):
-        pages[page_id] = with_version(combined, clock, rules)
+        pages[page_id] = with_version(combined, clock, mark)
         notes.append(("combined", page_id))
         return None
-    pages[page_id] = with_version(winner, clock, rules)
+    pages[page_id] = with_version(winner, clock, mark)
     copy = conflict_copy(loser)
     notes.append(("kept both", page_id, copy["id"]))
     return copy
@@ -132,9 +145,20 @@ def merge_deletions(a, b):
     return dict(sorted({**ours, **theirs, **shared}.items()))
 
 
-def is_deleted(page, deletions):
-    mark = deletions.get(page["id"])
-    return mark is not None and compare(page["clock"], mark["clock"]) in ("same", "older")
+def was_recovered(page_id, page_lists, deletions):
+    """Whether a page is listed together with its latest deletion mark.
+
+    Then someone has brought it back since, even if the newer version of it hasn't arrived.
+    """
+    latest = deletions[page_id]["clock"]
+    marks = [p.get("deletedPages", {}).get(page_id) for p in page_lists if page_id in p["pages"]]
+    return any(mark is not None and compare(mark["clock"], latest) == "same" for mark in marks)
+
+
+def is_deleted(page, page_lists, deletions):
+    if page["id"] not in deletions or was_recovered(page["id"], page_lists, deletions):
+        return False
+    return compare(page["clock"], deletions[page["id"]]["clock"]) in ("same", "older")
 
 
 def insert_after_original(order, page):
@@ -172,29 +196,28 @@ def merge_page_lists(a, b, pages, missing, deletions, rules):
     if ours == theirs:
         merged = with_version(a, clock, max(rules_of(a), rules_of(b)))
     else:
-        merged = with_version(a, clock, rules_of(a) if newer else rules)
+        merged = with_version(a, clock, rules_of(a) if newer else rules_for(a, b, rules)[1])
     merged["pages"] = merge_order(a, b, pages, missing)
     if deletions:
         merged["deletedPages"] = deletions
     if newer is None:
         for name in ("bookmarks", "tags"):
             entries = entries_of(a, name)
-            if added := [entry for entry in entries_of(b, name) if entry not in entries]:
+            if added := [
+                new for new in entries_of(b, name) if not any(are_same(new, old) for old in entries)
+            ]:
                 merged[name] = entries + added
     return without_dead_bookmarks(merged)
 
 
-def missing_pages(a, b, pages, deletions):
+def missing_pages(page_lists, pages, deletions):
     """Listed pages that neither side has, and that nobody has deleted."""
-    deleted = {i for i in deletions if i in a.pages or i in b.pages}
-    for page_list in (a.page_list, b.page_list):
-        marks = page_list.get("deletedPages", {})
-        deleted |= {i for i in marks if i not in page_list["pages"]}
-    listed = weave(a.page_list["pages"], b.page_list["pages"])
-    return [i for i in listed if i not in pages and i not in deleted]
+    listed = weave(*(page_list["pages"] for page_list in page_lists))
+    absent = [page_id for page_id in listed if page_id not in pages]
+    return [i for i in absent if i not in deletions or was_recovered(i, page_lists, deletions)]
 
 
-def restore_copies(pages, versions, missing, deletions):
+def restore_copies(pages, versions, missing, deletions, notes):
     """Makes missing conflict copies again if the version that lost is at hand. Returns what is still missing.
 
     A sync service can deliver the winning page and the page list long before the copy. Until then
@@ -202,8 +225,10 @@ def restore_copies(pages, versions, missing, deletions):
     """
     if missing:
         for copy in map(conflict_copy, versions):
-            if copy["id"] in missing and not is_deleted(copy, deletions):
-                add_version(pages, copy, [])
+            if copy["id"] in missing and copy["id"] not in deletions:
+                add_version(pages, copy, notes)
+    restored = [page_id for page_id in missing if page_id in pages]
+    notes += [("made again", page_id) for page_id in restored]
     return [page_id for page_id in missing if page_id not in pages]
 
 
@@ -218,13 +243,15 @@ def merge(a, b, rules=RULES):
     versions = [*a.pages.values(), *b.pages.values()]
     add_versions(pages, [page for _, page in sorted(b.pages.items())], notes, rules)
 
-    deletions = merge_deletions(a.page_list, b.page_list)
-    for page_id in [i for i, page in pages.items() if is_deleted(page, deletions)]:
+    page_lists = a.page_list, b.page_list
+    deletions = merge_deletions(*page_lists)
+    for page_id in [i for i, page in pages.items() if is_deleted(page, page_lists, deletions)]:
         del pages[page_id]
     one_sided = [i for i in sorted(pages) if i in deletions and (i not in a.pages or i not in b.pages)]
     notes += [("edited after it was deleted", page_id) for page_id in one_sided]
 
-    missing = restore_copies(pages, versions, missing_pages(a, b, pages, deletions), deletions)
-    page_list = merge_page_lists(a.page_list, b.page_list, pages, missing, deletions, rules)
+    absent = missing_pages(page_lists, pages, deletions)
+    missing = restore_copies(pages, versions, absent, deletions, notes)
+    page_list = merge_page_lists(*page_lists, pages, missing, deletions, rules)
     notes += [("missing", page_id) for page_id in page_list["pages"] if page_id in missing]
     return Notebook(page_list, pages, notes)

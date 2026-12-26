@@ -56,6 +56,19 @@ def edit_to_copy_survives():
     return RIGHT["id"] in all_stroke_ids(edited)
 
 
+def results_of_newer_rules_settle():
+    """Three devices have settled the same conflict into different page lists, by rules newer than these."""
+    devices = [notebook(FIRST) for _ in range(3)]
+    for side, tags in zip(devices, ("cba", "bca", "acb"), strict=True):
+        side.page_list.update(clock={"aaaaaaaa": 1}, tags=list(tags), merged=merging.RULES + 1)
+    for _ in range(6):
+        before = copy.deepcopy(devices)
+        for index in range(3):
+            for step in (1, 2):
+                devices[index] = merge(devices[index], copy.deepcopy(before[(index + step) % 3]))
+    return all(contents(side) == contents(devices[0]) for side in devices)
+
+
 class ClockTests(unittest.TestCase):
     def test_comparing(self):
         for a, b, expected in (
@@ -185,7 +198,7 @@ class ConflictTests(unittest.TestCase):
         restored = self.merged_both_ways(late, loser)
         self.assertEqual(restored.pages, merged.pages)
         self.assertEqual(restored.page_list["pages"], merged.page_list["pages"])
-        self.assertEqual(restored.notes, [])
+        self.assertEqual(restored.notes, [("made again", copied)])
 
     def test_a_deleted_copy_is_not_made_again(self):
         a, b = notebook(FIRST), notebook(FIRST)
@@ -195,8 +208,36 @@ class ConflictTests(unittest.TestCase):
         [copied] = [page_id for page_id in merged.pages if page_id != FIRST]
         delete_page(merged, copied, device_id("c"), DELETED_AT)
         merged.page_list["pages"].append(copied)
-        for side in (a, b):
+        for side, letter in ((a, "a"), (b, "b")):
+            side.pages[FIRST] = {**side.pages[FIRST], "clock": {device_id(letter): 3}}
+            merged.pages[FIRST]["clock"][device_id(letter)] = 3
             self.assertNotIn(copied, self.merged_both_ways(merged, side).pages)
+
+    def test_a_recovered_page_stays_listed_before_its_new_version_arrives(self):
+        a, b = notebook(FIRST, SECOND), notebook(FIRST, SECOND)
+        old = copy.deepcopy(a)
+        delete_page(a, FIRST, device_id("a"), DELETED_AT)
+        write(b, FIRST, "b", LEFT)
+        recovered = merge(a, copy.deepcopy(b))
+        recovered.pages[FIRST] = old.pages[FIRST]
+        self.assertEqual(self.merged_both_ways(recovered, a).page_list["pages"], [FIRST, SECOND])
+        del recovered.pages[FIRST]
+        merged = self.merged_both_ways(recovered, a)
+        self.assertEqual(merged.page_list["pages"], [FIRST, SECOND])
+        self.assertEqual(merged.notes, [("missing", FIRST)])
+
+        recovered.pages[FIRST] = b.pages[FIRST]
+        delete_page(recovered, FIRST, device_id("a"), DELETED_AT)
+        self.assertEqual(self.merged_both_ways(recovered, b).page_list["pages"], [SECOND])
+
+    def test_a_page_made_by_newer_rules_is_kept_as_it_is(self):
+        a, b = notebook(FIRST), notebook(FIRST)
+        a.pages[FIRST] = page(LEFT, clock={"aaaaaaaa": 1}, merged=1)
+        b.pages[FIRST] = page(OVERLAPPING, clock={"aaaaaaaa": 1}, merged=2)
+        self.assertEqual(self.merged_both_ways(a, b).pages, b.pages)
+
+    def test_results_of_newer_rules_are_not_exchanged_forever(self):
+        self.assertTrue(results_of_newer_rules_settle())
 
     def test_different_notebooks_are_never_merged(self):
         other = notebook(FIRST)
@@ -222,7 +263,7 @@ class RandomHistory:
         action(self.random.choice(list(self.devices)))
 
     def rare_actions(self):
-        return [self.erase, self.add, self.delete, self.move, self.exchange, self.resize]
+        return [self.erase, self.add, self.delete, self.move, self.exchange, self.resize, self.tag]
 
     def any_page(self, letter):
         return self.random.choice(sorted(self.devices[letter].pages) or [None])
@@ -254,6 +295,10 @@ class RandomHistory:
             return
         size = [self.random.randint(500, 700), 800]
         edit_page(self.devices[letter], page_id, device_id(letter), size=size)
+
+    def tag(self, letter):
+        tags = [*self.devices[letter].page_list.get("tags", []), self.random.choice("xyz")]
+        change_page_list(self.devices[letter], letter, tags=tags)
 
     def add(self, letter):
         notebook = self.devices[letter]
@@ -345,8 +390,9 @@ class BrokenRuleTests(unittest.TestCase):
 
         self.assert_noticed("combine", broken, {"a": 1, "b": 1})
 
-    def test_ignoring_which_rules_made_a_page(self):
-        self.assert_noticed("rules_of", lambda document: 0, {"a": 0, "b": 1})
+    def test_marking_results_with_a_lower_number(self):
+        with mock.patch.object(merging, "rules_for", lambda a, b, rules: (rules, rules)):
+            self.assertFalse(results_of_newer_rules_settle())
 
     def test_keeping_the_counters_of_the_original_in_a_copy(self):
         with mock.patch.object(merging, "clock_of_copy", lambda clock, copy_id: clock):

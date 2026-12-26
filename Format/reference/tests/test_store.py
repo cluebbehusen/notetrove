@@ -122,7 +122,8 @@ class StoreTests(unittest.TestCase):
         opened = open_notebook(self.package)
         delete_page(opened, FIRST, device_id("a"), DELETED_AT)
         self.page_file(FIRST).write_bytes(pack(page(RIGHT, **OTHER_DEVICE)))
-        save(self.package, opened, removed=[FIRST])
+        with self.assertRaises(ChangedError):
+            save(self.package, opened, removed=[FIRST])
         self.assertIn(RIGHT["id"], all_stroke_ids(open_notebook(self.package)))
 
     def test_a_deleted_page_is_removed(self):

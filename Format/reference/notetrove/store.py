@@ -165,9 +165,9 @@ def read_pages(notebook, package, known_ids):
 
 def drop_deleted_pages(notebook):
     """Drops pages whose deletion was interrupted, and versions that arrived after it."""
-    deletions, listed = notebook.page_list.get("deletedPages", {}), notebook.page_list["pages"]
+    deletions = notebook.page_list.get("deletedPages", {})
     for page_id, page in list(notebook.pages.items()):
-        if page_id not in listed and is_deleted(page, deletions):
+        if is_deleted(page, [notebook.page_list], deletions):
             del notebook.pages[page_id]
 
 
@@ -196,7 +196,7 @@ def open_notebook(package):
 
     missing = [i for i in notebook.page_list["pages"] if i not in notebook.pages and i not in unreadable]
     deletions = notebook.page_list.get("deletedPages", {})
-    missing = restore_copies(notebook.pages, versions, missing, deletions)
+    missing = restore_copies(notebook.pages, versions, missing, deletions, notebook.notes)
     list_recovered_pages(notebook)
     notebook.notes += [("missing", page_id) for page_id in missing]
     notebook.unsaved = {i for i, page in notebook.pages.items() if page != on_disk.get(i)}
@@ -268,8 +268,10 @@ def save(package, notebook, changed=(), removed=(), at_step=lambda name: None):
 
     for name in files_to_remove(package, notebook, removed):
         at_step(f"before removing {name}")
-        if fingerprint(package / name) == notebook.fingerprints[name]:
-            (package / name).unlink(missing_ok=True)
+        found = fingerprint(package / name)
+        if found not in (None, notebook.fingerprints[name]):
+            raise ChangedError(name)
+        (package / name).unlink(missing_ok=True)
 
 
 def edit_page(notebook, page_id, device, **changes):

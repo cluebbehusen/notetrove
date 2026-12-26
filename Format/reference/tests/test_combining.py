@@ -45,6 +45,7 @@ class CombiningTests(unittest.TestCase):
             "changed the paper": page(OLD, RIGHT, background={"color": "#EEEEEEFF"}),
             "used the same id": page(OLD, {**RIGHT, "id": LEFT["id"]}),
             "set an unknown field": page(OLD, RIGHT, future=1),
+            "used the same id for something else": page({**OLD, "ext": {"a": 1}}, RIGHT),
             "added text": with_text,
             "changed the layer": renamed_layer,
         }
@@ -52,6 +53,10 @@ class CombiningTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertIsNone(combine(page(OLD, LEFT), other))
                 self.assertIsNone(combine(other, page(OLD, LEFT)))
+
+    def test_true_and_one_are_different(self):
+        first, second = ({**OLD, "ext": {"a": value}} for value in (True, 1))
+        self.assertIsNone(combine(page(first, LEFT), page(second, RIGHT)))
 
     def test_erased_strokes_of_both_sides_are_remembered(self):
         first = page(LEFT, erased=["00000001"])
