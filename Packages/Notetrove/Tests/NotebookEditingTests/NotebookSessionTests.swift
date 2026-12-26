@@ -175,10 +175,10 @@ extension NotebookSession {
         timing.pause = .milliseconds(20)
         let session = try await setting.session(timing: timing)
         try session.write(try stroke(1))
-        while session.hasUnsavedChanges {
+        while !session.isWaitingToSync {
             try await Task.sleep(for: .milliseconds(5))
         }
-        #expect(session.isWaitingToSync)
+        #expect(!session.hasUnsavedChanges)
         #expect(try await setting.session().ids() == [1])
     }
 
