@@ -5,6 +5,7 @@ import SwiftUI
 struct NotebookGrid: View {
     let app: AppModel
     let section: LibraryModel.Section
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isAddingNotebook = false
     @State private var isAddingFolder = false
     @State private var newFolder = ""
@@ -14,6 +15,10 @@ struct NotebookGrid: View {
 
     private var library: LibraryModel { app.library }
     private var entries: [LibraryModel.Entry] { library.entries(in: section) }
+    /// Large text needs wider cards, or titles would have two letters in each line.
+    private var cardWidth: GridItem.Size {
+        typeSize.isAccessibilitySize ? .adaptive(minimum: 290, maximum: 400) : .adaptive(minimum: 150, maximum: 210)
+    }
 
     var body: some View {
         ScrollView {
@@ -22,7 +27,7 @@ struct NotebookGrid: View {
                     .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 28, alignment: .top)],
+                    columns: [GridItem(cardWidth, spacing: 28, alignment: .top)],
                     spacing: 32
                 ) {
                     ForEach(entries) { entry in

@@ -91,6 +91,8 @@ struct ToolRail: View {
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .popover(isPresented: isOpen(tool), arrowEdge: popoverEdge) {
             ToolSettings(tools: tools, tool: tool)
+                // The symbols of the rail have a fixed size, and text doesn't.
+                .font(.body)
         }
     }
 
