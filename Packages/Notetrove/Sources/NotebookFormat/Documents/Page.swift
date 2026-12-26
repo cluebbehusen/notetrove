@@ -1,0 +1,80 @@
+/// One page of a notebook.
+///
+/// A page keeps all fields of its file, including those this version of the app doesn't know, so that they survive
+/// being saved.
+public struct Page: Hashable, Sendable {
+    static let kind = "notetrove-page"
+
+    public let id: PageID
+    public private(set) var fields: JSONObject
+
+    public var clock: VersionVector {
+        didSet { fields["clock"] = clock.json }
+    }
+
+    /// The contents from bottom to top.
+    public var items: [JSONValue] {
+        didSet { fields["items"] = JSONValue(items) }
+    }
+
+    public init(id: PageID, width: Double, height: Double, items: [JSONValue]) {
+        self.id = id
+        self.items = items
+        clock = VersionVector()
+        fields = [
+            "format": .string(Self.kind),
+            "version": .string(DocumentHeader.version),
+            "id": .string(id.description),
+            "clock": clock.json,
+            "size": JSONValue([.number(width), .number(height)]),
+            "items": JSONValue(items),
+        ]
+    }
+
+    init(_ json: JSONValue) throws(DocumentError) {
+        (fields, clock) = try DocumentHeader.check(json, kind: Self.kind)
+        guard let id = fields["id"]?.string.flatMap(PageID.init) else { throw .invalidField("id") }
+        guard let items = fields["items"]?.elements else { throw .invalidField("items") }
+        self.id = id
+        self.items = items
+    }
+
+    public mutating func setSize(width: Double, height: Double) {
+        fields["size"] = JSONValue([.number(width), .number(height)])
+    }
+
+    /// The page this one conflicts with, if it was kept because two devices had changed the same page.
+    public var conflictOf: PageID? {
+        fields["conflictOf"]?.string.flatMap(PageID.init)
+    }
+
+    /// The version of the merge rules that last settled a conflict in this page, or 0.
+    var mergeRules: Int {
+        get { fields["merged"]?.integer ?? 0 }
+        set { fields["merged"] = newValue == 0 ? nil : JSONValue(newValue) }
+    }
+
+    /// Strokes that were on the page once. Merging needs them to tell erased strokes from new ones.
+    public var erasedStrokes: Set<StrokeID> {
+        get { Set((fields["erased"]?.elements ?? []).compactMap { $0.string.flatMap(StrokeID.init) }) }
+        set {
+            let sorted = newValue.sorted().map { JSONValue.string($0.description) }
+            fields["erased"] = sorted.isEmpty ? nil : JSONValue(sorted)
+        }
+    }
+
+    /// The same contents as a page of its own, next to the page it conflicts with.
+    func copy(as id: PageID, clock: VersionVector) -> Page {
+        Page(original: self, id: id, clock: clock)
+    }
+
+    private init(original: Page, id: PageID, clock: VersionVector) {
+        self.id = id
+        self.clock = clock
+        items = original.items
+        fields = original.fields
+        fields["id"] = .string(id.description)
+        fields["clock"] = clock.json
+        fields["conflictOf"] = .string(original.id.description)
+    }
+}

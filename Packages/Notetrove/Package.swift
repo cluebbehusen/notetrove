@@ -17,7 +17,8 @@ let package = Package(
         .library(name: "NotebookFormat", targets: ["NotebookFormat"])
     ],
     targets: [
-        .target(name: "NotebookFormat", swiftSettings: settings),
+        .systemLibrary(name: "CZlib"),
+        .target(name: "NotebookFormat", dependencies: ["CZlib"], swiftSettings: settings),
         .testTarget(name: "NotebookFormatTests", dependencies: ["NotebookFormat"], swiftSettings: settings),
     ]
 )

@@ -1,0 +1,255 @@
+import Foundation
+import Testing
+
+@testable import NotebookFormat
+
+private let pageJSON: JSONValue = [
+    "format": "notetrove-page", "version": "0.1", "id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "clock": ["aaaaaaaa": 3], "size": [600, 800], "items": [],
+]
+
+private let pageListJSON: JSONValue = [
+    "format": "notetrove", "version": "0.1", "id": "cccccccc-0000-4000-8000-000000000001",
+    "clock": ["aaaaaaaa": 1], "pages": ["aaaaaaaa-0000-4000-8000-000000000001"],
+]
+
+/// Every invalid header, with the error it has to give. They apply to pages and page lists alike.
+private let invalidHeaders: [([String: JSONValue], DocumentError)] = [
+    (["format": "something"], .wrongKind),
+    (["format": nil], .wrongKind),
+    (["version": "9.0"], .newerVersion("9.0")),
+    (["version": "0"], .invalidField("version")),
+    (["version": "0."], .invalidField("version")),
+    (["version": "0.x"], .invalidField("version")),
+    (["version": "99999999999999999999.0"], .invalidField("version")),
+    (["version": 1], .invalidField("version")),
+    (["clock": ["aaaaaaaa": -1]], .invalidField("clock")),
+    (["id": "1"], .invalidField("id")),
+    (["id": 1], .invalidField("id")),
+]
+
+private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONValue {
+    var object = json.object ?? [:]
+    for (key, value) in changes {
+        object[key] = value == .null ? nil : value
+    }
+    return .object(object)
+}
+
+@Suite struct PageTests {
+    @Test func readsAPage() throws {
+        let page = try Page(pageJSON)
+        #expect(page.id == .numbered(1))
+        #expect(page.clock["a"] == 3)
+        #expect(page.items.isEmpty)
+        #expect(page.conflictOf == nil)
+        #expect(page.mergeRules == 0)
+        #expect(page.erasedStrokes.isEmpty)
+    }
+
+    @Test(
+        arguments: invalidHeaders + [
+            (["items": "none"], .invalidField("items")), (["items": nil], .invalidField("items")),
+        ]
+    )
+    func rejectsAnInvalidPage(changes: [String: JSONValue], error: DocumentError) {
+        #expect(throws: error) { try Page(changed(pageJSON, changes)) }
+    }
+
+    @Test func rejectsSomethingElse() {
+        #expect(throws: DocumentError.wrongKind) { try Page([]) }
+        #expect(throws: DocumentError.wrongKind) { try Page(pageListJSON) }
+    }
+
+    @Test func createsAPage() throws {
+        let page = Page(id: .numbered(1), width: 600, height: 800, items: [["type": "ink"]])
+        #expect(page.clock == VersionVector())
+        #expect(try Page(.object(page.fields)) == page)
+    }
+
+    @Test func changesKeepUnknownFields() throws {
+        var page = try Page(changed(pageJSON, ["future": 1]))
+        page.clock = page.clock.advanced(by: "b")
+        page.items = [["type": "text"]]
+        page.mergeRules = 1
+        page.erasedStrokes = [StrokeID(value: 2), StrokeID(value: 1)]
+        #expect(page.fields["future"] == 1)
+        #expect(page.fields["clock"] == ["aaaaaaaa": 3, "bbbbbbbb": 1])
+        #expect(page.fields["merged"] == 1)
+        #expect(page.fields["erased"] == ["00000001", "00000002"])
+        #expect(page.erasedStrokes.count == 2)
+        #expect(try Page(.object(page.fields)) == page)
+    }
+
+    @Test func removesFieldsThatHaveTheirDefault() throws {
+        var page = try Page(changed(pageJSON, ["merged": 1, "erased": ["00000001"]]))
+        page.mergeRules = 0
+        page.erasedStrokes = []
+        #expect(try page == Page(pageJSON))
+    }
+
+    @Test func aCopyRefersToTheOriginal() throws {
+        let copy = try Page(pageJSON).copy(as: .numbered(2), clock: VersionVector(["b": 1]))
+        #expect(copy.id == .numbered(2))
+        #expect(copy.conflictOf == .numbered(1))
+        #expect(try Page(.object(copy.fields)) == copy)
+    }
+}
+
+@Suite struct PageListTests {
+    @Test func readsAPageList() throws {
+        let list = try PageList(pageListJSON)
+        #expect(list.id.description == "cccccccc-0000-4000-8000-000000000001")
+        #expect(list.pages == [.numbered(1)])
+        #expect(list.deletions.isEmpty)
+        #expect(list.bookmarks.isEmpty)
+        #expect(list.tags.isEmpty)
+        #expect(list.mergeRules == 0)
+    }
+
+    @Test(
+        arguments: invalidHeaders + [
+            (["pages": nil], .invalidField("pages")),
+            (["pages": [1]], .invalidField("pages")),
+            (["pages": ["1"]], .invalidField("pages")),
+            (
+                ["pages": ["aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000001"]],
+                .invalidField("pages")
+            ),
+            (["deletedPages": []], .invalidField("deletedPages")),
+            (["deletedPages": ["1": ["clock": [:]]]], .invalidField("deletedPages")),
+            (["deletedPages": ["aaaaaaaa-0000-4000-8000-000000000001": 1]], .invalidField("deletedPages")),
+            (["deletedPages": ["aaaaaaaa-0000-4000-8000-000000000001": [:]]], .invalidField("deletedPages")),
+        ]
+    )
+    func rejectsAnInvalidPageList(changes: [String: JSONValue], error: DocumentError) {
+        #expect(throws: error) { try PageList(changed(pageListJSON, changes)) }
+    }
+
+    @Test func createsAPageList() throws {
+        let list = PageList(id: NotebookID(), pages: [.numbered(1), .numbered(2)])
+        #expect(try PageList(.object(list.fields)) == list)
+    }
+
+    @Test func changesKeepUnknownFields() throws {
+        var list = try PageList(changed(pageListJSON, ["future": 1]))
+        list.clock = list.clock.advanced(by: "b")
+        list.pages = [.numbered(2), .numbered(1)]
+        list.deletions[.numbered(4)] = PageList.Deletion(clock: VersionVector(["b": 2]), time: "2026-12-26T12:00:00Z")
+        list.deletions[.numbered(3)] = PageList.Deletion(clock: VersionVector(["a": 2]), time: "")
+        list.bookmarks = [PageList.Bookmark(page: .numbered(1), title: "Start")]
+        list.tags = ["exam"]
+        list.mergeRules = 1
+        #expect(list.fields["future"] == 1)
+        #expect(
+            list.fields["deletedPages"]?.object?.keys == [
+                PageID.numbered(3).description, PageID.numbered(4).description,
+            ]
+        )
+        #expect(list.bookmarks.map(\.title) == ["Start"])
+        #expect(list.tags == ["exam"])
+        #expect(try PageList(.object(list.fields)) == list)
+    }
+
+    @Test func removesFieldsThatAreEmpty() throws {
+        var list = try PageList(changed(pageListJSON, ["merged": 1, "tags": ["a"], "bookmarks": [["page": "1"], 1]]))
+        #expect(list.bookmarks.isEmpty)
+        list.mergeRules = 0
+        list.tags = []
+        list.bookmarks = []
+        #expect(try list == PageList(pageListJSON))
+    }
+
+    @Test func aDeletionWithoutATimeIsKept() throws {
+        let marks: JSONValue = ["aaaaaaaa-0000-4000-8000-000000000001": ["clock": ["aaaaaaaa": 1]]]
+        let list = try PageList(changed(pageListJSON, ["deletedPages": marks]))
+        #expect(list.deletions[.numbered(1)]?.clock == VersionVector(["a": 1]))
+        #expect(list.deletions[.numbered(1)]?.time == nil)
+    }
+
+    @Test func aBookmarkWithoutATitleIsKept() throws {
+        let bookmark: JSONValue = ["page": "aaaaaaaa-0000-4000-8000-000000000001"]
+        let list = try PageList(changed(pageListJSON, ["bookmarks": JSONValue([bookmark])]))
+        #expect(list.bookmarks == [PageList.Bookmark(page: .numbered(1), title: "")])
+    }
+}
+
+@Suite struct DocumentFileTests {
+    private func pagePaths(of example: String) throws -> [String] {
+        let folder = "examples/\(example).notetrove/pages"
+        let names = try FileManager.default.contentsOfDirectory(atPath: FormatFolder.url.appending(path: folder).path)
+        return names.filter { $0.hasSuffix(".json.gz") }.map { "\(folder)/\($0)" }
+    }
+
+    @Test(arguments: FormatFolder.examples)
+    func rewritingAnExampleChangesNothing(example: String) throws {
+        let list = try FormatFolder.bytes("examples/\(example).notetrove/notebook.json")
+        #expect(DocumentFile.write(try DocumentFile.readPageList(list)) == list)
+        let paths = try pagePaths(of: example)
+        #expect(!paths.isEmpty)
+        for path in paths {
+            let bytes = try FormatFolder.bytes(path)
+            let text = try Gzip.decompress(bytes, limit: DocumentFile.largestSize)
+            let page = try DocumentFile.readPage(bytes)
+            #expect(DocumentFile.write(page, compressed: false) == text)
+            #expect(try DocumentFile.readPage(DocumentFile.write(page)) == page)
+        }
+    }
+
+    @Test func writesGroupsAndStrokesOnLinesOfTheirOwn() throws {
+        let group: JSONValue = [
+            "type": "group", "items": [["type": "ink", "strokes": [["n": 1], ["n": 2]]], ["type": "text"]],
+        ]
+        let page = try Page(
+            changed(pageJSON, ["items": JSONValue([group, ["type": "ink", "strokes": 1], ["strokes": []], 7])])
+        )
+        let text = String(decoding: DocumentFile.write(page, compressed: false), as: UTF8.self)
+        let expected = """
+             "items":[
+              {"type":"group","items":[
+               {"type":"ink","strokes":[
+                {"n":1},
+                {"n":2}
+               ]},
+               {"type":"text"}
+              ]},
+              {"type":"ink","strokes":1},
+              {"strokes":[]},
+              7
+             ]
+            }
+
+            """
+        #expect(text.hasSuffix(expected))
+    }
+
+    @Test func anEmptyFileIsNotABlankPage() {
+        #expect(throws: DocumentError.empty) { try DocumentFile.readPage([]) }
+        #expect(throws: DocumentError.empty) { try DocumentFile.readPageList([]) }
+    }
+
+    @Test func rejectsDamagedFiles() throws {
+        let bytes = DocumentFile.write(try Page(pageJSON))
+        var wrongChecksum = bytes
+        wrongChecksum[bytes.count - 8] ^= 1
+        #expect(throws: DocumentError.damagedArchive) { try DocumentFile.readPage(bytes.dropLast(20).map { $0 }) }
+        #expect(throws: DocumentError.damagedArchive) { try DocumentFile.readPage([0x1F, 0x8B]) }
+        #expect(throws: DocumentError.damagedArchive) { try DocumentFile.readPage(wrongChecksum) }
+        #expect(throws: DocumentError.damagedArchive) { try DocumentFile.readPage(bytes + bytes) }
+        #expect(throws: DocumentError.invalidJSON(JSONError(reason: .unexpectedEnd, offset: 1))) {
+            try DocumentFile.readPage([UInt8(ascii: "{")])
+        }
+    }
+
+    @Test func rejectsFilesThatAreTooLarge() {
+        let spaces = [UInt8](repeating: UInt8(ascii: " "), count: DocumentFile.largestSize + 1)
+        #expect(throws: DocumentError.tooLarge) { try DocumentFile.readPage(spaces) }
+        #expect(throws: DocumentError.tooLarge) { try DocumentFile.readPage(Gzip.compress(spaces)) }
+    }
+
+    @Test func equalPagesGiveEqualFiles() throws {
+        let bytes = DocumentFile.write(try Page(pageJSON))
+        #expect(bytes == DocumentFile.write(try Page(pageJSON)))
+        #expect(bytes[9] == 255)
+    }
+}
