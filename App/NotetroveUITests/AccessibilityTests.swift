@@ -36,7 +36,11 @@ final class AccessibilityTests: XCTestCase {
 
     @MainActor
     private func audit(_ app: XCUIApplication, _ screen: String) throws {
+        // On a new device, the system's keyboard has empty suggestions, and these are buttons without a name.
+        let keyboard = app.keyboards.firstMatch
+        let ignored = keyboard.exists ? keyboard.frame.insetBy(dx: 0, dy: -60) : .null
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait]) { issue in
+            if let element = issue.element, ignored.contains(element.frame) { return true }
             XCTFail("\(screen): \(issue.compactDescription) \(issue.element?.description ?? "")")
             return true
         }
