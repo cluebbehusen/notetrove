@@ -25,7 +25,7 @@ The first five are in `Packages/Notetrove` and are tested on a Mac without a sim
 4. One second after the last change, the changed pages are saved into the private copy.
 5. The private copy is then exchanged with the library: when a notebook is opened or closed, when someone leaves the app, when the library reports a change, and every twelve seconds while something is waiting.
 
-Selected strokes can move to another page. Both pages change in one step or not at all, and the page that gets the strokes is always written first. If the app is stopped in between, the strokes are on both pages and never on none.
+Selected strokes can move to another page. Both pages change in one step or not at all, and the page that gets the strokes is written first. If the app is stopped in between, they are on both pages.
 
 ## Where the library is
 

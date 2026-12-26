@@ -98,6 +98,50 @@ import Testing
         #expect(Set(ids.map(StrokeID.init)) == back.strokes)
     }
 
+    /// Between two pages that exchange strokes, neither can be saved first without a gap. So there is no time for that.
+    @Test func isSavedAtOnce() async throws {
+        let (session, first, second) = try await session()
+        await session.save()
+        #expect(session.perform(try transfer([1], from: first, to: second, in: session).change))
+        for _ in 0..<200 where session.hasUnsavedChanges {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!session.hasUnsavedChanges)
+    }
+
+    @Test func canBeUndoneWhileAPageIsLoading() async throws {
+        let (session, first, second) = try await session()
+        #expect(session.perform(try transfer([1], from: first, to: second, in: session).change))
+        await session.save()
+        session.unloadPages(except: [second])
+        async let loading: Void = session.load(first)
+        while session.pages[first] == nil { await Task.yield() }
+        #expect(await session.undo() == first)
+        await loading
+        #expect(try session.ids(on: first) == [1, 2, 3])
+        #expect(try session.ids(on: second).isEmpty)
+    }
+
+    /// Another program has put a stroke with the same id into a group.
+    @Test func idsInGroupsAreTaken() async throws {
+        let (session, first, _) = try await session(strokes: 1...1)
+        let source = try #require(session.pages[first]?.loaded)
+        let inner: JSONObject = [
+            "type": .string("ink"), "id": .string(UUID().uuidString.lowercased()),
+            "strokes": JSONValue([.object(try stroke(1).fields)]),
+        ]
+        let group: JSONObject = [
+            "type": .string("group"), "id": .string(UUID().uuidString.lowercased()),
+            "items": JSONValue([.object(inner)]),
+        ]
+        var page = Page.empty(width: 612, height: 792, background: Background())
+        page.items.insert(.object(group), at: 0)
+        let target = LoadedPage(page)
+        #expect(target.isEditable)
+        let transfer = try #require(InkTransfer(of: [StrokeID(value: 1)], from: source, to: target) { $0 })
+        #expect(!transfer.strokes.contains(StrokeID(value: 1)))
+    }
+
     @Test func thereHasToBeSomethingToMove() async throws {
         let (session, first, second) = try await session()
         let pages = [first, second].compactMap { session.pages[$0]?.loaded }

@@ -44,6 +44,7 @@ public final class NotebookSession {
     @ObservationIgnored private var postponedPages: Set<PageID> = []
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var loads: [PageID: Task<Void, Never>] = [:]
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var failedSaves = 0
 
@@ -63,11 +64,16 @@ public final class NotebookSession {
 // MARK: - Pages
 
 extension NotebookSession {
-    /// Loads a page that is about to be seen.
+    /// Loads a page that is about to be seen, or waits for it if it is loading already.
     public func load(_ page: PageID) async {
-        guard pages[page] == nil else { return }
-        pages[page] = .loading
-        await reload(page)
+        if pages[page] == nil {
+            pages[page] = .loading
+            loads[page] = Task {
+                await reload(page)
+                loads[page] = nil
+            }
+        }
+        await loads[page]?.value
     }
 
     /// What is on a page, for a small picture of it. The page isn't kept in memory for that.
@@ -181,8 +187,9 @@ extension NotebookSession {
             case .movePage(let page, let index): move(page, to: index)
             case .paper(let isAlwaysLight): setPaper(isAlwaysLight: isAlwaysLight)
             }
-        if inverse != nil {
-            scheduleSave()
+        if let inverse {
+            // If two pages exchanged strokes before a save, neither of them could be written first.
+            scheduleSave(atOnce: inverse.pages.count > 1)
         }
         return inverse
     }
@@ -250,7 +257,7 @@ extension NotebookSession {
 // MARK: - Saving
 
 extension NotebookSession {
-    private func scheduleSave() {
+    private func scheduleSave(atOnce: Bool = false) {
         let now = ContinuousClock.now
         let first = firstUnsavedChange ?? now
         firstUnsavedChange = first
@@ -259,7 +266,7 @@ extension NotebookSession {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: max(wait, .zero))
+                try await Task.sleep(for: atOnce ? .zero : max(wait, .zero))
             } catch {
                 return
             }

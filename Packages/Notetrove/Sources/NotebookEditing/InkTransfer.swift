@@ -45,12 +45,22 @@ extension LoadedPage {
     /// The same id if it is free on this page, and another one otherwise. An erased stroke still has its id, or the new
     /// one would be erased by the next merge.
     public func freeID(for id: StrokeID, besides others: Set<StrokeID> = []) -> StrokeID {
-        let taken = Set(layers.flatMap(\.strokes).map(\.id)).union(page.erasedStrokes).union(others)
+        let taken = Self.strokeIDs(in: contents.items).union(page.erasedStrokes).union(others)
         var id = id
         while taken.contains(id) {
             id = .random()
         }
         return id
+    }
+
+    private static func strokeIDs(in items: [PageItem]) -> Set<StrokeID> {
+        items.reduce(into: []) { ids, item in
+            switch item {
+            case .ink(let layer): ids.formUnion(layer.strokes.map(\.id))
+            case .group(let members): ids.formUnion(strokeIDs(in: members))
+            default: break
+            }
+        }
     }
 }
 

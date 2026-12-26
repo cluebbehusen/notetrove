@@ -13,7 +13,8 @@ struct UnsavedChanges {
     }
 
     /// A page that something has moved away from comes after its destination, so that it is never missing on both pages
-    /// if the app is stopped. When two pages have exchanged something, one of them has to be the first.
+    /// if the app is stopped. Pages that have exchanged something are saved in any order, and a move is saved at once so
+    /// that this hardly ever happens.
     var savingOrder: [PageID] {
         var order: [PageID] = []
         var waiting = pages

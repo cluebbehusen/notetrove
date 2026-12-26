@@ -30,7 +30,7 @@ public struct PaperSize: Hashable, Sendable {
 
     /// From 5 centimeters to 40 inches.
     private static let sides = 141.0...2880.0
-    /// Pages are drawn as wide as the screen, whatever their size. How much memory one takes depends on its shape.
+    /// Pages are equally wide on the screen, whatever their size. How much memory one takes depends on its shape.
     private static let greatestRatio = 4.0
 
     /// Whether someone can choose this size. Pages from elsewhere can have any size that the format allows.
