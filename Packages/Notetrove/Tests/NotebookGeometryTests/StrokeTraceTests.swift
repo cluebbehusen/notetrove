@@ -59,6 +59,43 @@ private func stroke(_ positions: (Double, Double)..., width: Double = 2) throws 
         #expect(trace.isTouched(from: point(50, 40), to: point(50, 40), radius: 5))
     }
 
+    /// A marker is much thinner across than along its nib.
+    @Test func aFlatNibIsOnlyTouchedWhereItsInkIs() throws {
+        let points = [0, 50].map { StrokePoint(x: $0, y: 0, width: 20, height: 2, angle: .pi / 2) }
+        let upright = StrokeTrace(
+            try #require(Stroke(id: StrokeID(value: 1), ink: .marker, color: .black, points: points))
+        )
+        #expect(upright.isTouched(from: point(25, 9), to: point(25, 9), radius: 0.5))
+        #expect(!upright.isTouched(from: point(25, 11), to: point(25, 11), radius: 0.5))
+
+        let flat = points.map { StrokePoint(x: $0.x, y: 0, width: 20, height: 2) }
+        let lying = StrokeTrace(try #require(Stroke(id: StrokeID(value: 1), ink: .marker, color: .black, points: flat)))
+        #expect(lying.isTouched(from: point(58, 0), to: point(58, 0), radius: 0.5))
+        #expect(!lying.isTouched(from: point(25, 3), to: point(25, 3), radius: 0.5))
+
+        let swapped = points.map { StrokePoint(x: $0.x, y: 0, width: 2, height: 20) }
+        let turned = StrokeTrace(
+            try #require(Stroke(id: StrokeID(value: 1), ink: .marker, color: .black, points: swapped))
+        )
+        #expect(turned.isTouched(from: point(25, 9), to: point(25, 9), radius: 0.5))
+    }
+
+    /// Two control points in the same place still give a bend, and not a corner cut short.
+    @Test func aTightBendIsFollowed() throws {
+        let trace = StrokeTrace(try stroke((-300, 0), (0, 0), (0, 0), (0, 300)))
+        #expect(trace.isTouched(from: point(-6.25, 6.25), to: point(-6.25, 6.25), radius: 1))
+    }
+
+    /// The eraser can leave a sliver that doesn't include the center of the stroke.
+    @Test func aSliverBesideTheCenterIsStillFound() throws {
+        var dot = try stroke((0, 0), width: 10)
+        dot.mask = StrokeMask(path: try #require(PathData("M2 -10L10 -10L10 10L2 10Z")))
+        let trace = StrokeTrace(dot)
+        #expect(trace.isTouched(from: point(3.5, 0), to: point(3.5, 0), radius: 0.5))
+        #expect(!trace.isTouched(from: point(-3, 0), to: point(-3, 0), radius: 0.5))
+        #expect(trace.isMostly(in: Region(lasso: [point(0, -9), point(9, -9), point(9, 9), point(0, 9)])))
+    }
+
     @Test func respectsTheTransform() throws {
         var stroke = try stroke((0, 0), (10, 0))
         stroke.transform = .turning(by: .pi / 2, scaledBy: 3, around: point(0, 0))
