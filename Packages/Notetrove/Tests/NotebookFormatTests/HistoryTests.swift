@@ -34,6 +34,23 @@ import Testing
         }
     }
 
+    @Test func unchangedPagesDoNotHaveToBeLoaded() throws {
+        for seed in Self.seeds {
+            let devices = try RandomHistory(seed: seed, merges: [Self.merge(rules: 1), Self.merge(rules: 1)]).devices
+            let unchanged = devices[0].pages.values.filter { devices[1].pages[$0.id] == $0 }
+            var (first, second) = (devices[0], devices[1])
+            for page in unchanged {
+                first.pages[page.id] = nil
+                second.pages[page.id] = nil
+            }
+            var (merged, notes) = try first.merged(with: second, unchanged: unchanged.map(PageHeader.init))
+            for page in unchanged where merged.pageList.pages.contains(page.id) {
+                merged.pages[page.id] = page
+            }
+            try #require(try devices[0].merged(with: devices[1]) == (merged, notes))
+        }
+    }
+
     // The tests above have to notice each of the following mistakes.
 
     @Test func droppingStrokesWhenCombiningIsNoticed() throws {

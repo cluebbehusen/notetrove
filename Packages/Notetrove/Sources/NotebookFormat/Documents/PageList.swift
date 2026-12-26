@@ -109,6 +109,11 @@ public struct PageList: Hashable, Sendable {
         set { fields["tags"] = newValue.isEmpty ? nil : JSONValue(newValue.map(JSONValue.string)) }
     }
 
+    /// Whether page files are compressed. People who keep notebooks in version control can turn it off.
+    public var storesPagesCompressed: Bool {
+        fields["pageFiles"]?.string != "plain"
+    }
+
     /// The version of the merge rules that last settled a conflict in this list, or 0.
     var mergeRules: Int {
         get { fields["merged"]?.integer ?? 0 }
