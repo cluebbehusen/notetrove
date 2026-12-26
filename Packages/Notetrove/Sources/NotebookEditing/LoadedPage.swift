@@ -1,0 +1,67 @@
+public import NotebookFormat
+public import NotebookStore
+
+/// A page in memory, both as it is stored and as it can be drawn.
+public struct LoadedPage: Hashable, Sendable {
+    public private(set) var page: Page
+    public private(set) var contents: PageContents
+    /// Rises with every change, so that a drawing or a saved version can be compared with the current one.
+    public private(set) var revision = 0
+
+    init(_ page: Page) {
+        self.page = page
+        contents = page.contents
+    }
+
+    /// A page with damaged parts is only shown. Writing it again would make the damage look intended.
+    public var isEditable: Bool {
+        contents.damage.isEmpty
+    }
+
+    public var layers: [InkLayer] {
+        contents.items.compactMap { if case .ink(let layer) = $0 { layer } else { nil } }
+    }
+
+    /// The layer for new strokes, `nil` if the page has none of this kind.
+    public func layer(forHighlights: Bool) -> InkLayer? {
+        layers.last { $0.isForHighlights == forHighlights }
+    }
+
+    /// Makes the change in both forms of the page.
+    mutating func apply(_ change: InkChange) throws(OutdatedChangeError) {
+        guard isEditable, let layer = layers.first(where: { $0.index == change.layer }) else {
+            throw OutdatedChangeError()
+        }
+        let strokes = try change.applied(to: layer.strokes)
+        contents = contents.replacingStrokes(of: layer, with: strokes)
+        page.replaceStrokes(inLayer: layer.index, with: strokes, removed: Set(change.removed.map(\.stroke.id)))
+        revision += 1
+    }
+
+    mutating func setClock(_ clock: VersionVector) {
+        page.clock = clock
+    }
+}
+
+/// What the app can show in the place of a page.
+public enum PagePresentation: Hashable, Sendable {
+    case loading
+    case ready(LoadedPage)
+    /// There is no file yet. It may be on another device, or on its way.
+    case missing
+    case unusable(FileProblem.Reason)
+
+    /// Reading and checking a dense page takes a few milliseconds, which would be noticed while scrolling.
+    @concurrent
+    static func make(from state: PageState) async -> PagePresentation {
+        switch state {
+        case .ready(let page): .ready(LoadedPage(page))
+        case .missing: .missing
+        case .unusable(let reason): .unusable(reason)
+        }
+    }
+
+    public var loaded: LoadedPage? {
+        if case .ready(let page) = self { page } else { nil }
+    }
+}

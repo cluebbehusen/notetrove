@@ -55,6 +55,34 @@ private func contents(_ items: JSONValue...) -> PageContents {
         #expect(members[1] == .other(frame: PageRect(x: 1, y: 2, width: 3, height: 4)))
     }
 
+    @Test func strokesCanBeReplacedInBothForms() throws {
+        let (one, two) = (stroke(1, x: 0, y: 0), stroke(2, x: 0, y: 0))
+        let other = item(1, ["type": "ink", "strokes": [stroke(3, x: 0, y: 0)]])
+        let unknown = item(2, ["type": "hologram"])
+        var page = Page(
+            id: .numbered(1),
+            width: 600,
+            height: 800,
+            items: [other, item(3, ["type": "ink", "strokes": [one]]), unknown]
+        )
+        guard case .ink(let layer) = page.contents.items[1] else {
+            Issue.record("wrong items")
+            return
+        }
+        let contents = page.contents.replacingStrokes(of: layer, with: [try Stroke(two)])
+        page.replaceStrokes(inLayer: 1, with: [try Stroke(two)], removed: [StrokeID(value: 1)])
+        #expect(page.contents == contents)
+        #expect(page.erasedStrokes == [StrokeID(value: 1)])
+
+        page.replaceStrokes(inLayer: 1, with: [try Stroke(one), try Stroke(two)], removed: [])
+        #expect(page.erasedStrokes.isEmpty)
+        #expect(page.strokeIDs == [3, 1, 2].map { StrokeID(value: $0) })
+
+        let before = page
+        page.replaceStrokes(inLayer: 7, with: [], removed: [])
+        #expect(page == before)
+    }
+
     @Test func onlyTheDamagedStrokeIsLeftOut() {
         let good = stroke(1, x: 0, y: 0)
         let bad = stroke(2, x: 0, y: 0, changes: ["n": 3])

@@ -64,6 +64,7 @@ let package = Package(
     package.products += [
         .library(name: "NotebookStore", targets: ["NotebookStore"]),
         .library(name: "NotebookRender", targets: ["NotebookRender"]),
+        .library(name: "NotebookEditing", targets: ["NotebookEditing"]),
     ]
     package.targets += [
         .target(name: "NotebookStore", dependencies: ["NotebookFormat"], swiftSettings: settings),
@@ -80,6 +81,16 @@ let package = Package(
         .testTarget(
             name: "NotebookRenderTests",
             dependencies: ["NotebookRender", "NotebookFormat"],
+            swiftSettings: settings
+        ),
+        .target(
+            name: "NotebookEditing",
+            dependencies: ["NotebookFormat", "NotebookStore"],
+            swiftSettings: settings
+        ),
+        .testTarget(
+            name: "NotebookEditingTests",
+            dependencies: ["NotebookEditing", "NotebookFormat", "NotebookStore"],
             swiftSettings: settings
         ),
     ]
