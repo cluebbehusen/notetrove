@@ -21,6 +21,9 @@ extension Library {
         guard try await other.location.files(of: target).list() != original else {
             throw FileError.changed(reference.path)
         }
+        if isThere {
+            try await compareUnknownFiles(of: reference, with: target, in: other)
+        }
         try await other.takeOver(notebook, at: target, damaged: damaged)
 
         // Someone can have changed the original in the meantime.
@@ -48,6 +51,28 @@ extension Library {
             }
         }
         throw StoreError.keepsChanging
+    }
+
+    /// Fails if a file from another program isn't the same in both places. An exchange doesn't know these files, and they
+    /// can have changed since an earlier attempt has copied them.
+    private func compareUnknownFiles(
+        of reference: NotebookReference,
+        with target: NotebookReference,
+        in other: Library
+    ) async throws {
+        let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { removeTemporary(temporary) }
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+        let mine = temporary.appending(path: "mine")
+        let theirs = temporary.appending(path: "theirs")
+        try await location.copy(reference, to: mine)
+        try await other.location.copy(target, to: theirs)
+        for name in try FileManager.default.subpathsOfDirectory(atPath: mine.path) where FileName(name) == .unknown {
+            let file = mine.appending(path: name)
+            guard try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true else { continue }
+            guard FileManager.default.contentsEqual(atPath: file.path, andPath: theirs.appending(path: name).path)
+            else { throw StoreError.changesNotSent }
+        }
     }
 
     private func copy(_ reference: NotebookReference, to other: Library, as target: NotebookReference) async throws {

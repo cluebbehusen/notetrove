@@ -135,6 +135,21 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await notebooks(in: location) == [mechanics])
     }
 
+    /// Another program has added or changed a file since the first attempt. An exchange doesn't know these files.
+    @Test(arguments: ["notes.txt", "attachments/new.txt"])
+    func aSecondAttemptNoticesFilesFromOtherPrograms(name: String) async throws {
+        await library.close(try await createMechanics())
+        try test.put([1], "Library/\(mechanics.path)/notes.txt")
+        await #expect(throws: (any Error).self) { try await source(failing: .remove).move(mechanics, to: target()) }
+        try test.put([1, 2], "Library/\(mechanics.path)/\(name)")
+        await #expect(throws: StoreError.changesNotSent) { try await library.move(mechanics, to: target()) }
+        #expect(try test.bytes("Library/\(mechanics.path)/\(name)") == [1, 2])
+
+        try test.put([1, 2], "Cloud/\(mechanics.path)/\(name)")
+        try await library.move(mechanics, to: target())
+        #expect(try await notebooks(in: location).isEmpty)
+    }
+
     @Test func anUnreadablePageInTheCloudKeepsTheOriginal() async throws {
         await library.close(try await createMechanics())
         await #expect(throws: (any Error).self) { try await source(failing: .remove).move(mechanics, to: target()) }
