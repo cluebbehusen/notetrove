@@ -1,0 +1,224 @@
+import Foundation
+import NotebookFormat
+import TestSupport
+import Testing
+
+@testable import NotebookStore
+
+private let first = PageID.numbered(1)
+private let left = stroke(10, x: 100, y: 100)
+private let right = stroke(11, x: 300, y: 100)
+
+@Suite struct LibraryTests {
+    private let test: TestFolder
+    private let location: FolderLocation
+    private let library: Library
+    private let mechanics = NotebookReference(title: "Mechanics", folder: "Physics")
+
+    init() throws {
+        test = try TestFolder()
+        let root = test.url.appending(path: "Library")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        location = FolderLocation(root)
+        library = Library(location, privateCopies: test.url.appending(path: "Private"))
+    }
+
+    /// The library of another device that shares the folder.
+    private var otherLibrary: Library {
+        Library(location, privateCopies: test.url.appending(path: "Other"))
+    }
+
+    private func createMechanics() async throws -> OpenNotebook {
+        try await location.addFolder("Physics")
+        return try await library.create(notebook(1, 2), as: mechanics)
+    }
+
+    private func write(_ stroke: JSONValue, in notebook: OpenNotebook) async throws {
+        let device = notebook.device
+        try await notebook.copy.edit { $0.write(stroke, on: first, by: device) }
+    }
+
+    private func exchange(_ notebook: OpenNotebook, _ reference: NotebookReference) async throws {
+        _ = try await notebook.copy.exchange(with: location.files(of: reference))
+    }
+
+    @Test func listsFoldersAndNotebooks() async throws {
+        _ = try await createMechanics()
+        try test.put([1], "Library/notes.txt")
+        #expect(try await location.items(in: "") == [.folder(path: "Physics")])
+        let items = try await location.items(in: "Physics")
+        guard case .notebook(let reference, _)? = items.first, items.count == 1 else {
+            Issue.record("wrong items: \(items)")
+            return
+        }
+        #expect(reference == mechanics)
+        #expect(reference.title == "Mechanics")
+        #expect(reference.folder == "Physics")
+        #expect(NotebookReference(title: "Notes").folder.isEmpty)
+    }
+
+    @Test func twoDevicesShareANotebook() async throws {
+        let mine = try await createMechanics()
+        let theirs = try await otherLibrary.openNotebook(mechanics)
+        #expect(mine.device != theirs.device)
+        try await write(left, in: mine)
+        try await write(right, in: theirs)
+        #expect(try await library.unsentNotebooks() == [mechanics])
+        try await exchange(mine, mechanics)
+        try await exchange(theirs, mechanics)
+        try await exchange(mine, mechanics)
+        #expect(try await library.unsentNotebooks().isEmpty)
+        #expect(try await mine.copy.notebook == theirs.copy.notebook)
+        #expect(try await mine.copy.notebook.strokeIDs.count == 2)
+    }
+
+    @Test func anExistingNotebookIsNotReplaced() async throws {
+        _ = try await createMechanics()
+        await #expect(throws: FileError.self) { try await library.create(notebook(1), as: mechanics) }
+        #expect(try await location.items(in: "Physics").count == 1)
+    }
+
+    @Test func aNotebookIsOpenOnlyOnce() async throws {
+        let one = try await createMechanics()
+        let two = try await library.openNotebook(mechanics)
+        #expect(one.copy === two.copy)
+        await library.close(two)
+        let three = try await library.openNotebook(mechanics)
+        #expect(three.copy !== two.copy)
+        #expect(three.device == two.device)
+    }
+
+    @Test func openingANotebookTwiceAtTheSameTimeMakesOneCopy() async throws {
+        _ = try await createMechanics()
+        let other = otherLibrary
+        async let one = other.openNotebook(mechanics)
+        async let two = other.openNotebook(mechanics)
+        let copies = try await [one.copy, two.copy]
+        #expect(copies[0] === copies[1])
+        #expect(try PrivateCopies(url: test.url.appending(path: "Other")).records().count == 1)
+    }
+
+    @Test func aRenamedNotebookKeepsItsPrivateCopy() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        let optics = NotebookReference(title: "Optics")
+        try await library.rename(mechanics, to: optics)
+        #expect(try await library.openNotebook(optics).copy === notebook.copy)
+        #expect(try await library.unsentNotebooks() == [optics])
+    }
+
+    @Test func aNotebookMovedInFilesKeepsItsPrivateCopy() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        let moved = NotebookReference(title: "Moved")
+        try FileManager.default.moveItem(
+            at: test.url.appending(path: "Library/" + mechanics.path),
+            to: test.url.appending(path: "Library/" + moved.path)
+        )
+        #expect(try await library.openNotebook(moved).copy === notebook.copy)
+    }
+
+    @Test func aDuplicateMadeInFilesBecomesItsOwnNotebook() async throws {
+        let original = try await createMechanics()
+        let duplicate = NotebookReference(title: "Mechanics 2", folder: "Physics")
+        try FileManager.default.copyItem(
+            at: test.url.appending(path: "Library/" + mechanics.path),
+            to: test.url.appending(path: "Library/" + duplicate.path)
+        )
+        let other = otherLibrary
+        _ = try await other.openNotebook(mechanics)
+
+        let mine = try await library.openNotebook(duplicate)
+        #expect(await mine.copy.pageList.id != original.copy.pageList.id)
+        try await write(left, in: mine)
+        try await exchange(mine, duplicate)
+        try await exchange(original, mechanics)
+        #expect(try await original.copy.notebook.strokeIDs.isEmpty)
+        #expect(try await other.openNotebook(duplicate).copy.notebook.strokeIDs.count == 1)
+    }
+
+    /// Two devices can open a duplicate before either has sent its new id.
+    @Test func twoDevicesGiveADuplicateTheSameID() {
+        let id = NotebookID()
+        let ids = ["a", "a", "b"].map { id.forDuplicate(named: $0) }
+        #expect(ids[0] == ids[1])
+        #expect(ids[0] != ids[2])
+    }
+
+    @Test func anUnavailableNotebookOpensFromItsPrivateCopy() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        await library.close(notebook)
+        try FileManager.default.removeItem(at: test.url.appending(path: "Library/Physics"))
+        let again = try await library.openNotebook(mechanics)
+        #expect(try await again.copy.notebook.strokeIDs.count == 1)
+        await #expect(throws: FileError.notFound("")) {
+            try await library.openNotebook(NotebookReference(title: "Other"))
+        }
+    }
+
+    @Test func aDeletedNotebookCanBePutBack() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        try FileManager.default.removeItem(at: test.url.appending(path: "Library/Physics"))
+        await #expect(throws: StoreError.sharedNotebookIsGone) { try await exchange(notebook, mechanics) }
+
+        let new = NotebookReference(title: "Mechanics")
+        try await library.putBack(notebook, as: new)
+        try await exchange(notebook, new)
+        #expect(try await library.unsentNotebooks().isEmpty)
+        #expect(try await location.files(of: new).strokeIDs == [StrokeID(value: 10)])
+    }
+
+    @Test func aRestoredDeviceGetsANewID() async throws {
+        let notebook = try await createMechanics()
+        await library.close(notebook)
+        try FileManager.default.removeItem(at: notebook.folder.appending(path: "device"))
+        #expect(try await library.openNotebook(mechanics).device != notebook.device)
+        let renewed = try await library.renewDevice(of: notebook)
+        #expect(renewed.device != notebook.device)
+        #expect(try await library.openNotebook(mechanics).device == renewed.device)
+    }
+
+    @Test func cleaningUpKeepsWhatIsUnsentOrInUse() async throws {
+        let copies = PrivateCopies(url: test.url.appending(path: "Private"))
+        let used = try await createMechanics()
+        try await exchange(used, mechanics)
+        let old = NotebookReference(title: "Old")
+        let unsent = NotebookReference(title: "Unsent")
+        for reference in [old, unsent] {
+            var new = notebook(1)
+            new.pageList = PageList(id: NotebookID(), pages: [first])
+            let opened = try await library.create(new, as: reference)
+            if reference == unsent { try await write(left, in: opened) }
+            var record = try #require(try copies.records().first { $0.record.place == reference }).record
+            record.lastOpened = .distantPast
+            try copies.write(record, in: opened.folder)
+        }
+        try FileManager.default.createDirectory(
+            at: test.url.appending(path: "Private/unfinished/notebook"),
+            withIntermediateDirectories: true
+        )
+        try await library.cleanUp()
+        #expect(Set(try copies.records().map(\.record.place)) == [mechanics, unsent])
+        #expect(!FileManager.default.fileExists(atPath: test.url.appending(path: "Private/unfinished").path))
+    }
+
+    @Test func removesNotebooks() async throws {
+        _ = try await createMechanics()
+        try await location.remove(mechanics)
+        #expect(await !location.exists(mechanics))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func reportsChangesOfOthers() async throws {
+        _ = try await createMechanics()
+        location.resume()
+        defer { location.pause() }
+        let other = FolderLocation(test.url.appending(path: "Library"))
+        let changes = location.changes
+        try await other.files(of: mechanics).apply([.write(name: "notebook 2.json", contents: [1], replacing: nil)])
+        for await change in changes where change == mechanics {
+            break
+        }
+    }
+}
