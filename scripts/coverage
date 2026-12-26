@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Fails if a module has less test coverage than it must have. Reads the JSON file that `swift test` writes."""
+"""Fails if a module has less test coverage than it must have.
+
+usage: coverage <module> <JSON file that `swift test` has written>
+"""
 
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 
 REQUIRED = {
     "NotebookFormat": 100,
+    "NotebookGeometry": 100,
 }
 KINDS = ("lines", "regions")
 
@@ -18,31 +21,27 @@ def uncovered_regions(file):
             yield line, column
 
 
-def main(report):
-    totals = defaultdict(lambda: {kind: [0, 0] for kind in KINDS})
-    gaps = defaultdict(list)
+def main(module, report):
+    totals = {kind: [0, 0] for kind in KINDS}
+    gaps = []
     for file in json.loads(Path(report).read_text())["data"][0]["files"]:
         path = Path(file["filename"])
-        if "Sources" not in path.parts:
+        if ("Sources", module) not in zip(path.parts, path.parts[1:]):
             continue
-        module = path.parts[path.parts.index("Sources") + 1]
         for kind in KINDS:
-            totals[module][kind][0] += file["summary"][kind]["covered"]
-            totals[module][kind][1] += file["summary"][kind]["count"]
-        gaps[module] += [f"{path}:{line}:{column}" for line, column in uncovered_regions(file)]
+            totals[kind][0] += file["summary"][kind]["covered"]
+            totals[kind][1] += file["summary"][kind]["count"]
+        gaps += [f"{path}:{line}:{column}" for line, column in uncovered_regions(file)]
 
-    failed = False
-    for module in sorted(totals.keys() | REQUIRED.keys()):
-        required = REQUIRED.get(module)
-        shares = {kind: 100 * covered / count if count else 0 for kind, (covered, count) in totals[module].items()}
-        missing = required is not None and min(shares.values()) < required
-        failed |= missing
-        limit = "no limit" if required is None else f"required {required}%"
-        print(f"{module}: {shares['lines']:.1f}% of lines, {shares['regions']:.1f}% of regions, {limit}")
-        if missing:
-            print(*(f"  {gap}: never ran" for gap in gaps[module]), sep="\n")
-    return failed
+    required = REQUIRED.get(module)
+    shares = {kind: 100 * covered / count if count else 0 for kind, (covered, count) in totals.items()}
+    limit = "no limit" if required is None else f"required {required}%"
+    print(f"{module}: {shares['lines']:.1f}% of lines, {shares['regions']:.1f}% of regions, {limit}")
+    if required is None or min(shares.values()) >= required:
+        return False
+    print(*(f"  {gap}: never ran" for gap in gaps), sep="\n")
+    return True
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))
