@@ -8,6 +8,7 @@ struct ToolOverlay: View {
     let session: NotebookSession
     let editor: EditorState
     let isDark: Bool
+    let undo: () -> Void
     /// How far the rail has been dragged away from its edge.
     @State private var drag: CGSize?
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -43,7 +44,7 @@ struct ToolOverlay: View {
             in: CGRect(origin: .zero, size: geometry.size).insetBy(dx: 4, dy: 4)
         )
         let anchor = UnitPoint(x: tip.x / geometry.size.width, y: tip.y / geometry.size.height)
-        return PencilPalette(tools: tools, session: session, layout: layout, isDark: isDark) {
+        return PencilPalette(tools: tools, session: session, layout: layout, isDark: isDark, undo: undo) {
             editor.palette = nil
         }
         .transition(reducesMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.7, anchor: anchor)))

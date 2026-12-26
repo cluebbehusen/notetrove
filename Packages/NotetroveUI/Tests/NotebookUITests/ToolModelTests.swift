@@ -69,6 +69,16 @@ import Testing
         #expect(tools.tool == .lasso)
     }
 
+    @Test func theEraserDoesNotGoBackToAHiddenPen() {
+        let tools = ToolModel(store)
+        tools.tool = .pen(tools.presets[3].id)
+        tools.toggleEraser()
+        tools.presetCount = 2
+        #expect(tools.tool == .eraser)
+        tools.toggleEraser()
+        #expect(tools.preset == tools.presets[0])
+    }
+
     @Test func theRailGoesToTheNearestEdge() {
         let size = CGSize(width: 744, height: 1040)
         #expect(RailEdge(nearestTo: CGPoint(x: 100, y: 500), in: size) == .left)

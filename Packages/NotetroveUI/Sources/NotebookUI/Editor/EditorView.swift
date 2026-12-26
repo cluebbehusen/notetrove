@@ -29,7 +29,8 @@ struct EditorView: View {
                         settings: app.settings,
                         session: session,
                         editor: editor,
-                        isDark: isDark
+                        isDark: isDark,
+                        undo: undo
                     )
                 }
                 .navigationTitle(app.openTitle)
@@ -61,7 +62,7 @@ struct EditorView: View {
                 .accessibilityIdentifier("showPages")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { Task { show(await session.undo()) } }
+            Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
                 .disabled(!session.canUndo)
                 .keyboardShortcut("z")
                 .accessibilityIdentifier("undo")
@@ -98,6 +99,10 @@ struct EditorView: View {
     private var status: String {
         if session.hasUnsavedChanges { return "Saving…" }
         return session.isWaitingToSync ? "Saved on this iPad, not yet in the library" : "Saved in the library"
+    }
+
+    private func undo() {
+        Task { show(await session.undo()) }
     }
 
     private func addPage() {

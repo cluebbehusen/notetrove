@@ -64,7 +64,7 @@ final class ToolModel {
     var presetCount: Int {
         didSet {
             store.set(presetCount, forKey: "presetCount")
-            if case .pen = tool, preset == nil { tool = .pen(allPresets[0].id) }
+            if !isInRail(tool) { tool = .pen(allPresets[0].id) }
         }
     }
     var tool: Tool {
@@ -106,14 +106,23 @@ final class ToolModel {
     }
 
     func switchToPreviousTool() {
-        // The pen can have been removed from the rail since.
-        if case .pen(let id) = previousTool, !presets.contains(where: { $0.id == id }) { return }
+        guard isInRail(previousTool) else { return }
         tool = previousTool
+    }
+
+    /// Someone can have hidden a pen since it was used last.
+    private func isInRail(_ tool: Tool) -> Bool {
+        guard case .pen(let id) = tool else { return true }
+        return presets.contains { $0.id == id }
     }
 
     /// Double-tapping the Pencil switches to the eraser and back.
     func toggleEraser() {
-        tool = tool == .eraser ? toolBeforeEraser : .eraser
+        guard tool == .eraser else {
+            tool = .eraser
+            return
+        }
+        tool = isInRail(toolBeforeEraser) ? toolBeforeEraser : .pen(allPresets[0].id)
     }
 
     /// `nil` if the stored presets are from another version of the app. The usual ones are used then.

@@ -15,6 +15,7 @@ struct PencilPalette: View {
     let session: NotebookSession
     let layout: PaletteLayout
     let isDark: Bool
+    let undo: () -> Void
     let close: () -> Void
 
     static func itemCount(for tools: ToolModel) -> Int {
@@ -43,7 +44,7 @@ struct PencilPalette: View {
             }
             // It stays open for this one, because people often take back several steps.
             item(tools.presets.count + 2, "Undo", isActive: false) {
-                Task { await session.undo() }
+                undo()
             } symbol: {
                 Image(systemName: "arrow.uturn.backward")
             }
