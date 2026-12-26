@@ -235,6 +235,18 @@ private let time = "2026-12-26T12:00:00Z"
         #expect(report.problems == [FileProblem(name: damaged, page: nil, reason: .damagedAsset)])
     }
 
+    /// The files of a conflict version disappear when it is settled.
+    @Test func anAssetThatOnlyAConflictVersionHasIsKept() async throws {
+        let copy = try test.privateCopy(of: notebook(1))
+        let shared = try test.putNotebook(notebook(1))
+        let name = "assets/9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a.png"
+        try test.put([1, 2, 3, 4], "conflict/" + name)
+        let files = FilesWithConflict(files: shared, conflict: PackageFolder(test.url.appending(path: "conflict")))
+        _ = try await copy.exchange(with: files)
+        #expect(try test.bytes("shared/" + name) == [1, 2, 3, 4])
+        #expect(try test.bytes("private/notebook/" + name) == [1, 2, 3, 4])
+    }
+
     /// A private copy from a backup is older than what the device has sent. It has a new device id then.
     @Test func anOldPrivateCopyLosesNothing() async throws {
         let shared = try test.putNotebook(notebook(1))

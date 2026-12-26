@@ -182,6 +182,20 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         #expect(list.bookmarks.map(\.title) == ["b", "c"])
     }
 
+    /// Two devices can recognize the same duplicate before either has said so.
+    @Test func aDuplicateGetsTheSameIDEverywhere() throws {
+        let list = try PageList(changed(pageListJSON, ["future": 1]))
+        let ids = ["a", "a", "b"].map { list.id.forDuplicate(named: $0) }
+        #expect(ids[0] == ids[1])
+        #expect(ids[0] != ids[2])
+        let duplicate = list.duplicated(as: ids[0], by: "b")
+        #expect(duplicate.id == ids[0])
+        #expect(duplicate.pages == list.pages)
+        #expect(duplicate.clock == VersionVector(["a": 1, "b": 1]))
+        #expect(duplicate.fields["future"] == 1)
+        #expect(try PageList(.object(duplicate.fields)) == duplicate)
+    }
+
     @Test func saysWhetherPageFilesAreCompressed() throws {
         #expect(try PageList(pageListJSON).storesPagesCompressed)
         #expect(try PageList(changed(pageListJSON, ["pageFiles": "gzip"])).storesPagesCompressed)

@@ -177,6 +177,20 @@ extension PrivateCopy {
 // MARK: - Exchange
 
 extension PrivateCopy {
+    /// Goes on under another id, because another device has recognized this notebook as a duplicate and renamed it.
+    func adopt(_ id: NotebookID, by device: DeviceID) throws(StoreError) {
+        do {
+            let versions = try reader.readFolder(files, pages: [])
+            guard let current = versions.pageLists.first else { throw FileError.notFound("notebook.json") }
+            let renamed = current.pageList.duplicated(as: id, by: device)
+            let contents = try DocumentFile.write(renamed)
+            try files.apply([.write(name: current.entry.name, contents: contents, replacing: current.entry)])
+            pageList = renamed
+        } catch {
+            throw StoreError(error)
+        }
+    }
+
     /// Merges the shared notebook with this one, saves the result here, and then writes what the shared one lacks.
     ///
     /// Others can save while this waits for the shared notebook.
@@ -213,7 +227,8 @@ extension PrivateCopy {
         while true {
             let unchanged = SideMerge(mine: mine, theirs: theirs).unchanged
             let pages = SideMerge.changed(in: theirs, unchanged: unchanged).filter { theirPages[$0.entry] == nil }
-            let newAssets = theirs.assets.filter { name, entry in
+            let offered = theirs.assets.merging(theirs.conflictAssets) { current, _ in current }
+            let newAssets = offered.filter { name, entry in
                 mine.assets[name] == nil && assets[name] == nil && !damagedAssets.contains(entry)
             }
             if pages.isEmpty, newAssets.isEmpty { break }
@@ -227,15 +242,39 @@ extension PrivateCopy {
             mine = try reader.readFolder(files)
         }
 
-        // Up to the write to the shared notebook, nobody else can run.
         let savesBefore = saves
+        let changes = try merge(mine, with: theirs, theirPages, assets, report: &report)
+        if !changes.isEmpty {
+            try await shared.apply(changes)
+        }
+        if saves == savesBefore, !report.problems.contains(where: \.keepsSomethingUnsent), hasUnsentChanges {
+            try FileManager.default.removeItem(at: unsentMark)
+        }
+    }
+
+    /// Merges both sides and saves the result here. Returns what the shared notebook lacks.
+    ///
+    /// Nobody else can save while this runs, because it doesn't wait for anything.
+    private func merge(
+        _ mine: NotebookVersions,
+        with theirs: NotebookVersions,
+        _ theirPages: [FileEntry: Page],
+        _ assets: [AssetName: URL],
+        report: inout ChangeReport
+    ) throws -> [FileChange] {
         let merge = SideMerge(mine: mine, theirs: theirs)
         let myPages = try load(SideMerge.changed(in: mine, unchanged: merge.unchanged))
         let savedList = mine.pageLists.first?.pageList ?? pageList
         let (merged, notes) = try merge.merged(myPages: myPages, theirPages: theirPages, pageList: savedList)
-        let missingAssets = mine.assets.filter { theirs.assets[$0.key] == nil }
-            .map { ($0.key, files.url.appending(path: $0.value.name)) }
-        let plan = ChangePlan(from: theirs, loaded: theirPages, to: merged, assets: missingAssets)
+        let missingAssets = mine.assets.mapValues { files.url.appending(path: $0.name) }
+            .merging(assets) { own, _ in own }
+            .filter { theirs.assets[$0.key] == nil }
+        let plan = ChangePlan(
+            from: theirs,
+            loaded: theirPages,
+            to: merged,
+            assets: missingAssets.map { ($0, $1) }
+        )
         if !plan.changes.isEmpty {
             try markUnsent()
         }
@@ -246,17 +285,12 @@ extension PrivateCopy {
             assets: assets.map { ($0, $1) },
             keepsEveryVersion: true
         )
+
         let before = Dictionary(myPages.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         report.changedPages.formUnion(merged.pages.filter { before[$0.key] != $0.value }.keys)
         report.notes += notes.filter { !report.notes.contains($0) }
         report.problems = mine.problems + ownProblems + theirs.problems + plan.problems + assetProblems(of: theirs)
-
-        if !plan.changes.isEmpty {
-            try await shared.apply(plan.changes)
-        }
-        if saves == savesBefore, !report.problems.contains(where: \.keepsSomethingUnsent), hasUnsentChanges {
-            try FileManager.default.removeItem(at: unsentMark)
-        }
+        return plan.changes
     }
 
     private func assetProblems(of versions: NotebookVersions) -> [FileProblem] {

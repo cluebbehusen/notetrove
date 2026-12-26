@@ -137,12 +137,49 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await other.openNotebook(duplicate).copy.notebook.strokeIDs.count == 1)
     }
 
-    /// Two devices can open a duplicate before either has sent its new id.
-    @Test func twoDevicesGiveADuplicateTheSameID() {
-        let id = NotebookID()
-        let ids = ["a", "a", "b"].map { id.forDuplicate(named: $0) }
-        #expect(ids[0] == ids[1])
-        #expect(ids[0] != ids[2])
+    /// The first device knows the original. The second one opens the duplicate first and takes it for the original.
+    @Test(arguments: [true, false])
+    func devicesAgreeAboutADuplicateWhateverTheyOpenedFirst(isOpenDuringTheChange: Bool) async throws {
+        _ = try await createMechanics()
+        let duplicate = NotebookReference(title: "Mechanics 2", folder: "Physics")
+        try FileManager.default.copyItem(
+            at: test.url.appending(path: "Library/" + mechanics.path),
+            to: test.url.appending(path: "Library/" + duplicate.path)
+        )
+        let other = otherLibrary
+        var theirs = try await other.openNotebook(duplicate)
+        try await write(right, in: theirs)
+
+        let mine = try await library.openNotebook(duplicate)
+        try await write(left, in: mine)
+        _ = try await library.exchange(mine)
+        if !isOpenDuringTheChange {
+            await other.close(theirs)
+            theirs = try await other.openNotebook(duplicate)
+        }
+        _ = try await other.exchange(theirs)
+        _ = try await library.exchange(mine)
+        #expect(try await mine.copy.notebook == theirs.copy.notebook)
+        #expect(try await mine.copy.notebook.strokeIDs.count == 2)
+
+        let original = try await other.openNotebook(mechanics)
+        #expect(try await original.copy.notebook.strokeIDs.isEmpty)
+    }
+
+    @Test func anotherNotebookInTheSamePlaceIsNotMixedUp() async throws {
+        let notebook = try await createMechanics()
+        try await location.remove(mechanics)
+        let other = Notebook(pageList: PageList(id: NotebookID(), pages: []), pages: [:])
+        _ = try await otherLibrary.create(other, as: mechanics)
+        await #expect(throws: StoreError.differentNotebook) { try await library.exchange(notebook) }
+    }
+
+    @Test func anUnreadableRecordIsAnError() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        try Data("{".utf8).write(to: notebook.folder.appending(path: "record.json"))
+        await #expect(throws: DecodingError.self) { try await library.unsentNotebooks() }
+        await #expect(throws: DecodingError.self) { try await library.openNotebook(mechanics) }
     }
 
     @Test func anUnavailableNotebookOpensFromItsPrivateCopy() async throws {

@@ -6,6 +6,11 @@ struct PrivateCopyRecord: Codable, Hashable, Sendable {
     var notebook: String
     var place: NotebookReference
     var lastOpened: Date
+
+    /// Whether this is the id that a device gives the notebook if it takes it for a duplicate.
+    func wasRenamed(to id: NotebookID) -> Bool {
+        NotebookID(notebook)?.forDuplicate(named: place.path) == id
+    }
 }
 
 /// The folder with all private copies of a library.
@@ -20,7 +25,8 @@ struct PrivateCopies: Sendable {
     /// The folders are always made from their names, because the system can return other URLs for the same folder.
     func records() throws -> [(folder: URL, record: PrivateCopyRecord)] {
         try folders().compactMap { folder in
-            guard let data = FileManager.default.contents(atPath: recordURL(folder).path) else { return nil }
+            guard FileManager.default.fileExists(atPath: recordURL(folder).path) else { return nil }
+            let data = try Data(contentsOf: recordURL(folder))
             return (folder, try JSONDecoder().decode(PrivateCopyRecord.self, from: data))
         }
     }

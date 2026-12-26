@@ -61,6 +61,11 @@ public actor Library {
             guard let (folder, record) = records.first(where: { $0.record.place == reference }) else { throw error }
             return try openCopy(folder, record)
         }
+        for (folder, record) in records where record.place == reference && record.wasRenamed(to: id) {
+            let notebook = try openCopy(folder, record)
+            try await adopt(id, by: notebook)
+            return notebook
+        }
         for (folder, record) in records where record.notebook == id.description {
             if record.place == reference {
                 return try openCopy(folder, record)
@@ -73,6 +78,31 @@ public actor Library {
             return try await openDuplicate(of: id, at: reference, files)
         }
         return try await addCopy(id, reference, files)
+    }
+
+    /// Exchanges a notebook with the library.
+    public func exchange(_ notebook: OpenNotebook) async throws -> ChangeReport {
+        guard let record = try copies.records().first(where: { $0.folder == notebook.folder })?.record else {
+            throw StoreError.sharedNotebookIsGone
+        }
+        let files = location.files(of: record.place)
+        do {
+            return try await notebook.copy.exchange(with: files)
+        } catch StoreError.differentNotebook {
+            let id = try await self.id(of: files)
+            guard record.wasRenamed(to: id) else { throw StoreError.differentNotebook }
+            try await adopt(id, by: notebook)
+            return try await notebook.copy.exchange(with: files)
+        }
+    }
+
+    /// Two devices don't always agree about which of two notebooks is the duplicate. One of them can have edited this one
+    /// before the other has given it a new id.
+    private func adopt(_ id: NotebookID, by notebook: OpenNotebook) async throws {
+        try await notebook.copy.adopt(id, by: notebook.device)
+        guard var record = try copies.records().first(where: { $0.folder == notebook.folder })?.record else { return }
+        record.notebook = id.description
+        try copies.write(record, in: notebook.folder)
     }
 
     public func rename(_ reference: NotebookReference, to target: NotebookReference) async throws {
