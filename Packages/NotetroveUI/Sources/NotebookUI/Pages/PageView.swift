@@ -105,7 +105,7 @@ final class PageView: UIView {
         }
         loaded = new
         accessibilityValue = "\(new.layers.reduce(0) { $0 + $1.strokes.count }) strokes"
-        draw(changed: old.flatMap { Self.changedStrokes(from: $0, to: new) }, then: then)
+        draw(changed: old.flatMap { new.contents.changedStrokes(since: $0.contents) }, then: then)
     }
 
     /// Hides strokes that are moved, and shows the ones from before again.
@@ -127,22 +127,6 @@ final class PageView: UIView {
     func takeFromCanvas(_ strokes: Set<StrokeID>, then: @escaping () -> Void) {
         canvasStrokes.subtract(strokes)
         draw(changed: strokes, then: then)
-    }
-
-    /// `nil` if so much has changed that the whole page has to be drawn.
-    private static func changedStrokes(from old: LoadedPage, to new: LoadedPage) -> Set<StrokeID>? {
-        guard old.contents.background == new.contents.background, old.layers.count == new.layers.count else {
-            return nil
-        }
-        var changed: Set<StrokeID> = []
-        for (before, after) in zip(old.layers, new.layers) {
-            for change in after.strokes.difference(from: before.strokes) {
-                switch change {
-                case .insert(_, let stroke, _), .remove(_, let stroke, _): changed.insert(stroke.id)
-                }
-            }
-        }
-        return changed
     }
 
     // MARK: Drawing
