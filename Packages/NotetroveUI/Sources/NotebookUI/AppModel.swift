@@ -17,6 +17,8 @@ final class AppModel {
 
     private let folder: LibraryFolder
     private var reference: NotebookReference?
+    /// Someone can tap a second notebook before the first one is open.
+    private var isOpening = false
     private var isClosing = false
     /// Notebooks that aren't shown anymore and still exchange their last changes.
     private var closing: [NotebookReference: Task<Void, Never>] = [:]
@@ -35,6 +37,9 @@ final class AppModel {
     }
 
     func open(_ reference: NotebookReference) async {
+        guard session == nil, !isOpening else { return }
+        isOpening = true
+        defer { isOpening = false }
         await closing[reference]?.value
         await attempt("“\(reference.title)” can’t be opened.") {
             let notebook = try await library.library.openNotebook(reference)
@@ -44,6 +49,9 @@ final class AppModel {
     }
 
     func create(_ request: NewNotebook) async {
+        guard session == nil, !isOpening else { return }
+        isOpening = true
+        defer { isOpening = false }
         await attempt("The notebook can’t be created.") {
             let reference = library.freeReference(title: request.title, folder: request.folder)
             let notebook = Notebook.new(
@@ -124,6 +132,8 @@ final class AppModel {
 
     func resume() async {
         library.location.resume()
+        // Nobody has reported what others have changed in the meantime.
+        await session?.exchange()
         await library.refresh()
     }
 
