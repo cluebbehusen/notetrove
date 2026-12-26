@@ -7,6 +7,10 @@ struct PageHistory: Sendable {
 
     let url: URL
 
+    init(ofCopyIn folder: URL) {
+        url = folder.appending(path: "history")
+    }
+
     /// Keeps the version of a page that a file contains. Cloning takes hardly any space until the file changes.
     func keep(_ page: PageID, in entry: FileEntry, of folder: PackageFolder) throws(FileError) {
         let pageFolder = url.appending(path: page.description)
@@ -24,6 +28,21 @@ struct PageHistory: Sendable {
     /// The versions of a page, the latest first.
     func versions(of page: PageID) throws -> [EarlierPage] {
         try files(of: page.description).map(EarlierPage.init).sorted { $0.date > $1.date }
+    }
+
+    /// Adds the versions from another private copy of the same notebook. They count as replaced today, because the date
+    /// is when a file was added to its folder. The oldest are added first, so that they stay in order.
+    func add(_ other: PageHistory) throws {
+        for page in try other.names(in: other.url) {
+            let folder = url.appending(path: page)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for (file, _) in try other.files(of: page).sorted(by: { $0.date < $1.date }) {
+                let target = folder.appending(path: file.lastPathComponent)
+                if !FileManager.default.fileExists(atPath: target.path) {
+                    try FileManager.default.copyItem(at: file, to: target)
+                }
+            }
+        }
     }
 
     func removeOldVersions(now: Date = Date()) throws {

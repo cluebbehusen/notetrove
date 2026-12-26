@@ -135,6 +135,24 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await notebooks(in: location) == [mechanics])
     }
 
+    /// Someone went on writing in the original after the first attempt.
+    @Test func aSecondAttemptTakesTheHistoryAlong() async throws {
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        await library.close(opened)
+        await #expect(throws: (any Error).self) { try await source(failing: .remove).move(mechanics, to: target()) }
+        let again = Library(location, privateCopies: test.url.appending(path: "Private"))
+        let notebook = try await again.openNotebook(mechanics)
+        try await write(right, in: notebook)
+        await again.close(notebook)
+        let other = target()
+        try await again.move(mechanics, to: other)
+
+        let moved = try await other.openNotebook(mechanics)
+        let versions = try await moved.copy.earlierVersions(of: first).map { try $0.load().strokes.count }
+        #expect(versions == [1, 0])
+    }
+
     /// Another program has added or changed a file since the first attempt. An exchange doesn't know these files.
     @Test(arguments: ["notes.txt", "attachments/new.txt"])
     func aSecondAttemptNoticesFilesFromOtherPrograms(name: String) async throws {

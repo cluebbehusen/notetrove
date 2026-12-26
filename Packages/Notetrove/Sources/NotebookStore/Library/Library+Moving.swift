@@ -129,10 +129,11 @@ extension Library {
             throw StoreError.changesNotSent
         }
         let id = await notebook.copy.pageList.id.description
-        guard try !copies.records().contains(where: { $0.record.notebook == id }) else {
+        if let own = try copies.records().first(where: { $0.record.notebook == id }) {
             // This library has a private copy already, and it gets everything with its next exchange. The other one is
             // removed, so it must not be the only one that has a readable version of something.
             guard report.problems.isEmpty else { throw StoreError.changesNotSent }
+            try PageHistory(ofCopyIn: own.folder).add(PageHistory(ofCopyIn: notebook.folder))
             return
         }
         try copies.takeOver(notebook.folder, PrivateCopyRecord(notebook: id, place: reference, lastOpened: Date()))
