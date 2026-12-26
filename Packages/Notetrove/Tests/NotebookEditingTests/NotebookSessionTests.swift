@@ -105,27 +105,27 @@ extension NotebookSession {
 
         var states: [[PageID]] = []
         while session.canUndo {
-            session.undo()
+            await session.undo()
             states.append(session.pageList.pages)
         }
         #expect(states == [[second, first], [first, second], [first], [first], [first], [first]])
         #expect(try session.ids().isEmpty)
         while session.canRedo {
-            session.redo()
+            await session.redo()
         }
         #expect(session.pageList.pages == [second])
-        session.undo()
-        session.undo()
-        session.undo()
+        await session.undo()
+        await session.undo()
+        await session.undo()
         #expect(try session.notes().strokes == [moved])
-        session.undo()
+        await session.undo()
         #expect(try session.ids() == [1, 2])
     }
 
     @Test func aNewChangeEndsRedoing() async throws {
         let session = try await setting.session()
         try session.write(try stroke(1))
-        session.undo()
+        await session.undo()
         #expect(session.canRedo)
         try session.write(try stroke(2))
         #expect(!session.canRedo)
@@ -188,7 +188,7 @@ extension NotebookSession {
         await one.exchange()
         let two = try await setting.session("two")
         #expect(try two.ids() == [1])
-        one.undo()
+        await one.undo()
         await one.exchange()
         try two.write(try stroke(2, x: 400))
         await two.exchange()
@@ -274,6 +274,57 @@ extension NotebookSession {
         #expect(session.exchangeError == .sharedNotebookIsGone)
         #expect(!session.hasUnsavedChanges)
         #expect(session.isWaitingToSync)
+    }
+
+    /// An exchange can start just before the pen touches the page.
+    @Test(.timeLimit(.minutes(1))) func aPageIsNotReplacedUnderThePen() async throws {
+        let one = try await setting.session("one")
+        let two = try await setting.session("two")
+        try one.write(try stroke(1))
+        await one.exchange()
+        async let exchange: Void = two.exchange()
+        await Task.yield()
+        two.isPenDown = true
+        await exchange
+        #expect(try two.ids().isEmpty)
+        two.isPenDown = false
+        while try two.ids().isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(try two.ids() == [1])
+    }
+
+    /// Someone can have scrolled away from the change.
+    @Test func changesOnUnloadedPagesCanBeUndone() async throws {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        try session.write(try stroke(1))
+        session.addPage(after: first)
+        await session.save()
+        session.unloadPages(except: [])
+        #expect(session.pages.isEmpty)
+        await session.undo()
+        #expect(session.pageList.pages == [first])
+        #expect(await session.undo() == first)
+        #expect(try session.ids().isEmpty)
+        await session.save()
+        session.unloadPages(except: [])
+        #expect(await session.redo() == first)
+        #expect(try session.ids() == [1])
+    }
+
+    @Test func aPageListThatCannotBeSavedKeepsTheNotebookOpen() async throws {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        session.addPage(after: first)
+        await session.save()
+        let copies = setting.folder.appending(path: "one")
+        let name = try #require(try FileManager.default.contentsOfDirectory(atPath: copies.path).first)
+        try Data().write(to: copies.appending(path: "\(name)/notebook/notebook.json"))
+        #expect(session.perform(.movePage(first, index: 1)))
+        #expect(await !session.close())
+        #expect(session.hasUnsavedChanges)
+        #expect(session.pageList.pages.last == first)
     }
 
     // MARK: Pages
