@@ -1,0 +1,63 @@
+public import Foundation
+public import NotebookFormat
+
+/// Earlier versions of pages, kept on this device for a while.
+struct PageHistory: Sendable {
+    static let lifetime: TimeInterval = 30 * 24 * 3600
+
+    let url: URL
+
+    /// Keeps the version of a page that a file contains. Cloning takes hardly any space until the file changes.
+    func keep(_ page: PageID, in entry: FileEntry, of folder: PackageFolder) throws(FileError) {
+        let pageFolder = url.appending(path: page.description)
+        do {
+            try FileManager.default.createDirectory(at: pageFolder, withIntermediateDirectories: true)
+        } catch CocoaError.fileWriteOutOfSpace {
+            throw .diskFull
+        } catch {
+            throw .failed(name: "history", code: EIO)
+        }
+        let suffix = entry.name.hasSuffix(".gz") ? "json.gz" : "json"
+        try folder.copy(entry, to: pageFolder.appending(path: "\(UUID().uuidString).\(suffix)"))
+    }
+
+    /// The versions of a page, the latest first.
+    func versions(of page: PageID) throws -> [EarlierPage] {
+        try files(of: page.description).map(EarlierPage.init).sorted { $0.date > $1.date }
+    }
+
+    func removeOldVersions(now: Date = Date()) throws {
+        for folder in try names(in: url) {
+            for (file, date) in try files(of: folder) where now.timeIntervalSince(date) > Self.lifetime {
+                try FileManager.default.removeItem(at: file)
+            }
+        }
+    }
+
+    private func files(of folder: String) throws -> [(url: URL, date: Date)] {
+        let folder = url.appending(path: folder)
+        return try names(in: folder).map { name in
+            let file = folder.appending(path: name)
+            let values = try file.resourceValues(forKeys: [.addedToDirectoryDateKey, .creationDateKey])
+            return (file, values.addedToDirectoryDate ?? values.creationDate ?? .distantPast)
+        }
+    }
+
+    private func names(in folder: URL) throws -> [String] {
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+    }
+}
+
+public struct EarlierPage: Hashable, Sendable {
+    let url: URL
+    /// When this version was replaced.
+    public let date: Date
+
+    public func load() throws -> Page {
+        try DocumentFile.readPage([UInt8](Data(contentsOf: url)))
+    }
+}

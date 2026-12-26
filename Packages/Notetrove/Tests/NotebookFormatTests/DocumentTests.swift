@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import NotebookFormat
@@ -179,6 +180,12 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         list.bookmarks.append(PageList.Bookmark(page: .numbered(1), title: "c"))
         #expect(list.fields["bookmarks"]?.elements?.first?.object?["future"] == 1)
         #expect(list.bookmarks.map(\.title) == ["b", "c"])
+    }
+
+    @Test func saysWhetherPageFilesAreCompressed() throws {
+        #expect(try PageList(pageListJSON).storesPagesCompressed)
+        #expect(try PageList(changed(pageListJSON, ["pageFiles": "gzip"])).storesPagesCompressed)
+        #expect(try !PageList(changed(pageListJSON, ["pageFiles": "plain"])).storesPagesCompressed)
     }
 
     @Test func aBookmarkWithoutATitleIsKept() throws {

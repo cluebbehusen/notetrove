@@ -40,7 +40,17 @@ let package = Package(
         .systemLibrary(name: "CZlib"),
         .target(name: "NotebookFormat", dependencies: ["CZlib"] + crypto, swiftSettings: settings),
         .target(name: "NotebookGeometry", dependencies: ["NotebookFormat"], swiftSettings: settings),
-        .testTarget(name: "NotebookFormatTests", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .target(
+            name: "TestSupport",
+            dependencies: ["NotebookFormat"],
+            path: "Tests/TestSupport",
+            swiftSettings: settings
+        ),
+        .testTarget(
+            name: "NotebookFormatTests",
+            dependencies: ["NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
         .testTarget(
             name: "NotebookGeometryTests",
             dependencies: ["NotebookGeometry", "NotebookFormat"],
@@ -48,3 +58,15 @@ let package = Package(
         ),
     ]
 )
+
+#if !os(Linux)
+    package.products.append(.library(name: "NotebookStore", targets: ["NotebookStore"]))
+    package.targets += [
+        .target(name: "NotebookStore", dependencies: ["NotebookFormat"], swiftSettings: settings),
+        .testTarget(
+            name: "NotebookStoreTests",
+            dependencies: ["NotebookStore", "NotebookFormat", "TestSupport"],
+            swiftSettings: settings
+        ),
+    ]
+#endif

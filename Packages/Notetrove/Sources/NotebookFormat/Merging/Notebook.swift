@@ -28,12 +28,22 @@ public struct DifferentNotebooksError: Error {}
 
 extension Notebook {
     /// Merges two versions of the same notebook. The order of the two makes no difference.
-    public func merged(with other: Notebook) throws(DifferentNotebooksError) -> (Notebook, notes: [MergeNote]) {
-        try merged(with: other, rules: MergeRules.current)
+    ///
+    /// Pages that are the same in both don't have to be loaded. If their headers are given as `unchanged`, the result
+    /// lists them but doesn't contain them. An unchanged page that isn't listed there has been deleted. Pages that exist
+    /// but haven't been looked at can be named in `notLoaded`, so that they aren't taken for missing.
+    public func merged(
+        with other: Notebook,
+        unchanged: [PageHeader] = [],
+        notLoaded: Set<PageID> = []
+    ) throws(DifferentNotebooksError) -> (Notebook, notes: [MergeNote]) {
+        try merged(with: other, unchanged: unchanged, notLoaded: notLoaded, rules: MergeRules.current)
     }
 
     func merged(
         with other: Notebook,
+        unchanged: [PageHeader] = [],
+        notLoaded: Set<PageID> = [],
         rules: Int
     ) throws(DifferentNotebooksError) -> (Notebook, notes: [MergeNote]) {
         guard pageList.id == other.pageList.id else { throw DifferentNotebooksError() }
@@ -45,21 +55,23 @@ extension Notebook {
             deletions.marks[id] != nil && (pages[id] == nil || other.pages[id] == nil)
         }
 
+        let unchanged = unchanged.filter { !deletions.apply(to: $0) }
+        let available = Set(merge.pages.keys).union(unchanged.map(\.id))
         let listed = Set(pageList.pages).union(other.pageList.pages)
-        let absent = listed.filter { merge.pages[$0] == nil && !deletions.apply(toMissing: $0) }
+        let absent = listed.subtracting(available).filter { !deletions.apply(toMissing: $0) }
         let versions = Array(pages.values) + Array(other.pages.values)
-        merge.restoreCopies(of: versions, missing: absent.filter { deletions.marks[$0] == nil })
+        merge.restoreCopies(of: versions, missing: absent.subtracting(notLoaded).filter { deletions.marks[$0] == nil })
         let missing = absent.subtracting(merge.pages.keys)
         let list = pageList.merged(
             with: other.pageList,
-            pages: merge.pages,
+            pages: merge.pages.values.map(PageHeader.init) + unchanged,
             missing: missing,
             deletions: deletions,
             rules: rules
         )
         let notes =
             merge.notes + recovered.sorted().map(MergeNote.editedAfterDeletion)
-            + list.pages.filter(missing.contains).map(MergeNote.missing)
+            + list.pages.filter(missing.subtracting(notLoaded).contains).map(MergeNote.missing)
         return (Notebook(pageList: list, pages: merge.pages), notes)
     }
 }
