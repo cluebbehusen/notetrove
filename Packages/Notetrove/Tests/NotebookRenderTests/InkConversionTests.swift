@@ -157,6 +157,13 @@ extension PKStroke {
         #expect(try difference([original], [copy]) < 0.001)
     }
 
+    @Test func strokesCanBeMovedToAnotherPage() throws {
+        let original = drawn(.pencil)
+        let moved = try #require(Stroke(original, offset: CGPoint(x: 5, y: -10)))
+        let points = zip(moved.points, try #require(Stroke(original)).points)
+        #expect(points.allSatisfy { abs($0.x - $1.x - 5) < 0.02 && abs($0.y - $1.y + 10) < 0.02 })
+    }
+
     @Test func idsSurvive() throws {
         let id = StrokeID(value: 0x309D_6B79)
         #expect(id.uuid.uuidString == "309D6B79-0000-4000-8000-000000000000")

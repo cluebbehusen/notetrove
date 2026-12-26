@@ -22,13 +22,13 @@ public struct InkPicture: Sendable {
 
     private let layers: [Layer]
 
-    public init(_ contents: PageContents, reusing old: InkPicture? = nil) {
+    public init(_ contents: PageContents, reusing old: InkPicture? = nil, hiding hidden: Set<StrokeID> = []) {
         let known = Dictionary(
             (old?.layers.flatMap(\.marks) ?? []).map { ($0.source.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         layers = Self.inkLayers(in: contents.items).map { layer in
-            let marks = layer.strokes.map { source in
+            let marks = layer.strokes.filter { !hidden.contains($0.id) }.map { source in
                 if let mark = known[source.id], mark.source == source { return mark }
                 let stroke = PKStroke(source)
                 return Mark(source: source, stroke: stroke, bounds: stroke.renderBounds)
@@ -51,6 +51,13 @@ public struct InkPicture: Sendable {
     public func bounds(of strokes: Set<StrokeID>) -> CGRect? {
         let bounds = layers.flatMap(\.marks).filter { strokes.contains($0.source.id) }.map(\.bounds)
         return bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }
+    }
+
+    /// Only the ink, without paper. For strokes that are being moved over a page.
+    @InkRendering public func image(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
+        PagePicture.image(of: rect, scale: scale) { context in
+            draw(rect, scale: scale, isDark: isDark, in: context)
+        }
     }
 
     /// Draws the part of the ink in `rect` into a context with page coordinates.
