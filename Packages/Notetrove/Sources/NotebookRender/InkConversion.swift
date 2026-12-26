@@ -22,6 +22,7 @@ struct Nib {
     }
 
     static let smallestWidth = 0.25
+    private static let roundingError = 0.011
 
     func width(for size: Double) -> Double {
         max(size * factor + offset, Self.smallestWidth)
@@ -29,6 +30,13 @@ struct Nib {
 
     func size(for width: Double) -> Double {
         (width - offset) / factor
+    }
+
+    /// PencilKit flattens some nibs itself, so its sizes are the same in both directions unless the nib was changed.
+    func size(for point: StrokePoint) -> CGSize {
+        let width = size(for: point.width)
+        let isUsual = abs(point.height - point.width * flatness) < Self.roundingError
+        return CGSize(width: width, height: isUsual ? width : size(for: point.height / flatness))
     }
 }
 
@@ -89,8 +97,7 @@ extension PKStroke {
         let nib = Nib(stroke.ink)
         let raw = RawSizes(stroke)
         let points = stroke.points.enumerated().map { index, point in
-            let size =
-                raw?.size(at: index) ?? CGSize(width: nib.size(for: point.width), height: nib.size(for: point.width))
+            let size = raw?.size(at: index) ?? nib.size(for: point)
             return PKStrokePoint(
                 location: CGPoint(x: point.x, y: point.y),
                 timeOffset: point.time,

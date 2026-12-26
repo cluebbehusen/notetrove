@@ -4,7 +4,7 @@ public import NotebookFormat
 /// A page with its paper and finished ink.
 public struct PagePicture: Sendable {
     private static let darkPaper = PageColor(rgba: 0x1D1D_1DFF)
-    private static let mostLines = 1000.0
+    private static let mostMarks = 100_000.0
 
     public let size: CGSize
     public let ink: InkPicture
@@ -68,6 +68,28 @@ public struct PagePicture: Sendable {
         let color = isDark ? Self.dark(background.color) : background.color
         context.setFillColor(color.cgColor)
         context.fill(rect)
+        drawPattern(rect, isDark: isDark, in: context)
+        if let margin = background.pattern.margin {
+            let color = background.pattern.marginColor
+            context.setFillColor((isDark ? Self.dark(color) : color).cgColor)
+            context.fill(CGRect(x: margin - 0.35, y: 0, width: 0.7, height: size.height))
+        }
+    }
+
+    /// Whether the pattern of the whole page is reasonable to draw. All parts of a page have to agree about this.
+    private var hasDrawablePattern: Bool {
+        let rows = size.height / background.pattern.spacing
+        let columns = size.width / background.pattern.spacing
+        return switch background.pattern.kind {
+        case .blank: false
+        case .ruled: rows <= Self.mostMarks
+        case .grid: rows + columns <= Self.mostMarks
+        case .dots: rows * columns <= Self.mostMarks
+        }
+    }
+
+    private func drawPattern(_ rect: CGRect, isDark: Bool, in context: CGContext) {
+        guard hasDrawablePattern else { return }
         let pattern = background.pattern
         context.setFillColor((isDark ? Self.dark(pattern.color) : pattern.color).cgColor)
         switch pattern.kind {
@@ -88,11 +110,6 @@ public struct PagePicture: Sendable {
                 }
             }
         }
-        if let margin = pattern.margin {
-            let color = isDark ? Self.dark(pattern.marginColor) : pattern.marginColor
-            context.setFillColor(color.cgColor)
-            context.fill(CGRect(x: margin - 0.35, y: 0, width: 0.7, height: size.height))
-        }
     }
 
     private func fillRows(_ rect: CGRect, in context: CGContext) {
@@ -107,7 +124,7 @@ public struct PagePicture: Sendable {
         let pattern = background.pattern
         let first = max(((range.lowerBound - pattern.width - origin) / pattern.spacing).rounded(.up), 0)
         let last = ((range.upperBound + pattern.width - origin) / pattern.spacing).rounded(.down)
-        guard first <= last, last - first <= Self.mostLines else { return [] }
+        guard first <= last else { return [] }
         return (Int(first)...Int(last)).map { origin + Double($0) * pattern.spacing }
     }
 

@@ -112,6 +112,21 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
         #expect(dots[0] == white && dots[2] == white && dots[3][0] < 120)
     }
 
+    /// Each part of a page and the whole page have to show the same lines.
+    @Test func densePatternsAreDrawnAlikeEverywhere() throws {
+        func page(_ kind: Background.Pattern.Kind) -> PagePicture {
+            let pattern = Background.Pattern(kind: kind, spacing: 1, color: .black, width: 0.5)
+            let background = Background(pattern: pattern)
+            return PagePicture(Page(id: PageID(), width: 100, height: 3000, background: background, items: []).contents)
+        }
+        for (kind, isDrawn) in [(Background.Pattern.Kind.ruled, true), (.dots, false)] {
+            let whole = try #require(page(kind).image(of: CGRect(x: 0, y: 0, width: 100, height: 3000), scale: 1))
+            let part = try #require(page(kind).image(of: CGRect(x: 0, y: 1000, width: 100, height: 100), scale: 1))
+            #expect(try Bitmap(whole).pixels.contains { $0 < 250 } == isDrawn)
+            #expect(try Bitmap(part).pixels.contains { $0 < 250 } == isDrawn)
+        }
+    }
+
     @Test func marksThePlaceOfItemsItCannotDraw() throws {
         let item = JSONValue.object([
             "type": .string("hologram"), "id": .string(UUID().uuidString.lowercased()),

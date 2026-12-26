@@ -113,6 +113,20 @@ extension PKStroke {
         #expect(stroke.duration == 1000)
     }
 
+    /// Other software can write a pen with a flat nib.
+    @Test func keepsANibThatIsFlatterThanUsual() throws {
+        let points = [0, 1].map { StrokePoint(x: $0 * 50, y: 0, width: 10, height: 2) }
+        let flat = try #require(Stroke(id: StrokeID(value: 1), ink: .pen, color: .black, points: points))
+        let size = try #require(PKStroke(flat).path.first?.size)
+        #expect(size.width == 7)
+        // PencilKit stores the ratio of both in thousandths.
+        #expect(abs(size.height - 3) < 0.01)
+
+        let usual = points.map { StrokePoint(x: $0.x, y: 0, width: 10, height: 2.5) }
+        let fountain = try #require(Stroke(id: StrokeID(value: 1), ink: .fountain, color: .black, points: usual))
+        #expect(PKStroke(fountain).path.first?.size == CGSize(width: 7, height: 7))
+    }
+
     @Test func aCutStrokeKeepsItsMask() throws {
         let eraser = PKStrokePath(
             controlPoints: [
