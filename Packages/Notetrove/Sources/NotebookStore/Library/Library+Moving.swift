@@ -24,7 +24,7 @@ extension Library {
         try await other.takeOver(notebook, at: target, damaged: damaged)
 
         // Someone can have changed the original in the meantime.
-        try await compareUnknownFiles(of: reference, with: target, in: other)
+        try await compareFiles(of: reference, with: target, in: other, damaged: damaged)
         guard try await files.list() == original else { throw FileError.changed(reference.path) }
         if !isThere {
             let copied = Set(try await other.location.files(of: target).list().map(\.name))
@@ -50,12 +50,14 @@ extension Library {
         throw StoreError.keepsChanging
     }
 
-    /// Fails if a file from another program isn't the same in both places. An exchange doesn't know these files, and they
-    /// can have changed since they were copied. They can also be in folders that `NotebookFiles` doesn't list.
-    private func compareUnknownFiles(
+    /// Fails if a file that an exchange can't merge isn't the same in both places, because it can have changed since it was
+    /// copied. These are damaged files and files from other programs. The latter can also be in folders that
+    /// `NotebookFiles` doesn't list.
+    private func compareFiles(
         of reference: NotebookReference,
         with target: NotebookReference,
-        in other: Library
+        in other: Library,
+        damaged: Set<String>
     ) async throws {
         let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { removeTemporary(temporary) }
@@ -64,7 +66,8 @@ extension Library {
         let theirs = temporary.appending(path: "theirs")
         try await location.copy(reference, to: mine)
         try await other.location.copy(target, to: theirs)
-        for name in try FileManager.default.subpathsOfDirectory(atPath: mine.path) where FileName(name) == .unknown {
+        for name in try FileManager.default.subpathsOfDirectory(atPath: mine.path)
+        where FileName(name) == .unknown || damaged.contains(name) {
             let file = mine.appending(path: name)
             guard try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory != true else { continue }
             guard FileManager.default.contentsEqual(atPath: file.path, andPath: theirs.appending(path: name).path)

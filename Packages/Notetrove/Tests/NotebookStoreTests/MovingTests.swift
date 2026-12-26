@@ -221,6 +221,20 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await notebooks(in: location).isEmpty)
     }
 
+    /// Another program has replaced it since the first attempt, for example with a newer format.
+    @Test func aDamagedPageThatHasChangedKeepsTheOriginal() async throws {
+        await library.close(try await createMechanics())
+        let page = "\(mechanics.path)/pages/\(PageID.numbered(2)).json.gz"
+        try test.put([1, 2, 3], "Library/\(page)")
+        await #expect(throws: (any Error).self) { try await source(failing: .remove).move(mechanics, to: target()) }
+        try test.put([4, 5, 6], "Library/\(page)")
+        let again = Library(location, privateCopies: test.url.appending(path: "Private"))
+        await #expect(throws: StoreError.changesNotSent) {
+            try await again.move(mechanics, to: Library(cloud, privateCopies: test.url.appending(path: "Other")))
+        }
+        #expect(try test.bytes("Library/\(page)") == [4, 5, 6])
+    }
+
     /// The first attempt has put the notebook into the cloud, and another device has deleted a page there since.
     @Test func aPageThatWasDeletedInBetweenStaysDeleted() async throws {
         await library.close(try await createMechanics())
