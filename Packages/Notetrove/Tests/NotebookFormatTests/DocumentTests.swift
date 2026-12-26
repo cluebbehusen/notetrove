@@ -49,6 +49,9 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
 
     @Test(
         arguments: invalidHeaders + [
+            (["size": nil], .invalidField("size")), (["size": [600]], .invalidField("size")),
+            (["size": [600, 0]], .invalidField("size")), (["size": ["a", 1]], .invalidField("size")),
+            (["size": [600, 20_001]], .invalidField("size")),
             (["items": "none"], .invalidField("items")), (["items": nil], .invalidField("items")),
         ]
     )
@@ -167,10 +170,20 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         #expect(list.deletions[.numbered(1)]?.time == nil)
     }
 
+    @Test func changingABookmarkKeepsItsUnknownFields() throws {
+        let bookmark: JSONValue = ["page": "aaaaaaaa-0000-4000-8000-000000000001", "title": "a", "future": 1]
+        var list = try PageList(changed(pageListJSON, ["bookmarks": JSONValue([bookmark])]))
+        list.bookmarks[0].title = "b"
+        list.bookmarks.append(PageList.Bookmark(page: .numbered(1), title: "c"))
+        #expect(list.fields["bookmarks"]?.elements?.first?.object?["future"] == 1)
+        #expect(list.bookmarks.map(\.title) == ["b", "c"])
+    }
+
     @Test func aBookmarkWithoutATitleIsKept() throws {
         let bookmark: JSONValue = ["page": "aaaaaaaa-0000-4000-8000-000000000001"]
         let list = try PageList(changed(pageListJSON, ["bookmarks": JSONValue([bookmark])]))
-        #expect(list.bookmarks == [PageList.Bookmark(page: .numbered(1), title: "")])
+        #expect(list.bookmarks.map(\.title) == [""])
+        #expect(list.bookmarks.map(\.page) == [.numbered(1)])
     }
 }
 
@@ -184,15 +197,15 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
     @Test(arguments: FormatFolder.examples)
     func rewritingAnExampleChangesNothing(example: String) throws {
         let list = try FormatFolder.bytes("examples/\(example).notetrove/notebook.json")
-        #expect(DocumentFile.write(try DocumentFile.readPageList(list)) == list)
+        #expect(try DocumentFile.write(try DocumentFile.readPageList(list)) == list)
         let paths = try pagePaths(of: example)
         #expect(!paths.isEmpty)
         for path in paths {
             let bytes = try FormatFolder.bytes(path)
             let text = try Gzip.decompress(bytes, limit: DocumentFile.largestSize)
             let page = try DocumentFile.readPage(bytes)
-            #expect(DocumentFile.write(page, compressed: false) == text)
-            #expect(try DocumentFile.readPage(DocumentFile.write(page)) == page)
+            #expect(try DocumentFile.write(page, compressed: false) == text)
+            #expect(try DocumentFile.readPage(try DocumentFile.write(page)) == page)
         }
     }
 
@@ -203,7 +216,7 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         let page = try Page(
             changed(pageJSON, ["items": JSONValue([group, ["type": "ink", "strokes": 1], ["strokes": []], 7])])
         )
-        let text = String(decoding: DocumentFile.write(page, compressed: false), as: UTF8.self)
+        let text = String(decoding: try DocumentFile.write(page, compressed: false), as: UTF8.self)
         let expected = """
              "items":[
               {"type":"group","items":[
@@ -229,7 +242,7 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
     }
 
     @Test func rejectsDamagedFiles() throws {
-        let bytes = DocumentFile.write(try Page(pageJSON))
+        let bytes = try DocumentFile.write(try Page(pageJSON))
         var wrongChecksum = bytes
         wrongChecksum[bytes.count - 8] ^= 1
         #expect(throws: DocumentError.damagedArchive) { try DocumentFile.readPage(bytes.dropLast(20).map { $0 }) }
@@ -241,6 +254,21 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         }
     }
 
+    @Test func onlyWritesWhatCanBeReadAgain() throws {
+        let long = String(repeating: "a", count: DocumentFile.largestSize)
+        let tooLarge = Page(id: .numbered(1), width: 600, height: 800, items: [["type": .string(long)]])
+        #expect(throws: DocumentError.tooLarge) { try DocumentFile.write(tooLarge) }
+
+        let infinite = Page(id: .numbered(1), width: .infinity, height: 800, items: [])
+        #expect(throws: DocumentError.self) { try DocumentFile.write(infinite) }
+
+        let rounded = Page(id: .numbered(1), width: 600, height: 800, items: [["n": .integers([1 << 53 + 1])]])
+        #expect(throws: DocumentError.notWritable) { try DocumentFile.write(rounded) }
+
+        let twice = PageList(id: NotebookID(), pages: [.numbered(1), .numbered(1)])
+        #expect(throws: DocumentError.invalidField("pages")) { try DocumentFile.write(twice) }
+    }
+
     @Test func rejectsFilesThatAreTooLarge() {
         let spaces = [UInt8](repeating: UInt8(ascii: " "), count: DocumentFile.largestSize + 1)
         #expect(throws: DocumentError.tooLarge) { try DocumentFile.readPage(spaces) }
@@ -248,8 +276,8 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
     }
 
     @Test func equalPagesGiveEqualFiles() throws {
-        let bytes = DocumentFile.write(try Page(pageJSON))
-        #expect(bytes == DocumentFile.write(try Page(pageJSON)))
+        let bytes = try DocumentFile.write(try Page(pageJSON))
+        #expect(try bytes == DocumentFile.write(Page(pageJSON)))
         #expect(bytes[9] == 255)
     }
 }

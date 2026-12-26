@@ -5,7 +5,8 @@ public enum JSONValue: Hashable, Sendable {
     case string(String)
     /// An array that contains only integers. Strokes consist of such arrays, and this takes a fraction of the memory.
     case integers([Int])
-    case array([JSONValue])
+    /// Any other array. Use `init(_:)`, which chooses between the two. Equal arrays would otherwise compare unequal.
+    case mixedArray([JSONValue])
     case object(JSONObject)
 
     /// Compares texts by their code points. Swift considers "é" and "e" with an accent equal, and the format doesn't.
@@ -16,7 +17,7 @@ public enum JSONValue: Hashable, Sendable {
         case (.number(let left), .number(let right)): left == right
         case (.string(let left), .string(let right)): ExactText(left) == ExactText(right)
         case (.integers(let left), .integers(let right)): left == right
-        case (.array(let left), .array(let right)): left == right
+        case (.mixedArray(let left), .mixedArray(let right)): left == right
         case (.object(let left), .object(let right)): left == right
         default: false
         }
@@ -28,7 +29,7 @@ public enum JSONValue: Hashable, Sendable {
     /// Stores the array as `integers` if possible, so that equal arrays are always represented the same way.
     public init(_ values: [JSONValue]) {
         let integers = values.compactMap(\.integer)
-        self = integers.count == values.count && !values.isEmpty ? .integers(integers) : .array(values)
+        self = integers.count == values.count && !values.isEmpty ? .integers(integers) : .mixedArray(values)
     }
 
     public init(_ value: Int) {
@@ -57,7 +58,7 @@ public enum JSONValue: Hashable, Sendable {
 
     public var elements: [JSONValue]? {
         switch self {
-        case .array(let values): values
+        case .mixedArray(let values): values
         case .integers(let integers): integers.map { JSONValue($0) }
         default: nil
         }

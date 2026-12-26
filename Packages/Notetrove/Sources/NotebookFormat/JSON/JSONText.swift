@@ -15,7 +15,7 @@ extension JSONValue {
         switch self {
         case .number(let number):
             text += number.canonicalText
-        case .array(let values):
+        case .mixedArray(let values):
             text.appendList(values, "[", "]") { $1.appendCanonicalText(to: &$0) }
         case .object(let object):
             let entries = object.entries.sorted { $0.key.utf16.lexicographicallyPrecedes($1.key.utf16) }
@@ -37,7 +37,7 @@ extension JSONValue {
         case .number(let number): text += number.decimalText
         case .string(let string): text.appendQuoted(string)
         case .integers(let integers): text.appendList(integers, "[", "]") { $0 += String($1) }
-        case .array(let values): text.appendList(values, "[", "]") { $1.appendCompactText(to: &$0) }
+        case .mixedArray(let values): text.appendList(values, "[", "]") { $1.appendCompactText(to: &$0) }
         case .object(let object):
             text.appendList(object.entries, "{", "}") { text, entry in
                 text.appendQuoted(entry.key)

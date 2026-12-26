@@ -36,12 +36,23 @@ public struct PageList: Hashable, Sendable {
     }
 
     public struct Bookmark: Hashable, Sendable {
-        public var page: PageID
-        public var title: String
+        public let page: PageID
+        fileprivate var fields: JSONObject
 
         public init(page: PageID, title: String) {
             self.page = page
-            self.title = title
+            fields = ["page": .string(page.description), "title": .string(title)]
+        }
+
+        fileprivate init?(_ json: JSONValue) {
+            guard let fields = json.object, let page = fields["page"]?.string.flatMap(PageID.init) else { return nil }
+            self.page = page
+            self.fields = fields
+        }
+
+        public var title: String {
+            get { fields["title"]?.string ?? "" }
+            set { fields["title"] = .string(newValue) }
         }
     }
 
@@ -89,20 +100,8 @@ public struct PageList: Hashable, Sendable {
     }
 
     public var bookmarks: [Bookmark] {
-        get {
-            (fields["bookmarks"]?.elements ?? []).compactMap { entry in
-                guard let object = entry.object, let page = object["page"]?.string.flatMap(PageID.init) else {
-                    return nil
-                }
-                return Bookmark(page: page, title: object["title"]?.string ?? "")
-            }
-        }
-        set {
-            let entries = newValue.map { bookmark in
-                JSONValue.object(["page": .string(bookmark.page.description), "title": .string(bookmark.title)])
-            }
-            fields["bookmarks"] = entries.isEmpty ? nil : JSONValue(entries)
-        }
+        get { (fields["bookmarks"]?.elements ?? []).compactMap(Bookmark.init) }
+        set { fields["bookmarks"] = newValue.isEmpty ? nil : JSONValue(newValue.map { .object($0.fields) }) }
     }
 
     public var tags: [String] {

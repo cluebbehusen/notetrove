@@ -46,7 +46,7 @@ public struct VersionVector: Hashable, Sendable {
     /// The version after an edit by `device`. Its counter also exceeds the one in `floor`, so that a device never
     /// uses a number twice after an edit it had made was deleted.
     ///
-    /// At the highest counter it stays the same. The edit is then settled like a conflict, which loses nothing.
+    /// At the highest counter it stays the same, because nobody could read a larger one.
     public func advanced(by device: DeviceID, above floor: VersionVector = VersionVector()) -> VersionVector {
         var next = self
         next.counters[device] = min(max(self[device], floor[device]) + 1, Self.largestCounter)

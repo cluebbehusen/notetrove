@@ -14,7 +14,7 @@ struct StrokeCombiner {
     private mutating func combine(_ first: Page, _ second: Page) -> Page? {
         let ignored: Set = ["id", "conflictOf", "clock", "merged", "items", "erased"]
         guard first.fields.removing(ignored) == second.fields.removing(ignored),
-            first.items.count == second.items.count
+            first.items.count == second.items.count, first.hasValidErasedStrokes, second.hasValidErasedStrokes
         else { return nil }
 
         var items: [JSONValue] = []
@@ -23,13 +23,15 @@ struct StrokeCombiner {
             items.append(item)
         }
 
-        let added = (onlyFirst + onlySecond).map(\.key)
-        let erased = first.erasedStrokes.union(second.erasedStrokes)
-        guard Set(added).count == added.count, erased.isDisjoint(with: added), areApart() else { return nil }
-
         var page = first
         page.items = items
-        page.erasedStrokes = erased.subtracting(page.strokeIDs)
+        let present = page.strokeIDs
+        let added = Set((onlyFirst + onlySecond).map(\.key))
+        let erased = first.erasedStrokes.union(second.erasedStrokes)
+        guard present.count(where: added.contains) == added.count, erased.isDisjoint(with: added), areApart() else {
+            return nil
+        }
+        page.erasedStrokes = erased.subtracting(present)
         return page
     }
 

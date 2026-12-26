@@ -44,6 +44,18 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(combine(NotebookFormatTests.page(one), NotebookFormatTests.page(two)) != nil)
     }
 
+    @Test func aNewStrokeCannotShareItsIDWithAnotherLayer() {
+        let other = inkLayer([left], id: "dddddddd-0000-4000-8000-000000000002")
+        #expect(combine(page(items: [inkLayer([left]), other]), page(items: [inkLayer([]), other])) == nil)
+    }
+
+    @Test(arguments: [true, ["wrong"], [1]] as [JSONValue])
+    func refusesADamagedListOfErasedStrokes(erased: JSONValue) throws {
+        var fields = NotebookFormatTests.page(right).fields
+        fields["erased"] = erased
+        #expect(combine(NotebookFormatTests.page(left), try Page(.object(fields))) == nil)
+    }
+
     @Test func leavesUnknownItemsAlone() throws {
         let unknown: JSONValue = ["type": "future", "strokes": [["id": "00000007"]]]
         var (one, two) = (page(items: [inkLayer([left]), unknown]), page(items: [inkLayer([right]), unknown]))

@@ -21,12 +21,12 @@ import Testing
         ("25E-1", .number(2.5)),
         ("1.5e+2", .number(150)),
         ("12345678901234567890", .number(12_345_678_901_234_567_168)),
-        ("[]", .array([])),
+        ("[]", .mixedArray([])),
         ("[1,\t-2,\r\n3]", .integers([1, -2, 3])),
-        ("[1, 2.5]", .array([.number(1), .number(2.5)])),
-        ("[1, \"a\", 2]", .array([.number(1), .string("a"), .number(2)])),
+        ("[1, 2.5]", .mixedArray([.number(1), .number(2.5)])),
+        ("[1, \"a\", 2]", .mixedArray([.number(1), .string("a"), .number(2)])),
         ("{}", .object([:])),
-        ("{\"a\": [{\"b\": null}]}", .object(["a": .array([.object(["b": .null])])])),
+        ("{\"a\": [{\"b\": null}]}", .object(["a": .mixedArray([.object(["b": .null])])])),
     ])
     func parsesValues(text: String, expected: JSONValue) throws {
         #expect(try parse(text) == expected)
@@ -166,9 +166,9 @@ import Testing
 @Suite struct JSONValueTests {
     @Test func storesArraysOfIntegersCompactly() {
         #expect(JSONValue([1, 2]) == .integers([1, 2]))
-        #expect(JSONValue([]) == .array([]))
-        #expect(JSONValue([1, 1e300]) == .array([1, 1e300]))
-        #expect(JSONValue([1, 0.5]) == .array([1, 0.5]))
+        #expect(JSONValue([]) == .mixedArray([]))
+        #expect(JSONValue([1, 1e300]) == .mixedArray([1, 1e300]))
+        #expect(JSONValue([1, 0.5]) == .mixedArray([1, 0.5]))
     }
 
     @Test func returnsItsContents() {
@@ -183,7 +183,7 @@ import Testing
         #expect(JSONValue.object(["a": 1]).object == ["a": 1])
         #expect(JSONValue.null.object == nil)
         #expect(JSONValue.integers([1]).elements == [1])
-        #expect(JSONValue.array(["a"]).elements == ["a"])
+        #expect(JSONValue.mixedArray(["a"]).elements == ["a"])
         #expect(JSONValue.null.elements == nil)
     }
 

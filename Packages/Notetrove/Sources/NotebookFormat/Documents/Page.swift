@@ -4,6 +4,7 @@
 /// being saved.
 public struct Page: Hashable, Sendable {
     static let kind = "notetrove-page"
+    private static let largestSide = 20_000.0
 
     public let id: PageID
     public private(set) var fields: JSONObject
@@ -35,12 +36,20 @@ public struct Page: Hashable, Sendable {
         (fields, clock) = try DocumentHeader.check(json, kind: Self.kind)
         guard let id = fields["id"]?.string.flatMap(PageID.init) else { throw .invalidField("id") }
         guard let items = fields["items"]?.elements else { throw .invalidField("items") }
+        guard Self.isValid(size: fields["size"]) else { throw .invalidField("size") }
         self.id = id
         self.items = items
     }
 
     public mutating func setSize(width: Double, height: Double) {
         fields["size"] = JSONValue([.number(width), .number(height)])
+    }
+
+    private static func isValid(size: JSONValue?) -> Bool {
+        guard let numbers = size?.elements?.compactMap(\.number), numbers.count == 2, size?.elements?.count == 2 else {
+            return false
+        }
+        return numbers.allSatisfy { $0 > 0 && $0 <= largestSide }
     }
 
     /// The page this one conflicts with, if it was kept because two devices had changed the same page.
@@ -54,6 +63,12 @@ public struct Page: Hashable, Sendable {
         set { fields["merged"] = newValue == 0 ? nil : JSONValue(newValue) }
     }
 
+    /// Whether `erased` is a list of stroke ids, or missing.
+    var hasValidErasedStrokes: Bool {
+        guard let erased = fields["erased"] else { return true }
+        return erased.elements?.allSatisfy { $0.string.flatMap(StrokeID.init) != nil } ?? false
+    }
+
     /// Strokes that were on the page once. Merging needs them to tell erased strokes from new ones.
     public var erasedStrokes: Set<StrokeID> {
         get { Set((fields["erased"]?.elements ?? []).compactMap { $0.string.flatMap(StrokeID.init) }) }
@@ -63,11 +78,11 @@ public struct Page: Hashable, Sendable {
         }
     }
 
-    /// The strokes in the ink layers of the page.
-    var strokeIDs: Set<StrokeID> {
+    /// The strokes in the ink layers of the page, with an id twice if two layers have it.
+    var strokeIDs: [StrokeID] {
         let layers = items.compactMap(\.object).filter { $0["type"] == .string("ink") }
         let strokes = layers.flatMap { $0["strokes"]?.elements ?? [] }
-        return Set(strokes.compactMap { $0.object?["id"]?.string.flatMap(StrokeID.init) })
+        return strokes.compactMap { $0.object?["id"]?.string.flatMap(StrokeID.init) }
     }
 
     /// The same contents as a page of its own, next to the page it conflicts with.

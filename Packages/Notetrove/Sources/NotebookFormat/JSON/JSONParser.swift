@@ -96,7 +96,7 @@ struct JSONParser {
 
     private mutating func parseArray() throws(JSONError) -> JSONValue {
         skipWhitespace()
-        if skip(UInt8(ascii: "]")) { return .array([]) }
+        if skip(UInt8(ascii: "]")) { return .mixedArray([]) }
         var integers: [Int] = []
         var values: [JSONValue]?
         repeat {
@@ -109,7 +109,7 @@ struct JSONParser {
             skipWhitespace()
         } while skip(UInt8(ascii: ","))
         try expect(UInt8(ascii: "]"))
-        return values.map(JSONValue.array) ?? .integers(integers)
+        return values.map(JSONValue.mixedArray) ?? .integers(integers)
     }
 }
 

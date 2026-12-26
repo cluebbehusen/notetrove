@@ -10,14 +10,24 @@ public enum DocumentFile {
         try PageList(parse(bytes))
     }
 
-    public static func write(_ page: Page, compressed: Bool = true) -> [UInt8] {
-        let text = [UInt8](page.fields.documentText.utf8)
+    /// Fails if the page couldn't be read again, for example because it is too large. The old file then stays.
+    public static func write(_ page: Page, compressed: Bool = true) throws(DocumentError) -> [UInt8] {
+        let text = try text(of: page.fields) { text throws(DocumentError) in try readPage(text) == page }
         return compressed ? Gzip.compress(text) : text
     }
 
-    /// Page lists are never compressed.
-    public static func write(_ pageList: PageList) -> [UInt8] {
-        [UInt8](pageList.fields.documentText.utf8)
+    /// Page lists are never compressed. Fails if the list couldn't be read again.
+    public static func write(_ pageList: PageList) throws(DocumentError) -> [UInt8] {
+        try text(of: pageList.fields) { text throws(DocumentError) in try readPageList(text) == pageList }
+    }
+
+    private static func text(
+        of fields: JSONObject,
+        isReadBack: ([UInt8]) throws(DocumentError) -> Bool
+    ) throws(DocumentError) -> [UInt8] {
+        let text = [UInt8](fields.documentText.utf8)
+        guard try isReadBack(text) else { throw .notWritable }
+        return text
     }
 
     private static func parse(_ bytes: [UInt8]) throws(DocumentError) -> JSONValue {
