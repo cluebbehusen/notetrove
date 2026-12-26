@@ -32,17 +32,26 @@ public final class NotebookSession {
     /// Whether the library lacks something that is saved here.
     public private(set) var isWaitingToSync = false
     /// While someone is drawing, pages aren't replaced.
-    public var isPenDown = false
+    public var isPenDown = false {
+        didSet {
+            guard !isPenDown, !postponedPages.isEmpty else { return }
+            let pages = postponedPages
+            postponedPages = []
+            Task {
+                for page in pages {
+                    await replace(page)
+                }
+            }
+        }
+    }
 
     private let library: Library
     private let timing: Timing
     @ObservationIgnored private var notebook: OpenNotebook
     private var history = ChangeHistory()
-    /// Pages with unsaved changes, in the order of their first one.
-    @ObservationIgnored private var unsavedPages: [PageID] = []
-    /// Of these, the ones that something was removed from. They are saved last, because it may have moved to another.
-    @ObservationIgnored private var reducedPages: Set<PageID> = []
-    @ObservationIgnored private var hasUnsavedPageList = false
+    private var unsaved = UnsavedChanges()
+    /// Pages with a new version from another device that waits until the pen is up.
+    @ObservationIgnored private var postponedPages: Set<PageID> = []
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var isSaving = false
@@ -58,7 +67,7 @@ public final class NotebookSession {
 
     public var canUndo: Bool { !history.undoSteps.isEmpty }
     public var canRedo: Bool { !history.redoSteps.isEmpty }
-    public var hasUnsavedChanges: Bool { !unsavedPages.isEmpty || hasUnsavedPageList }
+    public var hasUnsavedChanges: Bool { !unsaved.isEmpty }
 }
 
 // MARK: - Pages
@@ -73,15 +82,29 @@ extension NotebookSession {
 
     /// Frees the memory of pages that are far away, unless they have unsaved changes.
     public func unloadPages(except visible: Set<PageID>) {
-        for page in pages.keys where !visible.contains(page) && !unsavedPages.contains(page) {
+        for page in pages.keys where !visible.contains(page) && !unsaved.pages.contains(page) {
             pages[page] = nil
         }
     }
 
     private func reload(_ page: PageID) async {
         let presentation = await PagePresentation.make(from: notebook.copy.page(page))
-        guard !unsavedPages.contains(page), pages[page] != nil else { return }
-        pages[page] = presentation
+        guard !unsaved.pages.contains(page), pages[page] != nil else { return }
+        // Someone can have put the pen down while the page was read.
+        if isPenDown, pages[page]?.loaded != nil {
+            postponedPages.insert(page)
+        } else {
+            pages[page] = presentation
+        }
+    }
+
+    /// Shows the version of a page that a merge has made. Its undo steps don't describe it anymore.
+    private func replace(_ page: PageID) async {
+        guard !unsaved.pages.contains(page) else { return }
+        await reload(page)
+        if !postponedPages.contains(page) {
+            history.forget(page)
+        }
     }
 
     /// Adds an empty page that looks like the one before it.
@@ -107,16 +130,32 @@ extension NotebookSession {
         return true
     }
 
-    public func undo() {
+    /// Takes back the latest change, and returns the page it was on.
+    @discardableResult
+    public func undo() async -> PageID? {
+        await prepare(history.undoSteps.last)
+        guard let page = history.undoSteps.last?.page else { return nil }
         var history = history
-        _ = history.undo(apply)
+        let isDone = history.undo(apply)
         self.history = history
+        return isDone ? page : nil
     }
 
-    public func redo() {
+    /// Makes a change again that was taken back, and returns the page it was on.
+    @discardableResult
+    public func redo() async -> PageID? {
+        await prepare(history.redoSteps.last)
+        guard let page = history.redoSteps.last?.page else { return nil }
         var history = history
-        _ = history.redo(apply)
+        let isDone = history.redo(apply)
         self.history = history
+        return isDone ? page : nil
+    }
+
+    /// The page of a change can have been unloaded since.
+    private func prepare(_ change: NotebookChange?) async {
+        guard let change, pageList.pages.contains(change.page) else { return }
+        await load(change.page)
     }
 
     /// Makes a change and returns the one that takes it back.
@@ -144,16 +183,16 @@ extension NotebookSession {
             return nil
         }
         pages[id] = .ready(page)
-        markUnsaved(id, isReduced: changes.contains { !$0.removed.isEmpty })
+        unsaved.add(id, isReduced: changes.contains { !$0.removed.isEmpty })
         return .ink(id, changes.reversed().map(\.inverse))
     }
 
     private func insert(_ page: Page, at index: Int) -> NotebookChange? {
         guard !pageList.pages.contains(page.id) else { return nil }
         pageList.pages.insert(page.id, at: min(max(index, 0), pageList.pages.count))
-        hasUnsavedPageList = true
+        unsaved.includesPageList = true
         pages[page.id] = .ready(LoadedPage(page))
-        markUnsaved(page.id, isReduced: false)
+        unsaved.add(page.id, isReduced: false)
         return .deletePage(page.id)
     }
 
@@ -165,9 +204,9 @@ extension NotebookSession {
         var part = Notebook(pageList: pageList, pages: [id: page])
         part.deletePage(id, by: notebook.device, at: Date().formatted(.iso8601))
         pageList = part.pageList
-        hasUnsavedPageList = true
+        unsaved.includesPageList = true
         pages[id] = nil
-        unsavedPages.removeAll { $0 == id }
+        unsaved.remove(id)
         return .insertPage(page, index: index)
     }
 
@@ -175,17 +214,8 @@ extension NotebookSession {
         guard let old = pageList.pages.firstIndex(of: id) else { return nil }
         pageList.pages.remove(at: old)
         pageList.pages.insert(id, at: min(max(index, 0), pageList.pages.count))
-        hasUnsavedPageList = true
+        unsaved.includesPageList = true
         return .movePage(id, index: old)
-    }
-
-    private func markUnsaved(_ page: PageID, isReduced: Bool) {
-        if !unsavedPages.contains(page) {
-            unsavedPages.append(page)
-        }
-        if isReduced {
-            reducedPages.insert(page)
-        }
     }
 }
 
@@ -214,16 +244,16 @@ extension NotebookSession {
         guard hasUnsavedChanges, !isSaving else { return }
         isSaving = true
         firstUnsavedChange = nil
-        let order = unsavedPages.filter { !reducedPages.contains($0) } + unsavedPages.filter(reducedPages.contains)
+        let order = unsaved.savingOrder
         let revisions = order.reduce(into: [:]) { $0[$1] = pages[$1]?.loaded?.revision }
         let versions = order.compactMap(nextVersion)
-        if hasUnsavedPageList {
+        if unsaved.includesPageList {
             pageList.clock = pageList.clock.advanced(by: notebook.device)
         }
-        let savedList = hasUnsavedPageList ? pageList : nil
+        let savedList = unsaved.includesPageList ? pageList : nil
         do {
             let report = try await notebook.copy.save(versions, pageList: savedList)
-            finishSaving(versions, revisions, savedList, failed: Set(report.problems.compactMap(\.page)))
+            finishSaving(versions, revisions, savedList, report.problems)
             await absorb(report)
         } catch {
             saveError = error
@@ -250,18 +280,19 @@ extension NotebookSession {
         _ versions: [Page],
         _ revisions: [PageID: Int],
         _ savedList: PageList?,
-        failed: Set<PageID>
+        _ problems: [FileProblem]
     ) {
+        let failed = Set(problems.compactMap(\.page))
+        let isPageListSaved = !problems.contains { $0.name == "notebook.json" }
         for page in versions where !failed.contains(page.id) {
             guard pages[page.id]?.loaded?.revision == revisions[page.id] else { continue }
-            unsavedPages.removeAll { $0 == page.id }
-            reducedPages.remove(page.id)
+            unsaved.remove(page.id)
         }
-        if savedList == pageList {
-            hasUnsavedPageList = false
+        if savedList == pageList, isPageListSaved {
+            unsaved.includesPageList = false
         }
         saveError = nil
-        failedSaves = failed.isEmpty ? 0 : failedSaves + 1
+        failedSaves = failed.isEmpty && isPageListSaved ? 0 : failedSaves + 1
     }
 }
 
@@ -336,14 +367,11 @@ extension NotebookSession {
     private func absorb(_ report: ChangeReport) async {
         problems = report.problems
         notes += report.notes.filter { !notes.contains($0) }
-        if !hasUnsavedPageList {
+        if !unsaved.includesPageList {
             pageList = await notebook.copy.pageList
         }
-        for page in report.changedPages where !unsavedPages.contains(page) {
-            history.forget(page)
-            if pages[page] != nil {
-                await reload(page)
-            }
+        for page in report.changedPages {
+            await replace(page)
         }
         if report.notes.contains(where: \.needsNewDevice) {
             await renewDevice()
