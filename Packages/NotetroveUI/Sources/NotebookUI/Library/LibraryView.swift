@@ -51,7 +51,7 @@ struct LibraryView: View {
             }
         }
         .tint(Theme.filledAccent)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             LibraryStatus(library: library) { isShowingSettings = true }
         }
     }
@@ -72,10 +72,13 @@ private struct LibraryStatus: View {
                     .foregroundStyle(library.failure == nil ? Theme.quietText : Theme.margin)
             }
             Spacer()
-            Button("Settings", systemImage: "gearshape", action: showSettings)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("settings")
+            Button(action: showSettings) {
+                Label("Settings", systemImage: "gearshape")
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityIdentifier("settings")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
