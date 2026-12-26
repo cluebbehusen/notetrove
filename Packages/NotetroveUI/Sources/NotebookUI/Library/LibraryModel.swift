@@ -39,7 +39,11 @@ final class LibraryModel {
     }
 
     var placeName: String {
-        place.isDefault ? "On This iPad" : place.url.lastPathComponent
+        switch place.kind {
+        case .cloud: "iCloud Drive"
+        case .device: "On This iPad"
+        case .chosen: place.url.lastPathComponent
+        }
     }
 
     func entries(in section: Section) -> [Entry] {
@@ -60,12 +64,32 @@ final class LibraryModel {
         }
         await sendUnsent()
         location.resume()
+        // The app can have changed to another library.
+        defer { location.pause() }
         await refresh()
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.followFolder() }
+            if place.kind == .cloud {
+                group.addTask { await self.followCloud() }
+            }
+        }
+    }
+
+    private func followFolder() async {
         for await change in location.changes {
             if let change {
                 revisions[change, default: 0] += 1
             } else {
                 sharedRevision += 1
+            }
+            await refresh()
+        }
+    }
+
+    private func followCloud() async {
+        for await urls in CloudQuery().changes {
+            for notebook in Set(urls.compactMap(location.notebook(containing:))) {
+                revisions[notebook, default: 0] += 1
             }
             await refresh()
         }

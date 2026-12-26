@@ -49,6 +49,9 @@ struct EditorView: View {
         .task(id: ObjectIdentifier(session)) {
             await session.run()
         }
+        .onChange(of: app.openRevision) {
+            Task { await session.exchangeIfIdle() }
+        }
     }
 
     @ToolbarContentBuilder

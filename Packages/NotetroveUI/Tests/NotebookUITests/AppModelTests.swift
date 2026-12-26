@@ -12,11 +12,11 @@ import Testing
     private let storeName = "AppModelTests-\(UUID().uuidString)"
     private let app: AppModel
 
-    init() throws {
+    init() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = try #require(UserDefaults(suiteName: storeName))
         _ = try LibraryFolder(store).choose(folder)
-        app = AppModel(folder: LibraryFolder(store))
+        app = await AppModel.start(LibraryFolder(store))
     }
 
     deinit {

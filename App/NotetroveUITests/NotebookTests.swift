@@ -81,6 +81,37 @@ final class NotebookTests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 10))
     }
 
+    /// An ordinary folder stands in for iCloud Drive, which the simulator doesn't have.
+    @MainActor
+    func testNotebooksCanBeMovedToTheCloud() {
+        var app = launch()
+        let title = createNotebook(in: app)
+        draw(from: CGVector(dx: 0.2, dy: 0.2), to: CGVector(dx: 0.7, dy: 0.22), in: app)
+        expect("1 strokes", in: app)
+        app.buttons["closeNotebook"].tap()
+        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = ["-usesLocalFolderAsCloud", "YES"]
+        app.launch()
+        let offer = app.buttons["Move to iCloud Drive"].firstMatch
+        if !offer.waitForExistence(timeout: 5) {
+            // Someone who has used iCloud Drive before isn't asked, and finds this in the settings.
+            showSettings(in: app)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move '")).firstMatch.tap()
+        } else {
+            offer.tap()
+        }
+        open(title, in: app)
+        expect("1 strokes", in: app)
+        app.buttons["closeNotebook"].tap()
+
+        showSettings(in: app)
+        XCTAssertTrue(app.staticTexts["iCloud Drive"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move '")).firstMatch.exists)
+    }
+
     @MainActor
     func testPagesCanBeAdded() {
         let app = launch()
@@ -183,7 +214,8 @@ final class NotebookTests: XCTestCase {
     private func launch(_ settings: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // The simulator has no Pencil.
-        app.launchArguments = ["-drawsWithFinger", "YES"] + settings
+        // A test before can have moved the library.
+        app.launchArguments = ["-drawsWithFinger", "YES", "-currentLibrary", "On My iPad"] + settings
         app.launch()
         return app
     }

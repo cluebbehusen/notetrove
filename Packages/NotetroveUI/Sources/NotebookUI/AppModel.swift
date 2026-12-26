@@ -7,21 +7,28 @@ import Observation
 /// What the app is showing, and where its library is.
 @Observable
 final class AppModel {
-    private(set) var library: LibraryModel
+    var library: LibraryModel
     /// The notebook that is open, `nil` in the library.
     private(set) var session: NotebookSession?
     var openTitle: String { reference?.title ?? "" }
+    /// Another number whenever others have reported a change in the open notebook.
+    var openRevision: Int? { library.entries.first { $0.reference == reference }?.revision }
     var failure: Failure?
     let settings = AppSettings()
     let tools = ToolModel()
 
-    private let folder: LibraryFolder
+    /// Whether to ask if the notebooks on this iPad should be moved to iCloud Drive.
+    var isOfferingCloud = false
+    /// How far moving them has got, `nil` if nothing is moved.
+    var move: Move?
+
+    let folder: LibraryFolder
     private var reference: NotebookReference?
-    /// Someone can tap a second notebook before the first one is open.
-    private var isOpening = false
+    /// While a notebook opens or the library changes. Someone can tap something else before that is done.
+    var isBusy = false
     private var isClosing = false
     /// Notebooks that aren't shown anymore and still exchange their last changes.
-    private var closing: [NotebookReference: Task<Void, Never>] = [:]
+    var closing: [NotebookReference: Task<Void, Never>] = [:]
 
     /// Something that didn't work, in words for the person who tried it.
     struct Failure: Identifiable {
@@ -30,16 +37,28 @@ final class AppModel {
         let message: String
     }
 
-    init(folder: LibraryFolder = LibraryFolder()) {
+    struct Move {
+        var done = 0
+        let total: Int
+    }
+
+    /// Finding iCloud Drive can take a few seconds the first time.
+    static func start(_ folder: LibraryFolder = LibraryFolder()) async -> AppModel {
+        let app = AppModel(folder, at: await folder.current())
+        app.isOfferingCloud = await folder.canOfferCloud()
+        return app
+    }
+
+    private init(_ folder: LibraryFolder, at place: LibraryFolder.Place) {
         self.folder = folder
-        library = LibraryModel(folder.current())
+        library = LibraryModel(place)
         failure = folder.failure
     }
 
     func open(_ reference: NotebookReference) async {
-        guard session == nil, !isOpening else { return }
-        isOpening = true
-        defer { isOpening = false }
+        guard session == nil, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         await closing[reference]?.value
         await attempt("“\(reference.title)” can’t be opened.") {
             let notebook = try await library.library.openNotebook(reference)
@@ -49,9 +68,9 @@ final class AppModel {
     }
 
     func create(_ request: NewNotebook) async {
-        guard session == nil, !isOpening else { return }
-        isOpening = true
-        defer { isOpening = false }
+        guard session == nil, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         await attempt("The notebook can’t be created.") {
             let reference = library.freeReference(title: request.title, folder: request.folder)
             let notebook = Notebook.new(
@@ -80,17 +99,20 @@ final class AppModel {
             return
         }
         self.session = nil
-        // Nobody has to wait for the library. Opening the same notebook again does.
-        let library = library
+        // Nobody has to wait for the library. Opening the same notebook again does, and moving it.
         closing[reference] = Task {
             _ = await session.close()
             closing[reference] = nil
             await library.refresh()
         }
+        await updateLibrary()
         await library.refresh()
     }
 
     func moveLibrary(to url: URL) async {
+        guard session == nil, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         await library.sendUnsent()
         let old = library
         do {
@@ -101,14 +123,17 @@ final class AppModel {
         }
     }
 
-    func useDefaultLibrary() async {
+    func useDevice() async {
+        guard session == nil, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         await library.sendUnsent()
         let old = library
-        library = LibraryModel(folder.useDefault())
+        library = LibraryModel(folder.useDevice())
         warnAboutUnsent(in: old)
     }
 
-    private func warnAboutUnsent(in old: LibraryModel) {
+    func warnAboutUnsent(in old: LibraryModel) {
         Task {
             await old.refresh()
             guard !old.unsent.isEmpty else { return }
@@ -131,6 +156,7 @@ final class AppModel {
     }
 
     func resume() async {
+        await updateLibrary()
         library.location.resume()
         // Nobody has reported what others have changed in the meantime.
         await session?.exchange()
