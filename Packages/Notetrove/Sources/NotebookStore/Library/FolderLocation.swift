@@ -15,7 +15,7 @@ public struct FolderLocation: Location {
     public func items(in folder: String) async throws(FileError) -> [LibraryItem] {
         let root = root
         return try await coordination.read(url(folder)) { url in
-            let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
+            let keys: Set<URLResourceKey> = [.isDirectoryKey]
             let children = try FileManager.default.contentsOfDirectory(
                 at: url,
                 includingPropertiesForKeys: Array(keys),
@@ -26,11 +26,18 @@ public struct FolderLocation: Location {
                 guard values.isDirectory == true else { return nil }
                 let path = Self.path(of: child, in: root)
                 guard child.pathExtension == NotebookReference.fileExtension else { return .folder(path: path) }
-                return .notebook(
-                    NotebookReference(path: path),
-                    modified: values.contentModificationDate ?? .distantPast
-                )
+                return .notebook(NotebookReference(path: path), modified: try Self.lastChange(of: child))
             }
+        }
+    }
+
+    /// Saving a page replaces a file in the folder with the pages. The folder of the notebook doesn't change then.
+    private static func lastChange(of package: URL) throws -> Date {
+        let parts = [package, package.appending(path: "pages"), package.appending(path: "notebook.json")]
+        return try parts.reduce(.distantPast) { latest, part in
+            guard FileManager.default.fileExists(atPath: part.path) else { return latest }
+            let values = try part.resourceValues(forKeys: [.contentModificationDateKey])
+            return max(latest, values.contentModificationDate ?? .distantPast)
         }
     }
 

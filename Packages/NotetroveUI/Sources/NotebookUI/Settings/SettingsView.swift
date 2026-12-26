@@ -1,0 +1,59 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    let app: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var isChoosingFolder = false
+
+    var body: some View {
+        @Bindable var settings = app.settings
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Location", value: app.library.placeName)
+                    Button("Choose Another Folder…") { isChoosingFolder = true }
+                    if !app.library.place.isDefault {
+                        Button("Use This iPad") { app.useDefaultLibrary() }
+                    }
+                } header: {
+                    Text("Library")
+                } footer: {
+                    Text(
+                        "Notebooks are ordinary files in this folder. A folder in iCloud Drive or of another service keeps them in step with your other devices."
+                    )
+                }
+                Section {
+                    Picker("Paper", selection: $settings.paper) {
+                        Text("Match System").tag(AppSettings.Paper.matchSystem)
+                        Text("Always Light").tag(AppSettings.Paper.alwaysLight)
+                    }
+                } footer: {
+                    Text("Colors are always stored for light paper, and exported that way.")
+                }
+                Section {
+                    Toggle("Draw with a Finger", isOn: $settings.drawsWithFinger)
+                } footer: {
+                    Text("When this is off, only Apple Pencil writes, and fingers scroll.")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", role: .confirm) { dismiss() }
+                }
+            }
+            .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case .success(let url): app.moveLibrary(to: url)
+                case .failure(let error):
+                    app.failure = AppModel.Failure(
+                        title: "This folder can’t be used.",
+                        message: Wording.explanation(of: error)
+                    )
+                }
+            }
+        }
+    }
+}

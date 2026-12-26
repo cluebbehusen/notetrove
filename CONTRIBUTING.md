@@ -9,7 +9,7 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 
 ## Code
 
-- `swift format` decides the formatting: `swift format format -i -r Packages`.
+- `swift format` decides the formatting: `swift format format -i -r App Packages`.
 - Compiler and lint warnings are errors. If a lint rule has to be turned off for a line, say why next to it.
 - `NotebookFormat` contains no Apple frameworks except Foundation and CryptoKit, and its tests also run on Linux.
 - New dependencies need a discussion in an issue first.

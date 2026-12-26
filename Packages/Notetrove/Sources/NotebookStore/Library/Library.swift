@@ -9,6 +9,13 @@ public struct OpenNotebook: Sendable {
     let folder: URL
 }
 
+/// What the library shows of a notebook without opening it.
+public struct NotebookPreview: Sendable {
+    public let pageList: PageList
+    /// `nil` if the notebook has no pages.
+    public let firstPage: PageState?
+}
+
 /// The notebooks in one place, together with the private copies that this device has of them.
 public actor Library {
     public nonisolated let location: any Location
@@ -50,14 +57,14 @@ public actor Library {
 
     /// Opens the private copy of a notebook, and makes one if there is none yet.
     ///
-    /// The shared notebook doesn't have to be available if there is a private copy.
+    /// The shared notebook doesn't have to be available or readable if there is a private copy.
     public func openNotebook(_ reference: NotebookReference) async throws -> OpenNotebook {
         let files = location.files(of: reference)
         let records = try copies.records()
         let id: NotebookID
         do {
             id = try await self.id(of: files)
-        } catch let error as FileError {
+        } catch {
             guard let (folder, record) = records.first(where: { $0.record.place == reference }) else { throw error }
             return try openCopy(folder, record)
         }
@@ -108,6 +115,46 @@ public actor Library {
         guard var record = try copies.records().first(where: { $0.folder == notebook.folder })?.record else { return }
         record.notebook = id.description
         try copies.write(record, in: notebook.folder)
+    }
+
+    /// Reads the beginning of a notebook.
+    ///
+    /// Edits that haven't been sent are only in the private copy. Without any, the library is at least as new.
+    public func preview(of reference: NotebookReference) async throws -> NotebookPreview {
+        guard let folder = try copies.records().first(where: { $0.record.place == reference })?.folder else {
+            return try await sharedPreview(of: reference)
+        }
+        if open[folder] == nil, !copies.hasUnsentChanges(in: folder) {
+            do {
+                return try await sharedPreview(of: reference)
+            } catch {
+                // The private copy can still be shown, for example without a connection.
+            }
+        }
+        let copy = try open[folder]?.copy ?? PrivateCopy(at: folder)
+        let list = await copy.pageList
+        guard let first = list.pages.first else { return NotebookPreview(pageList: list, firstPage: nil) }
+        return NotebookPreview(pageList: list, firstPage: await copy.page(first))
+    }
+
+    private func sharedPreview(of reference: NotebookReference) async throws -> NotebookPreview {
+        let files = location.files(of: reference)
+        let entries = try await files.list().filter { !$0.isConflictVersion }
+        guard let entry = entries.first(where: { $0.name == "notebook.json" }) else {
+            throw FileError.notFound("notebook.json")
+        }
+        let list = try DocumentFile.readPageList(try await files.read(entry))
+        guard let first = list.pages.first else { return NotebookPreview(pageList: list, firstPage: nil) }
+        let names = [true, false].map { FileName.path(of: first, isCompressed: $0) }
+        guard let pageEntry = entries.first(where: { names.contains($0.name) }) else {
+            return NotebookPreview(pageList: list, firstPage: .missing)
+        }
+        do {
+            let page = try DocumentFile.readPage(try await files.read(pageEntry))
+            return NotebookPreview(pageList: list, firstPage: .ready(page))
+        } catch let error as DocumentError {
+            return NotebookPreview(pageList: list, firstPage: .unusable(.unreadable(error)))
+        }
     }
 
     public func rename(_ reference: NotebookReference, to target: NotebookReference) async throws {
