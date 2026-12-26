@@ -1,0 +1,176 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Notetrove notebook",
+ "type": "object",
+ "required": [
+  "format",
+  "version",
+  "id",
+  "clock",
+  "pages"
+ ],
+ "properties": {
+  "format": {
+   "const": "notetrove"
+  },
+  "version": {
+   "type": "string",
+   "pattern": "^[0-9]+\\.[0-9]+$"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+  },
+  "created": {
+   "type": "string"
+  },
+  "writer": {
+   "type": "object"
+  },
+  "clock": {
+   "type": "object",
+   "patternProperties": {
+    "^[0-9a-f]{8}$": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "additionalProperties": false
+  },
+  "merged": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "pageFiles": {
+   "enum": [
+    "gzip",
+    "plain"
+   ]
+  },
+  "paper": {
+   "enum": [
+    "auto",
+    "light"
+   ]
+  },
+  "defaults": {
+   "type": "object",
+   "required": [],
+   "properties": {
+    "size": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000,
+      "maximum": 1000000
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "pattern": {
+     "type": "object",
+     "required": [],
+     "properties": {
+      "type": {
+       "enum": [
+        "blank",
+        "ruled",
+        "grid",
+        "dots"
+       ]
+      },
+      "spacing": {
+       "type": "number",
+       "minimum": 1
+      },
+      "origin": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000,
+        "maximum": 1000000
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "color": {
+       "type": "string",
+       "pattern": "^#[0-9A-F]{8}$"
+      },
+      "width": {
+       "type": "number",
+       "minimum": -1000000,
+       "maximum": 1000000
+      },
+      "margin": {
+       "type": "number",
+       "minimum": -1000000,
+       "maximum": 1000000
+      },
+      "marginColor": {
+       "type": "string",
+       "pattern": "^#[0-9A-F]{8}$"
+      }
+     }
+    }
+   }
+  },
+  "pages": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   },
+   "uniqueItems": true
+  },
+  "deletedPages": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "clock"
+    ],
+    "properties": {
+     "clock": {
+      "type": "object",
+      "patternProperties": {
+       "^[0-9a-f]{8}$": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "additionalProperties": false
+     },
+     "at": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "bookmarks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "page",
+     "title"
+    ],
+    "properties": {
+     "page": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+     },
+     "title": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "tags": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}
