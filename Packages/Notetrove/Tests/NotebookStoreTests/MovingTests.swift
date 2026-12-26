@@ -168,6 +168,20 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await notebooks(in: location).isEmpty)
     }
 
+    /// The change comes after the notebook was copied and before the original is removed.
+    @Test(arguments: ["notes.txt", "attachments/notes.txt"])
+    func aFileFromAnotherProgramCanChangeInTheMeantime(name: String) async throws {
+        await library.close(try await createMechanics())
+        let path = "Library/\(mechanics.path)/\(name)"
+        try test.put([1], path)
+        let test = test
+        let busy = FailingLocation(location: cloud, afterAdding: { try test.put([1, 2], path) })
+        await #expect(throws: (any Error).self) {
+            try await library.move(mechanics, to: Library(busy, privateCopies: privateCloud))
+        }
+        #expect(try test.bytes(path) == [1, 2])
+    }
+
     @Test func anUnreadablePageInTheCloudKeepsTheOriginal() async throws {
         await library.close(try await createMechanics())
         await #expect(throws: (any Error).self) { try await source(failing: .remove).move(mechanics, to: target()) }

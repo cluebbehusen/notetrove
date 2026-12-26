@@ -2,14 +2,15 @@ import Foundation
 
 @testable import NotebookStore
 
-/// A location on which one kind of operation fails.
+/// A location on which one kind of operation fails, or where something else happens at the same time.
 struct FailingLocation: Location {
     enum Operation: CaseIterable {
         case copy, add, exchange, remove
     }
 
     let location: FolderLocation
-    let failing: Operation
+    var failing: Operation?
+    var afterAdding: @Sendable () throws -> Void = {}
     private let failure = FileError.failed(name: "test", code: EIO)
 
     func files(of notebook: NotebookReference) -> any NotebookFiles {
@@ -25,6 +26,11 @@ struct FailingLocation: Location {
     func add(_ package: URL, as notebook: NotebookReference) async throws(FileError) {
         guard failing != .add else { throw failure }
         try await location.add(package, as: notebook)
+        do {
+            try afterAdding()
+        } catch {
+            throw failure
+        }
     }
 
     func remove(_ notebook: NotebookReference) async throws(FileError) {

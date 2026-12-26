@@ -21,15 +21,12 @@ extension Library {
         guard try await other.location.files(of: target).list() != original else {
             throw FileError.changed(reference.path)
         }
-        if isThere {
-            try await compareUnknownFiles(of: reference, with: target, in: other)
-        }
         try await other.takeOver(notebook, at: target, damaged: damaged)
 
         // Someone can have changed the original in the meantime.
+        try await compareUnknownFiles(of: reference, with: target, in: other)
         guard try await files.list() == original else { throw FileError.changed(reference.path) }
         if !isThere {
-            // The exchange knows nothing about files from other programs.
             let copied = Set(try await other.location.files(of: target).list().map(\.name))
             guard copied.isSuperset(of: original.map(\.name)) else { throw StoreError.changesNotSent }
         }
@@ -54,7 +51,7 @@ extension Library {
     }
 
     /// Fails if a file from another program isn't the same in both places. An exchange doesn't know these files, and they
-    /// can have changed since an earlier attempt has copied them.
+    /// can have changed since they were copied. They can also be in folders that `NotebookFiles` doesn't list.
     private func compareUnknownFiles(
         of reference: NotebookReference,
         with target: NotebookReference,
