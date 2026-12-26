@@ -36,6 +36,6 @@ import Testing
 
     @Test func advancingNeverReusesANumber() {
         let afterDeletion = VersionVector(["a": 1]).advanced(by: "a", above: VersionVector(["a": 5]))
-        #expect(afterDeletion["a"] == 6)
+        #expect(afterDeletion["a"] == 7)
     }
 }

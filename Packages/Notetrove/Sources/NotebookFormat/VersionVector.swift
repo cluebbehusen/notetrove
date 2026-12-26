@@ -15,7 +15,7 @@ public struct VersionVector: Hashable, Sendable {
     }
 
     public subscript(device: String) -> Int {
-        counters[device] ?? 0
+      counters[device] ?? 0
     }
 
     public var devices: some Collection<String> {
