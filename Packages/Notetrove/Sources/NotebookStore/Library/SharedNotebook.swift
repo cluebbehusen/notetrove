@@ -82,6 +82,10 @@ struct SharedNotebook: NotebookFiles {
     private func requestDownload() throws(FileError) {
         do {
             var url = url
+            if FolderLocation.isNotDownloaded(url) {
+                try FileManager.default.startDownloadingUbiquitousItem(at: url)
+                throw FileError.notDownloaded(url.lastPathComponent)
+            }
             url.removeAllCachedResourceValues()
             let values = try url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
             guard values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus != .current else { return }

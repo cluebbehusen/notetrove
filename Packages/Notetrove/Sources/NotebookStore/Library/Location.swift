@@ -36,8 +36,10 @@ public protocol Location: Sendable {
     func files(of notebook: NotebookReference) -> any NotebookFiles
     func exists(_ notebook: NotebookReference) async -> Bool
 
-    /// Adds a finished notebook. Fails with `changed` if there is something at this place already.
+    /// Adds a finished notebook. Fails if there is something at this place already.
     func add(_ package: URL, as notebook: NotebookReference) async throws(FileError)
+    /// Copies everything in a notebook, also files that the app doesn't know.
+    func copy(_ notebook: NotebookReference, to url: URL) async throws(FileError)
     func addFolder(_ path: String) async throws(FileError)
     func move(_ notebook: NotebookReference, to target: NotebookReference) async throws(FileError)
     /// Puts the notebook where the person can still get it back, if there is such a place.

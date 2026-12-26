@@ -19,9 +19,9 @@ public struct NotebookPreview: Sendable {
 /// The notebooks in one place, together with the private copies that this device has of them.
 public actor Library {
     public nonisolated let location: any Location
-    private let copies: PrivateCopies
+    let copies: PrivateCopies
     /// Open notebooks by the folder of their private copy, so that each is open only once.
-    private var open: [URL: OpenNotebook] = [:]
+    var open: [URL: OpenNotebook] = [:]
 
     /// `folder` is where this device keeps its private copies.
     public init(_ location: any Location, privateCopies folder: URL) {
@@ -237,7 +237,7 @@ public actor Library {
         return renewed
     }
 
-    private func id(of files: any NotebookFiles) async throws -> NotebookID {
+    func id(of files: any NotebookFiles) async throws -> NotebookID {
         guard let entry = try await files.list().first(where: { $0.name == "notebook.json" && !$0.isConflictVersion })
         else { throw FileError.notFound("notebook.json") }
         do {
@@ -305,7 +305,7 @@ public actor Library {
         return try await openNotebook(reference)
     }
 
-    private func removeTemporary(_ url: URL) {
+    func removeTemporary(_ url: URL) {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {

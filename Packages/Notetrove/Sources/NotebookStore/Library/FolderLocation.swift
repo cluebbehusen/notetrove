@@ -18,10 +18,13 @@ public struct FolderLocation: Location {
             let keys: Set<URLResourceKey> = [.isDirectoryKey]
             let children = try FileManager.default.contentsOfDirectory(
                 at: url,
-                includingPropertiesForKeys: Array(keys),
-                options: .skipsHiddenFiles
+                includingPropertiesForKeys: Array(keys)
             )
             return try children.compactMap { child in
+                if let notebook = Self.notDownloaded(child) {
+                    return .notebook(NotebookReference(path: Self.path(of: notebook, in: root)), modified: .distantPast)
+                }
+                guard !child.lastPathComponent.hasPrefix(".") else { return nil }
                 let values = try child.resourceValues(forKeys: keys)
                 guard values.isDirectory == true else { return nil }
                 let path = Self.path(of: child, in: root)
@@ -29,6 +32,20 @@ public struct FolderLocation: Location {
                 return .notebook(NotebookReference(path: path), modified: try Self.lastChange(of: child))
             }
         }
+    }
+
+    /// The place of a notebook that is only in iCloud. Until it is downloaded, the folder can contain a hidden file for it
+    /// that is named, for example, `.Mechanics.notetrove.icloud`.
+    private static func notDownloaded(_ url: URL) -> URL? {
+        let name = url.lastPathComponent
+        guard name.hasPrefix("."), name.hasSuffix("." + NotebookReference.fileExtension + ".icloud") else { return nil }
+        return url.deletingLastPathComponent().appending(path: String(name.dropFirst().dropLast(".icloud".count)))
+    }
+
+    /// Whether the notebook is in iCloud and has never been on this device.
+    static func isNotDownloaded(_ url: URL) -> Bool {
+        let hidden = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).icloud")
+        return FileManager.default.fileExists(atPath: hidden.path)
     }
 
     /// Saving a page replaces a file in the folder with the pages. The folder of the notebook doesn't change then.
@@ -46,13 +63,38 @@ public struct FolderLocation: Location {
     }
 
     public func exists(_ notebook: NotebookReference) async -> Bool {
-        FileManager.default.fileExists(atPath: url(notebook.path).path)
+        let url = url(notebook.path)
+        return FileManager.default.fileExists(atPath: url.path) || Self.isNotDownloaded(url)
     }
 
+    /// Others must never see a notebook with only some of its pages, so it is copied somewhere else first.
     public func add(_ package: URL, as notebook: NotebookReference) async throws(FileError) {
         try await coordination.write(url(notebook.path)) { target in
-            try FileManager.default.copyItem(at: package, to: target)
+            let temporary = try FileManager.default.url(
+                for: .itemReplacementDirectory,
+                in: .userDomainMask,
+                appropriateFor: target.deletingLastPathComponent(),
+                create: true
+            )
+            let result = Result {
+                let copy = temporary.appending(path: target.lastPathComponent)
+                try FileManager.default.copyItem(at: package, to: copy)
+                try FileManager.default.moveItem(at: copy, to: target)
+            }
+            try FileManager.default.removeItem(at: temporary)
+            try result.get()
         }
+    }
+
+    public func copy(_ notebook: NotebookReference, to url: URL) async throws(FileError) {
+        try await coordination.read(self.url(notebook.path)) { source in
+            try FileManager.default.copyItem(at: source, to: url)
+        }
+    }
+
+    /// The notebook that a file belongs to, `nil` if it is in none or in another library.
+    public func notebook(containing url: URL) -> NotebookReference? {
+        Self.notebook(containing: url, in: root)
     }
 
     public func addFolder(_ path: String) async throws(FileError) {
@@ -112,8 +154,18 @@ public struct FolderLocation: Location {
     }
 
     private static func path(of url: URL, in root: URL) -> String {
-        let components = url.standardizedFileURL.resolvingSymlinksInPath().pathComponents
-        return components.dropFirst(root.resolvingSymlinksInPath().pathComponents.count).joined(separator: "/")
+        resolvedComponents(of: url).dropFirst(resolvedComponents(of: root).count).joined(separator: "/")
+    }
+
+    /// Links can only be resolved in the part of a path that exists. A file can have been deleted, or be only in iCloud.
+    private static func resolvedComponents(of url: URL) -> [String] {
+        var existing = url.standardizedFileURL
+        var rest: [String] = []
+        while !FileManager.default.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+            rest.insert(existing.lastPathComponent, at: 0)
+            existing.deleteLastPathComponent()
+        }
+        return existing.resolvingSymlinksInPath().pathComponents + rest
     }
 
     /// The notebook that a changed file belongs to.

@@ -62,6 +62,15 @@ struct PrivateCopies: Sendable {
         return folder
     }
 
+    /// Moves a copy here from the folder of another library.
+    ///
+    /// The new place is written first. If the app is ended in between, the old library finds the notebook by its id.
+    func takeOver(_ folder: URL, _ record: PrivateCopyRecord) throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try write(record, in: folder)
+        try FileManager.default.moveItem(at: folder, to: url.appending(path: folder.lastPathComponent))
+    }
+
     func removeUnfinished() throws {
         for folder in try folders() where !FileManager.default.fileExists(atPath: recordURL(folder).path) {
             try remove(folder)
@@ -70,6 +79,12 @@ struct PrivateCopies: Sendable {
 
     func remove(_ folder: URL) throws {
         try FileManager.default.removeItem(at: folder)
+    }
+
+    func removeIfPresent(_ folder: URL) throws {
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try remove(folder)
+        }
     }
 
     /// Copies that hold nothing unsent and haven't been opened for a while.
