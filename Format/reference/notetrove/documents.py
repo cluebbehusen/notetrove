@@ -12,6 +12,7 @@ from .clocks import LARGEST_COUNTER
 
 VERSION = "0.1"
 LARGEST_FILE = 64 * 1024 * 1024
+LARGEST_PAGE = 20_000
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 DEVICE_ID = re.compile(r"[0-9a-f]{8}")
@@ -154,17 +155,12 @@ def reject_constant(name):
     raise FormatError(f"{name} is not allowed")
 
 
-def read_decimal(text):
+def read_number(text):
+    """The nearest double. Whole numbers are returned as integers, whether they are written as 1 or as 1.0."""
     value = float(text)
     if not math.isfinite(value):
         raise FormatError(f"{text} is too large")
-    return value
-
-
-def read_integer(text):
-    """Rounds integers that a double can't represent, so that every implementation sees the same number."""
-    value = int(text)
-    return value if abs(value) <= 2**53 else read_decimal(text)
+    return int(value) if value.is_integer() and abs(value) <= 2**53 else value
 
 
 def object_with_unique_keys(pairs):
@@ -172,6 +168,15 @@ def object_with_unique_keys(pairs):
     if len(fields) != len(pairs):
         raise FormatError("an object has the same key twice")
     return fields
+
+
+def is_size(value):
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(isinstance(v, float) or is_integer(v) for v in value)
+        and all(0 < v <= LARGEST_PAGE for v in value)
+    )
 
 
 def is_deletion_mark(value):
@@ -196,8 +201,8 @@ def parse(data, name, kind):
         document = json.loads(
             unpack(data, name).decode(),
             parse_constant=reject_constant,
-            parse_float=read_decimal,
-            parse_int=read_integer,
+            parse_float=read_number,
+            parse_int=read_number,
             object_pairs_hook=object_with_unique_keys,
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
@@ -215,8 +220,8 @@ def parse(data, name, kind):
         raise FormatError(f"{name} has no valid id")
     if kind == "notetrove":
         check_page_list_fields(document, name)
-    elif not isinstance(document.get("items"), list):
-        raise FormatError(f"{name} has no items")
+    elif not isinstance(document.get("items"), list) or not is_size(document.get("size")):
+        raise FormatError(f"{name} has no items or no valid size")
     return document
 
 

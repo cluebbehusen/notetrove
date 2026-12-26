@@ -74,8 +74,9 @@ def is_stroke_id(value):
 
 
 def erased_ids(page):
-    erased = page.get("erased")
-    return set(filter(is_stroke_id, erased)) if isinstance(erased, list) else set()
+    """None if the list is damaged."""
+    erased = page.get("erased", [])
+    return set(erased) if isinstance(erased, list) and all(map(is_stroke_id, erased)) else None
 
 
 def is_ink(item):
@@ -131,6 +132,8 @@ def combine(first, second):
         else:
             return None
 
+    if erased_ids(first) is None or erased_ids(second) is None:
+        return None
     erased = erased_ids(first) | erased_ids(second)
     added = {stroke["id"] for stroke in ours + theirs}
     present = [i for item in items if is_ink(item) for i in strokes_by_id(item) or {}]

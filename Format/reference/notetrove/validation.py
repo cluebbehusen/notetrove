@@ -15,7 +15,6 @@ INKS = {"pen", "monoline", "fountain", "reed", "marker", "pencil", "crayon", "wa
 ITEM_TYPES = {"ink", "text", "image", "shape", "connector", "group"}
 SHAPES = {"rectangle", "ellipse", "triangle", "diamond", "polygon", "polyline"}
 DEEPEST_GROUP = 16
-LARGEST_PAGE = 20_000
 
 STROKE_ID = re.compile(r"[0-9a-f]{8}")
 ASSET_NAME = re.compile(r"([0-9a-f]{64})\.[a-z0-9]{1,8}")
@@ -190,9 +189,6 @@ def check_page(page, place, report, assets=None):
 
 
 def check_contents(page, place, report, assets):
-    size = page.get("size")
-    if not are_numbers(size, 2) or min(size) <= 0 or max(size) > LARGEST_PAGE:
-        report.error(place, "size must be two numbers above 0 and at most 20000")
     if page.get("background", {}).get("pattern", {}).get("spacing", 24) < 1:
         report.error(place, "the spacing of the pattern must be at least 1")
 

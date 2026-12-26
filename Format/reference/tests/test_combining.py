@@ -87,10 +87,13 @@ class CombiningTests(unittest.TestCase):
             {"x": [10**9, 0]},
             {"transform": [1, 0]},
             {"id": "wrong"},
+            {"x": 0.5},
         ):
             with self.subTest(changes):
                 self.assertIsNone(combine(page(LEFT), page({**RIGHT, **changes})))
         self.assertIsNone(combine(page(LEFT), page(RIGHT, RIGHT)))
+        for erased in (True, ["wrong"], [1]):
+            self.assertIsNone(combine(page(LEFT), page(RIGHT, erased=erased)))
 
     def test_a_new_stroke_cannot_share_its_id_with_another_layer(self):
         first, second = page(LEFT), page()
