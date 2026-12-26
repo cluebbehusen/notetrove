@@ -8,18 +8,35 @@ import Synchronization
 final class FolderPresenter: NSObject, NSFilePresenter, Sendable {
     let presentedItemURL: URL?
     let presentedItemOperationQueue = OperationQueue()
-    let changes: AsyncStream<URL>
-    private let continuation: AsyncStream<URL>.Continuation
+    private let listeners = Mutex<[UUID: AsyncStream<URL>.Continuation]>([:])
     private let isRegistered = Mutex(false)
 
     init(_ url: URL) {
         presentedItemURL = url
-        (changes, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(64))
         presentedItemOperationQueue.maxConcurrentOperationCount = 1
     }
 
     deinit {
-        continuation.finish()
+        for listener in listeners.withLock({ $0 }).values {
+            listener.finish()
+        }
+    }
+
+    /// A new stream for each listener, because the elements of one stream would be divided among them.
+    var changes: AsyncStream<URL> {
+        let (stream, continuation) = AsyncStream<URL>.makeStream(bufferingPolicy: .bufferingNewest(64))
+        let id = UUID()
+        continuation.onTermination = { [weak self] _ in
+            self?.listeners.withLock { $0[id] = nil }
+        }
+        listeners.withLock { $0[id] = continuation }
+        return stream
+    }
+
+    private func report(_ url: URL) {
+        for listener in listeners.withLock({ $0 }).values {
+            listener.yield(url)
+        }
     }
 
     func start() {
@@ -39,23 +56,23 @@ final class FolderPresenter: NSObject, NSFilePresenter, Sendable {
     }
 
     func presentedItemDidChange() {
-        presentedItemURL.map { _ = continuation.yield($0) }
+        presentedItemURL.map(report)
     }
 
     func presentedSubitemDidAppear(at url: URL) {
-        continuation.yield(url)
+        report(url)
     }
 
     func presentedSubitemDidChange(at url: URL) {
-        continuation.yield(url)
+        report(url)
     }
 
     func presentedSubitem(at oldURL: URL, didMoveTo newURL: URL) {
-        continuation.yield(oldURL)
-        continuation.yield(newURL)
+        report(oldURL)
+        report(newURL)
     }
 
     func presentedSubitem(at url: URL, didGain version: NSFileVersion) {
-        continuation.yield(url)
+        report(url)
     }
 }

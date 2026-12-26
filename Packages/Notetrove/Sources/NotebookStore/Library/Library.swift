@@ -80,6 +80,11 @@ public actor Library {
         return try await addCopy(id, reference, files)
     }
 
+    /// Where an open notebook is now. Someone can have moved it.
+    public func place(of notebook: OpenNotebook) throws -> NotebookReference? {
+        try copies.records().first { $0.folder == notebook.folder }?.record.place
+    }
+
     /// Exchanges a notebook with the library.
     public func exchange(_ notebook: OpenNotebook) async throws -> ChangeReport {
         guard let record = try copies.records().first(where: { $0.folder == notebook.folder })?.record else {

@@ -28,6 +28,27 @@ public struct InkLayer: Hashable, Sendable {
     public let strokes: [Stroke]
 }
 
+extension PageContents {
+    /// The same page with other strokes in one of its layers, without reading all of it again.
+    public func replacingStrokes(of layer: InkLayer, with strokes: [Stroke]) -> PageContents {
+        let new = InkLayer(
+            index: layer.index,
+            isForHighlights: layer.isForHighlights,
+            isMultiplied: layer.isMultiplied,
+            strokes: strokes
+        )
+        return PageContents(
+            width: width,
+            height: height,
+            background: background,
+            items: items.map { item in
+                if case .ink(let old) = item, old.index == layer.index { .ink(new) } else { item }
+            },
+            damage: damage
+        )
+    }
+}
+
 extension Page {
     public var contents: PageContents {
         var reader = ContentsReader()

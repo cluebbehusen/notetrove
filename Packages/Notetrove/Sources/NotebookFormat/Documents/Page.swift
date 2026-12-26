@@ -50,6 +50,19 @@ public struct Page: Hashable, Sendable {
         height = size[1]
     }
 
+    /// Puts other strokes into an ink layer. `removed` are the ones that were there before and are gone now.
+    ///
+    /// Merging needs to know them, or they would come back from another device.
+    public mutating func replaceStrokes(inLayer index: Int, with strokes: [Stroke], removed: Set<StrokeID>) {
+        guard items.indices.contains(index), var layer = items[index].object else { return }
+        layer["strokes"] = JSONValue(strokes.map { .object($0.fields) })
+        items[index] = .object(layer)
+        let erased = erasedStrokes.union(removed)
+        if !erased.isEmpty {
+            erasedStrokes = erased.subtracting(strokeIDs)
+        }
+    }
+
     public mutating func setSize(width: Double, height: Double) {
         self.width = width
         self.height = height

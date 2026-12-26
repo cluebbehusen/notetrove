@@ -252,10 +252,12 @@ private let right = stroke(11, x: 300, y: 100)
         location.resume()
         defer { location.pause() }
         let other = FolderLocation(test.url.appending(path: "Library"))
-        let changes = location.changes
+        let (changes, others) = (location.changes, location.changes)
         try await other.files(of: mechanics).apply([.write(name: "notebook 2.json", contents: [1], replacing: nil)])
-        for await change in changes where change == mechanics {
-            break
+        for listener in [changes, others] {
+            for await change in listener where change == mechanics {
+                break
+            }
         }
     }
 }
