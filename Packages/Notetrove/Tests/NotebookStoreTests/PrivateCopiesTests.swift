@@ -83,7 +83,7 @@ private let right = stroke(11, x: 300, y: 100)
     }
 
     /// The app was ended after a page was written and before it was in its place.
-    @Test func openingTakesInAnInterruptedSave() async throws {
+    private func interruptASave() async throws -> OpenNotebook {
         let opened = try await createMechanics()
         await library.close(opened)
         let package = PackageFolder(opened.folder.appending(path: "notebook")) { step throws(FileError) in
@@ -93,11 +93,31 @@ private let right = stroke(11, x: 300, y: 100)
         await #expect(throws: StoreError.file(.diskFull)) {
             try await PrivateCopy(at: opened.folder, files: package).edit { $0.write(left, on: first, by: device) }
         }
+        return opened
+    }
+
+    @Test func openingTakesInAnInterruptedSave() async throws {
+        _ = try await interruptASave()
         let again = try await library.openNotebook(mechanics)
         #expect(try await again.copy.ready(first).strokes.count == 1)
         #expect(try await library.unsentNotebooks() == [mechanics])
         try await write(right, in: again)
         #expect(try await again.copy.ready(first).strokes.count == 2)
+    }
+
+    /// Later edits must not count as newer than what is still waiting to be taken in.
+    @Test func anInterruptedSaveThatCannotBeTakenInYetIsNotLost() async throws {
+        let opened = try await interruptASave()
+        let pages = opened.folder.appending(path: "notebook/pages").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: pages)
+        let again = try await library.openNotebook(mechanics)
+        #expect(again.device != opened.device)
+        #expect(try await again.copy.ready(first).strokes.isEmpty)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: pages)
+        try await write(right, in: again)
+        try await write(stroke(12, x: 300, y: 300), in: again)
+        try await exchange(again, mechanics)
+        #expect(try await location.files(of: mechanics).strokeIDs.count == 3)
     }
 
     /// Otherwise a new notebook with the same name could get the edits of the old one.
@@ -110,6 +130,17 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(await !location.exists(mechanics))
         #expect(try copies.records().isEmpty)
         #expect(try await library.unsentNotebooks().isEmpty)
+    }
+
+    /// The exchange works, but one page stays behind.
+    @Test func aNotebookThatIsSentInPartIsNotRemoved() async throws {
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        await library.close(opened)
+        try test.put([], "Library/\(mechanics.path)/pages/\(first).json.gz")
+        await #expect(throws: StoreError.changesNotSent) { try await library.remove(mechanics) }
+        #expect(await location.exists(mechanics))
+        #expect(try await library.unsentNotebooks() == [mechanics])
     }
 
     @Test func aNotebookThatCannotBeSentIsNotRemoved() async throws {

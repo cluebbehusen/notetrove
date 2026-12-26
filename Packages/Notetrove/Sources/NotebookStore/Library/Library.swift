@@ -206,6 +206,7 @@ public actor Library {
             // The person can still get it back from the trash, and then it has to be complete.
             let notebook = try await openCopy(copy.folder, copy.record)
             _ = try await exchange(notebook)
+            guard !copies.hasUnsentChanges(in: copy.folder) else { throw StoreError.changesNotSent }
         }
         try await location.remove(reference)
         if let folder = copy?.folder {
@@ -259,10 +260,17 @@ public actor Library {
         open[folder] = notebook
         do {
             try await notebook.copy.recover()
+            return notebook
         } catch {
-            // What was left behind stays there, and the next exchange takes it in.
+            // People can still read their notes, for example if the iPad is full. Edits under a new id don't count as
+            // newer than what was left behind, so the next exchange merges both.
+            do {
+                return try renewDevice(of: notebook)
+            } catch {
+                open[folder] = nil
+                throw error
+            }
         }
-        return notebook
     }
 
     private func addCopy(
