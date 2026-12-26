@@ -182,6 +182,12 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         #expect(list.bookmarks.map(\.title) == ["b", "c"])
     }
 
+    @Test func saysWhetherPageFilesAreCompressed() throws {
+        #expect(try PageList(pageListJSON).storesPagesCompressed)
+        #expect(try PageList(changed(pageListJSON, ["pageFiles": "gzip"])).storesPagesCompressed)
+        #expect(try !PageList(changed(pageListJSON, ["pageFiles": "plain"])).storesPagesCompressed)
+    }
+
     @Test func aBookmarkWithoutATitleIsKept() throws {
         let bookmark: JSONValue = ["page": "aaaaaaaa-0000-4000-8000-000000000001"]
         let list = try PageList(changed(pageListJSON, ["bookmarks": JSONValue([bookmark])]))
