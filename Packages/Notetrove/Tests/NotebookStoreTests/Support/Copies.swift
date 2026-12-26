@@ -9,7 +9,9 @@ extension TestFolder {
     func putNotebook(_ notebook: Notebook, _ name: String = "shared") throws -> PackageFolder {
         try put(try DocumentFile.write(notebook.pageList), "\(name)/notebook.json")
         for page in notebook.pages.values {
-            try put(try DocumentFile.write(page), "\(name)/pages/\(page.id).json.gz")
+            let isCompressed = notebook.pageList.storesPagesCompressed
+            let file = "\(name)/" + FileName.path(of: page.id, isCompressed: isCompressed)
+            try put(try DocumentFile.write(page, compressed: isCompressed), file)
         }
         return PackageFolder(url.appending(path: name))
     }
@@ -44,10 +46,15 @@ extension PrivateCopy {
         get throws {
             var pages: [PageID: Page] = [:]
             for id in pageList.pages {
-                if case .ready(let page) = try page(id) { pages[id] = page }
+                if case .ready(let page) = page(id) { pages[id] = page }
             }
             return Notebook(pageList: pageList, pages: pages)
         }
+    }
+
+    func ready(_ id: PageID) throws -> Page {
+        guard case .ready(let page) = page(id) else { throw FileError.notFound("\(id)") }
+        return page
     }
 
     /// Changes the notebook as the app would, and saves it.
@@ -57,5 +64,57 @@ extension PrivateCopy {
         change(&after)
         let changed = after.pages.values.filter { before.pages[$0.id] != $0 }
         _ = try save(changed, pageList: after.pageList == before.pageList ? nil : after.pageList)
+    }
+}
+
+extension NotebookFiles {
+    /// The strokes in all page files.
+    var strokeIDs: Set<StrokeID> {
+        get async throws {
+            var strokes: Set<StrokeID> = []
+            for entry in try await list() where entry.name.hasPrefix("pages/") {
+                strokes.formUnion(try DocumentFile.readPage(try await read(entry)).strokeIDs)
+            }
+            return strokes
+        }
+    }
+}
+
+extension PageList {
+    /// The list of a notebook whose page files aren't compressed.
+    func storingPagesPlain(by device: DeviceID) throws -> PageList {
+        var list = self
+        list.clock = list.clock.advanced(by: device)
+        let text = String(decoding: try DocumentFile.write(list), as: UTF8.self)
+        return try DocumentFile.readPageList(Array(text.replacing("\n}", with: ",\n \"pageFiles\":\"plain\"\n}")))
+    }
+}
+
+/// Runs something each time before changes are written.
+struct InterruptingFiles: NotebookFiles {
+    let files: PackageFolder
+    let beforeChanges: @Sendable () async throws -> Void
+
+    func list() async throws(FileError) -> [FileEntry] {
+        try files.list()
+    }
+
+    func read(_ entry: FileEntry) async throws(FileError) -> [UInt8] {
+        try files.read(entry)
+    }
+
+    func copy(_ entry: FileEntry, to url: URL) async throws(FileError) {
+        try files.copy(entry, to: url)
+    }
+
+    func apply(_ changes: [FileChange]) async throws(FileError) {
+        do {
+            try await beforeChanges()
+        } catch let error as FileError {
+            throw error
+        } catch {
+            // The interruption has failed, which is what some tests want.
+        }
+        try files.apply(changes)
     }
 }

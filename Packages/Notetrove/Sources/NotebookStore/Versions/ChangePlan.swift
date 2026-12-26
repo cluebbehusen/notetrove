@@ -4,86 +4,122 @@ import NotebookFormat
 /// The changes that turn the files of a notebook into a merged notebook, in an order in which stopping at any point
 /// loses nothing: assets, new pages, changed pages, the page list, and only then removals.
 struct ChangePlan {
+    /// A file with a version of a page that is about to be changed or removed.
+    struct ReplacedPage {
+        let id: PageID
+        let entry: FileEntry
+        let isCurrent: Bool
+        let isDeleted: Bool
+    }
+
     private(set) var changes: [FileChange] = []
-    /// Files with the current version of pages that are about to be changed or removed.
-    private(set) var replacedPages: [(PageID, FileEntry)] = []
-    /// Documents that can't be written. Everything else is.
+    private(set) var replacedPages: [ReplacedPage] = []
+    /// Documents that can't be written, or have to wait for those. Everything else is written.
     private(set) var problems: [FileProblem] = []
     private let versions: NotebookVersions
+    private let isCompressed: Bool
     private var blockedNames: Set<String>
 
     /// `notebook` lists all pages, and contains those that may differ from their file. `loaded` are the pages that were
-    /// read from the files of `versions`.
+    /// read from the files of `versions`. Pages in `order` are changed in this order: when ink moves from one page to
+    /// another, its destination has to come first.
     init(
         from versions: NotebookVersions,
         loaded: [FileEntry: Page],
         to notebook: Notebook,
+        order: [PageID] = [],
         assets: [(AssetName, URL)] = []
     ) {
         self.versions = versions
+        isCompressed = notebook.pageList.storesPagesCompressed
         blockedNames = Set(versions.problems.map(\.name))
         changes = assets.map { .addAsset(name: "assets/\($0.text)", from: $1) }
-        writePages(of: notebook, loaded: loaded)
+        writePages(of: notebook, loaded: loaded, order: order)
         writePageList(notebook.pageList)
-        removeOtherVersions(listed: Set(notebook.pageList.pages))
+        removeOtherVersions(of: notebook)
     }
 
-    private mutating func writePages(of notebook: Notebook, loaded: [FileEntry: Page]) {
-        var changed: [FileChange] = []
-        for (id, page) in notebook.pages.sorted(by: { $0.key < $1.key }) where !isBlocked(id) {
-            let old = versions.pages[id]?.first { $0.isInPlace }?.entry
-            if let old, loaded[old] == page { continue }
-            let isCompressed = notebook.pageList.storesPagesCompressed
-            let name = FileName.path(of: id, isCompressed: isCompressed)
-            let written = contents(of: name, page: id) { () throws(DocumentError) in
-                try DocumentFile.write(page, compressed: isCompressed)
+    // MARK: Pages
+
+    private mutating func writePages(of notebook: Notebook, loaded: [FileEntry: Page], order: [PageID]) {
+        let ordered = order.compactMap { notebook.pages[$0] }
+        let others = notebook.pages.values.filter { !order.contains($0.id) }.sorted { $0.id < $1.id }
+        let changed = (ordered + others).filter { page in
+            currentFile(of: page.id).map { loaded[$0] != page } ?? true
+        }
+        let contents = changed.reduce(into: [:]) { $0[$1.id] = self.contents(of: $1) }
+        let isComplete = contents.count == changed.count
+
+        var replacements: [FileChange] = []
+        for page in changed {
+            guard let contents = contents[page.id] else { continue }
+            let old = currentFile(of: page.id)
+            if !isComplete, let old, let before = loaded[old], !page.keepsContents(of: before) {
+                block(page.id, .waitsForOtherPage)
+                continue
             }
-            guard let written else { continue }
-            let change = FileChange.write(
-                name: name,
-                contents: written,
-                replacing: old
-            )
+            let change = FileChange.write(name: name(of: page.id), contents: contents, replacing: old)
             if let old {
-                changed.append(change)
-                replacedPages.append((id, old))
+                replacements.append(change)
+                replacedPages.append(ReplacedPage(id: page.id, entry: old, isCurrent: true, isDeleted: false))
             } else {
                 changes.append(change)
             }
         }
-        changes += changed
+        changes += replacements
     }
 
-    private mutating func writePageList(_ pageList: PageList) {
-        let old = versions.pageLists.first { $0.isInPlace }
-        guard old?.pageList != pageList, !isPageListBlocked else { return }
-        let written = contents(of: "notebook.json", page: nil) { () throws(DocumentError) in
-            try DocumentFile.write(pageList)
-        }
-        guard let written else { return }
-        changes.append(.write(name: "notebook.json", contents: written, replacing: old?.entry))
-    }
-
-    private mutating func contents(
-        of name: String,
-        page: PageID?,
-        _ write: () throws(DocumentError) -> [UInt8]
-    ) -> [UInt8]? {
+    private mutating func contents(of page: Page) -> [UInt8]? {
+        guard !isBlocked(page.id) else { return nil }
         do {
-            return try write()
+            return try DocumentFile.write(page, compressed: isCompressed)
         } catch {
-            problems.append(FileProblem(name: name, page: page, reason: .notWritable(error)))
-            blockedNames.insert(name)
+            block(page.id, .notWritable(error))
             return nil
         }
     }
 
-    private mutating func removeOtherVersions(listed: Set<PageID>) {
+    private mutating func block(_ page: PageID, _ reason: FileProblem.Reason) {
+        blockedNames.insert(name(of: page))
+        problems.append(FileProblem(name: name(of: page), page: page, reason: reason))
+    }
+
+    private func name(of page: PageID) -> String {
+        FileName.path(of: page, isCompressed: isCompressed)
+    }
+
+    /// The file that a new version of the page replaces.
+    private func currentFile(of page: PageID) -> FileEntry? {
+        versions.pages[page]?.first { $0.entry.name == name(of: page) && !$0.entry.isConflictVersion }?.entry
+    }
+
+    // MARK: The page list
+
+    private mutating func writePageList(_ pageList: PageList) {
+        let old = versions.pageLists.first { $0.isInPlace }
+        guard old?.pageList != pageList, !isPageListBlocked else { return }
+        do {
+            let contents = try DocumentFile.write(pageList)
+            changes.append(.write(name: "notebook.json", contents: contents, replacing: old?.entry))
+        } catch {
+            blockedNames.insert("notebook.json")
+            problems.append(FileProblem(name: "notebook.json", page: nil, reason: .notWritable(error)))
+        }
+    }
+
+    // MARK: Removals
+
+    private mutating func removeOtherVersions(of notebook: Notebook) {
+        let listed = Set(notebook.pageList.pages)
         for (id, pageVersions) in versions.pages.sorted(by: { $0.key < $1.key }) where !isBlocked(id) {
             let isDeleted = !listed.contains(id) && !isPageListBlocked
-            let removed = pageVersions.filter { isDeleted || !$0.isInPlace }.map(\.entry)
-            changes += removed.map(FileChange.remove)
-            replacedPages += removed.map { (id, $0) }
+            // Pages that aren't part of `notebook` weren't written, so one of their files has to stay.
+            let kept = notebook.pages[id] == nil ? pageVersions.first?.entry : currentFile(of: id)
+            for entry in pageVersions.map(\.entry) where isDeleted || entry != kept {
+                changes.append(.remove(entry))
+                let isCurrent = entry == pageVersions.first?.entry
+                replacedPages.append(ReplacedPage(id: id, entry: entry, isCurrent: isCurrent, isDeleted: isDeleted))
+            }
         }
         if !isPageListBlocked {
             changes += versions.pageLists.filter { !$0.isInPlace }.map { .remove($0.entry) }
@@ -91,8 +127,8 @@ struct ChangePlan {
         changes += versions.garbage.map(FileChange.remove)
     }
 
-    /// Whether the file of a page exists and can't be used. Then other versions of the page stay as well, because they
-    /// can't be put in its place.
+    /// Whether the file of a page exists and can't be used, or its new version can't be written. Then other versions of
+    /// the page stay as well.
     private func isBlocked(_ page: PageID) -> Bool {
         blockedNames.contains(FileName.path(of: page, isCompressed: true))
             || blockedNames.contains(FileName.path(of: page, isCompressed: false))
@@ -100,5 +136,13 @@ struct ChangePlan {
 
     private var isPageListBlocked: Bool {
         blockedNames.contains("notebook.json")
+    }
+}
+
+extension Page {
+    /// Whether everything on another version of the page is still here. What is missing may have moved to another page.
+    fileprivate func keepsContents(of before: Page) -> Bool {
+        items.count >= before.items.count && erasedStrokes.isSubset(of: before.erasedStrokes)
+            && Set(strokeIDs).isSuperset(of: before.strokeIDs)
     }
 }

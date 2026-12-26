@@ -56,12 +56,7 @@ import Testing
 
     @Test func plainNotebooksStayPlain() throws {
         var plain = notebook(1)
-        plain.pageList = try DocumentFile.readPageList(
-            Array(
-                String(decoding: try DocumentFile.write(plain.pageList), as: UTF8.self)
-                    .replacingOccurrences(of: "\n}", with: ",\n \"pageFiles\":\"plain\"\n}")
-            )
-        )
+        plain.pageList = try plain.pageList.storingPagesPlain(by: "a")
         try test.put(try DocumentFile.write(plain.pageList), "shared/notebook.json")
         try test.put(try DocumentFile.write(page()), "shared/pages/\(PageID.numbered(1)).json.gz")
         var reader = NotebookReader()
@@ -86,7 +81,9 @@ import Testing
         ("pages/aaaaaaaa-0000-4000-8000-000000000001.json.gz", .page(.numbered(1), isCompressed: true)),
         ("pages/aaaaaaaa-0000-4000-8000-000000000001 2.json.gz", .otherPage),
         ("pages/.aaaaaaaa-0000-4000-8000-000000000001.json.gz.0a1b2c3d.tmp", .leftoverPage),
-        ("pages/.other.json.gz.0a1b2c3d.tmp", .unknown),
+        ("pages/.other.json.gz.0a1b2c3d.tmp", .leftoverPage),
+        ("pages/.other.png.0a1b2c3d.tmp", .unknown),
+        (".notebook 2.json.0a1b2c3d.tmp", .leftoverPageList),
         ("pages/.DS_Store", .unknown),
         ("pages/draft.txt", .unknown),
         ("assets/a.png", .unknown),

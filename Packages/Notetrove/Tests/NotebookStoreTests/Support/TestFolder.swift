@@ -41,6 +41,10 @@ final class TestFolder: Sendable {
             try PackageFolder(url).list().map(\.name)
         }
     }
+
+    func names(in folder: String) throws -> [String] {
+        try PackageFolder(url.appending(path: folder)).list().map(\.name)
+    }
 }
 
 extension [UInt8] {

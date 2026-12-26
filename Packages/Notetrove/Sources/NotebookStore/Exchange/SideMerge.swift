@@ -34,11 +34,11 @@ struct SideMerge {
     }
 
     /// One notebook from all versions of one side. More than one version of a document is rare.
-    private static func notebook(
+    static func notebook(
         from versions: NotebookVersions,
         _ loaded: [FileEntry: Page],
         pageList: PageList,
-        unchanged: [PageHeader]
+        unchanged: [PageHeader] = []
     ) throws(DifferentNotebooksError) -> Notebook {
         var result = Notebook(pageList: versions.pageLists.first?.pageList ?? pageList, pages: [:])
         var others: [Notebook] = []

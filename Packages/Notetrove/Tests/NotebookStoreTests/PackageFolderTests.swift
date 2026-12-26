@@ -62,6 +62,18 @@ import Testing
         #expect(try test.names == ["a.json"])
     }
 
+    @Test func aLinkInThePlaceOfAFileIsPutBack() throws {
+        try test.put(Array("old"), "a.json")
+        let old = try entry("a.json")
+        let file = test.url.appending(path: "a.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: "elsewhere")
+        #expect(throws: FileError.changed("a.json")) {
+            try folder.apply([.write(name: "a.json", contents: Array("ours"), replacing: old)])
+        }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: file.path) == "elsewhere")
+    }
+
     @Test func aFileThatIsGoneIsNotWrittenAgain() throws {
         try test.put(Array("old"), "a.json")
         let old = try entry("a.json")

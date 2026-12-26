@@ -20,7 +20,7 @@ enum FileName: Hashable {
             self = .pageList
         } else if name.hasPrefix("notebook"), name.hasSuffix(".json") {
             self = .otherPageList
-        } else if name.hasPrefix(".notebook.json."), Self.isTemporary(name) {
+        } else if name.hasPrefix(".notebook"), Self.isTemporary(name) {
             self = .leftoverPageList
         } else if name.hasPrefix("pages/") {
             self = Self.page(String(name.dropFirst("pages/".count)))
@@ -37,9 +37,7 @@ enum FileName: Hashable {
 
     private static func page(_ name: String) -> FileName {
         if name.hasPrefix(".") {
-            let parts = name.dropFirst().split(separator: ".", maxSplits: 1)
-            let isPage = parts.count == 2 && PageID(String(parts[0])) != nil && parts[1].hasPrefix("json.")
-            return isPage && isTemporary(name) ? .leftoverPage : .unknown
+            return isTemporary(name) ? .leftoverPage : .unknown
         }
         for (suffix, isCompressed) in [(".json.gz", true), (".json", false)] where name.hasSuffix(suffix) {
             return PageID(String(name.dropLast(suffix.count))).map { .page($0, isCompressed: isCompressed) }
@@ -48,9 +46,13 @@ enum FileName: Hashable {
         return .unknown
     }
 
-    /// Whether the name ends with a dot, 8 hexadecimal digits, and `.tmp`.
+    /// Whether the name is one that a temporary file for a document gets: `.<file name>.<8 hexadecimal digits>.tmp`.
     private static func isTemporary(_ name: String) -> Bool {
         let parts = name.split(separator: ".")
-        return parts.last == "tmp" && parts.dropLast().last.flatMap { StrokeID(String($0)) } != nil
+        guard parts.last == "tmp", let digits = parts.dropLast().last, StrokeID(String(digits)) != nil else {
+            return false
+        }
+        let original = parts.dropLast(2)
+        return original.last == "json" || original.suffix(2) == ["json", "gz"]
     }
 }

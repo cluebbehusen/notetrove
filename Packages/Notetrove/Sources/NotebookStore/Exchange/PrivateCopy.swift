@@ -11,11 +11,13 @@ public actor PrivateCopy {
     private let files: PackageFolder
     private let history: PageHistory
     private let unsentMark: URL
-    private var reader = NotebookReader()
+    private var reader = NotebookReader(leftoverAge: 0)
     private var sharedReader = NotebookReader()
     /// Pages whose version from before this session is in the history.
     private var pagesInHistory: Set<PageID> = []
-    /// Counts saves, so that an exchange knows whether it has sent the latest.
+    /// Assets of the shared notebook that aren't worth copying again.
+    private var damagedAssets: Set<FileEntry> = []
+    /// Counts attempts to save, so that an exchange knows whether it has sent the latest.
     private var saves = 0
 
     public private(set) var pageList: PageList
@@ -29,17 +31,16 @@ public actor PrivateCopy {
         self.files = files
         history = PageHistory(url: folder.appending(path: "history"))
         unsentMark = folder.appending(path: "unsent")
+        let versions: NotebookVersions
         do {
-            let versions = try reader.readFolder(files, pages: [])
-            guard let list = versions.pageLists.first?.pageList else {
-                throw Self.error(for: versions.problems.first?.reason)
-            }
-            pageList = list
-        } catch let error as FileError {
-            throw .file(error)
+            versions = try reader.readFolder(files, pages: [])
         } catch {
-            throw error as? StoreError ?? .file(.failed(name: "notebook.json", code: EIO))
+            throw .file(error)
         }
+        guard let list = versions.pageLists.first?.pageList else {
+            throw Self.error(for: versions.problems.first?.reason)
+        }
+        pageList = list
     }
 
     private static func error(for reason: FileProblem.Reason?) -> StoreError {
@@ -66,32 +67,32 @@ public enum PageState: Hashable, Sendable {
 }
 
 extension PrivateCopy {
-    public func page(_ id: PageID) throws(FileError) -> PageState {
-        let versions = try reader.readFolder(files, pages: [id])
-        if let version = versions.pages[id]?.first {
-            return .ready(try load(version))
+    public func page(_ id: PageID) -> PageState {
+        let form = pageList.storesPagesCompressed
+        let names = [form, !form].map { FileName.path(of: id, isCompressed: $0) }
+        do {
+            guard let entry = try files.entries(named: names).first else { return .missing }
+            let page = try DocumentFile.readPage(try files.read(entry))
+            return page.id == id ? .ready(page) : .unusable(.wrongName)
+        } catch let error as DocumentError {
+            return .unusable(.unreadable(error))
+        } catch {
+            return .unusable(.failed(FileError(error, name: names[0])))
         }
-        return versions.problems.first { $0.page == id }.map { .unusable($0.reason) } ?? .missing
     }
 
     public func earlierVersions(of page: PageID) throws -> [EarlierPage] {
         try history.versions(of: page)
     }
 
-    private func load(_ version: PageVersion) throws(FileError) -> Page {
-        do {
-            return try DocumentFile.readPage(try files.read(version.entry))
-        } catch let error as FileError {
-            throw error
-        } catch {
-            throw .changed(version.entry.name)
-        }
-    }
-
     private func load(_ versions: [PageVersion]) throws(FileError) -> [FileEntry: Page] {
         var pages: [FileEntry: Page] = [:]
         for version in versions {
-            pages[version.entry] = try load(version)
+            do {
+                pages[version.entry] = try DocumentFile.readPage(try files.read(version.entry))
+            } catch {
+                throw FileError(error, name: version.entry.name)
+            }
         }
         return pages
     }
@@ -99,48 +100,40 @@ extension PrivateCopy {
 
 // MARK: - Saving
 
-/// What is in the private copy after a save or an exchange.
-public struct SavedState: Sendable {
-    public let pageList: PageList
-    /// Pages that differ from what the app had passed, or had loaded before.
-    public let replacedPages: [PageID: Page]
-    public let notes: [MergeNote]
+/// What a save or an exchange has changed apart from what the app had asked for.
+public struct ChangeReport: Sendable {
+    /// Pages to load again. Their contents aren't given here, because someone may have saved another version since.
+    public internal(set) var changedPages: Set<PageID> = []
+    public internal(set) var notes: [MergeNote] = []
     /// Files that can't be read, and documents that couldn't be written. Nothing has replaced these files.
-    public let problems: [FileProblem]
+    public internal(set) var problems: [FileProblem] = []
 }
 
 extension PrivateCopy {
     /// Saves changed pages, and the page list if it has changed.
     ///
-    /// An exchange can have replaced a page while someone was writing on it. The two versions are then merged.
-    public func save(_ pages: [Page], pageList newList: PageList? = nil) throws(StoreError) -> SavedState {
-        let newList = newList ?? pageList
-        let removed = Set(pageList.pages).subtracting(newList.pages)
+    /// Pages are written in the given order. If something moves from one page to another, the page it moves to has to
+    /// come first. An exchange can have replaced a page while someone was writing on it. The two versions are then
+    /// merged.
+    public func save(_ pages: [Page], pageList newList: PageList? = nil) throws(StoreError) -> ChangeReport {
+        saves += 1
         do {
+            try markUnsent()
+            let removed = newList.map { Set(pageList.pages).subtracting($0.pages) } ?? []
             let versions = try reader.readFolder(files, pages: removed.union(pages.map(\.id)))
+            // A save that failed halfway can have written the page list.
+            let savedList = versions.pageLists.first?.pageList ?? pageList
             let loaded = try load(versions.pages.values.flatMap(\.self))
-            let current = Notebook(
-                pageList: pageList,
-                pages: Dictionary(uniqueKeysWithValues: loaded.values.map { ($0.id, $0) })
-            )
+            let current = try SideMerge.notebook(from: versions, loaded, pageList: savedList)
             let edited = Notebook(
-                pageList: newList,
+                pageList: newList ?? savedList,
                 pages: Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
             )
-            let others = Set(pageList.pages).subtracting(current.pages.keys).subtracting(edited.pages.keys)
+            let others = Set(savedList.pages).subtracting(current.pages.keys).subtracting(edited.pages.keys)
             let (merged, notes) = try current.merged(with: edited, notLoaded: others)
-            try markUnsent()
-            let problems = try write(
-                merged,
-                over: versions,
-                loaded: loaded,
-                keepsHistory: { !self.pagesInHistory.contains($0) }
-            )
-            saves += 1
-            let replaced = merged.pages.filter { edited.pages[$0.key] != $0.value }
-            return SavedState(
-                pageList: pageList,
-                replacedPages: replaced,
+            let problems = try write(merged, over: versions, loaded: loaded, order: pages.map(\.id))
+            return ChangeReport(
+                changedPages: Set(merged.pages.filter { edited.pages[$0.key] != $0.value }.keys),
                 notes: notes,
                 problems: versions.problems + problems
             )
@@ -153,17 +146,24 @@ extension PrivateCopy {
         _ notebook: Notebook,
         over versions: NotebookVersions,
         loaded: [FileEntry: Page],
+        order: [PageID] = [],
         assets: [(AssetName, URL)] = [],
-        keepsHistory: (PageID) -> Bool
+        keepsEveryVersion: Bool = false
     ) throws(FileError) -> [FileProblem] {
-        let plan = ChangePlan(from: versions, loaded: loaded, to: notebook, assets: assets)
-        for (id, entry) in plan.replacedPages where keepsHistory(id) {
-            try history.keep(id, in: entry, of: files)
-            pagesInHistory.insert(id)
+        let plan = ChangePlan(from: versions, loaded: loaded, to: notebook, order: order, assets: assets)
+        var problems = plan.problems
+        for page in plan.replacedPages
+        where keepsEveryVersion || page.isDeleted || !page.isCurrent || !pagesInHistory.contains(page.id) {
+            do {
+                try history.keep(page.id, in: page.entry, of: files)
+                if page.isCurrent { pagesInHistory.insert(page.id) }
+            } catch {
+                problems.append(FileProblem(name: page.entry.name, page: page.id, reason: .notInHistory(error)))
+            }
         }
         try files.apply(plan.changes)
         pageList = notebook.pageList
-        return plan.problems
+        return problems
     }
 
     private func markUnsent() throws(FileError) {
@@ -178,10 +178,14 @@ extension PrivateCopy {
 
 extension PrivateCopy {
     /// Merges the shared notebook with this one, saves the result here, and then writes what the shared one lacks.
-    public func exchange(with shared: any NotebookFiles) async throws(StoreError) -> SavedState {
+    ///
+    /// Others can save while this waits for the shared notebook.
+    public func exchange(with shared: any NotebookFiles) async throws(StoreError) -> ChangeReport {
+        var report = ChangeReport()
         for attempt in 0..<Self.attempts {
             do {
-                return try await exchangeOnce(with: shared)
+                try await exchange(with: shared, report: &report)
+                return report
             } catch let error as FileError where error.isChanged {
                 // Two devices that failed together shouldn't try again together.
                 let pause = Double.random(in: 0.02...0.1) * Double(1 << attempt)
@@ -197,7 +201,7 @@ extension PrivateCopy {
         throw .keepsChanging
     }
 
-    private func exchangeOnce(with shared: any NotebookFiles) async throws -> SavedState {
+    private func exchange(with shared: any NotebookFiles, report: inout ChangeReport) async throws {
         let theirs = try await readShared(shared)
         try await readAhead()
 
@@ -209,42 +213,56 @@ extension PrivateCopy {
         while true {
             let unchanged = SideMerge(mine: mine, theirs: theirs).unchanged
             let pages = SideMerge.changed(in: theirs, unchanged: unchanged).filter { theirPages[$0.entry] == nil }
-            let newAssets = theirs.assets.filter { mine.assets[$0.key] == nil && assets[$0.key] == nil }
+            let newAssets = theirs.assets.filter { name, entry in
+                mine.assets[name] == nil && assets[name] == nil && !damagedAssets.contains(entry)
+            }
             if pages.isEmpty, newAssets.isEmpty { break }
             for version in pages {
                 theirPages[version.entry] = try await NotebookReader.page(version, from: shared)
             }
             for (name, entry) in newAssets {
                 assets[name] = try await downloads.copy(name, entry, from: shared)
+                if assets[name] == nil { damagedAssets.insert(entry) }
             }
             mine = try reader.readFolder(files)
         }
 
+        // Up to the write to the shared notebook, nobody else can run.
         let savesBefore = saves
         let merge = SideMerge(mine: mine, theirs: theirs)
         let myPages = try load(SideMerge.changed(in: mine, unchanged: merge.unchanged))
-        let (merged, notes) = try merge.merged(myPages: myPages, theirPages: theirPages, pageList: pageList)
-        let intact = assets.compactMap { name, url in url == TemporaryFolder.damaged ? nil : (name, url) }
-        var problems = mine.problems + theirs.problems
-        problems += try write(merged, over: mine, loaded: myPages, assets: intact) { _ in true }
-
+        let savedList = mine.pageLists.first?.pageList ?? pageList
+        let (merged, notes) = try merge.merged(myPages: myPages, theirPages: theirPages, pageList: savedList)
         let missingAssets = mine.assets.filter { theirs.assets[$0.key] == nil }
             .map { ($0.key, files.url.appending(path: $0.value.name)) }
         let plan = ChangePlan(from: theirs, loaded: theirPages, to: merged, assets: missingAssets)
-        problems += plan.problems
+        if !plan.changes.isEmpty {
+            try markUnsent()
+        }
+        let ownProblems = try write(
+            merged,
+            over: mine,
+            loaded: myPages,
+            assets: assets.map { ($0, $1) },
+            keepsEveryVersion: true
+        )
+        let before = Dictionary(myPages.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        report.changedPages.formUnion(merged.pages.filter { before[$0.key] != $0.value }.keys)
+        report.notes += notes.filter { !report.notes.contains($0) }
+        report.problems = mine.problems + ownProblems + theirs.problems + plan.problems + assetProblems(of: theirs)
+
         if !plan.changes.isEmpty {
             try await shared.apply(plan.changes)
         }
-        if saves == savesBefore, !problems.contains(where: \.keepsSomethingUnsent), hasUnsentChanges {
+        if saves == savesBefore, !report.problems.contains(where: \.keepsSomethingUnsent), hasUnsentChanges {
             try FileManager.default.removeItem(at: unsentMark)
         }
-        let before = Dictionary(myPages.values.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return SavedState(
-            pageList: merged.pageList,
-            replacedPages: merged.pages.filter { before[$0.key] != $0.value },
-            notes: notes,
-            problems: problems
-        )
+    }
+
+    private func assetProblems(of versions: NotebookVersions) -> [FileProblem] {
+        versions.assets.values.filter(damagedAssets.contains).map {
+            FileProblem(name: $0.name, page: nil, reason: .damagedAsset)
+        }
     }
 
     private func readShared(_ shared: any NotebookFiles) async throws -> NotebookVersions {
@@ -277,7 +295,7 @@ extension StoreError {
             case let error as StoreError: error
             case let error as FileError: .file(error)
             case is DifferentNotebooksError: .differentNotebook
-            default: .file(.failed(name: "", code: EIO))
+            default: .file(FileError(error, name: ""))
             }
     }
 }
@@ -285,5 +303,20 @@ extension StoreError {
 extension FileError {
     var isChanged: Bool {
         if case .changed = self { true } else { false }
+    }
+
+    /// Keeps a `FileError`, and translates errors of Foundation.
+    init(_ error: any Error, name: String) {
+        if let error = error as? FileError {
+            self = error
+            return
+        }
+        switch error {
+        case is DocumentError: self = .changed(name)
+        case CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile: self = .notFound(name)
+        case CocoaError.fileWriteOutOfSpace: self = .diskFull
+        case CocoaError.fileWriteFileExists: self = .changed(name)
+        default: self = .failed(name: name, code: Int32(clamping: (error as NSError).code))
+        }
     }
 }

@@ -13,6 +13,12 @@ public struct FileProblem: Hashable, Sendable {
         /// The document couldn't be read again after writing it, for example because it is too large. The file still
         /// has the version from before.
         case notWritable(DocumentError)
+        /// Something is gone from this page and may have moved to one that couldn't be written, so this one waits.
+        case waitsForOtherPage
+        /// The version from before couldn't be added to the history. The page itself is saved.
+        case notInHistory(FileError)
+        /// The contents of an image or PDF don't match its name.
+        case damagedAsset
     }
 
     public let name: String
@@ -23,8 +29,8 @@ public struct FileProblem: Hashable, Sendable {
     /// Files that have nothing to do with this notebook don't stand in the way of an exchange.
     var keepsSomethingUnsent: Bool {
         switch reason {
-        case .belongsToNoPage, .otherNotebook: false
-        case .unreadable, .failed, .wrongName, .notWritable: true
+        case .belongsToNoPage, .otherNotebook, .notInHistory, .damagedAsset: false
+        case .unreadable, .failed, .wrongName, .notWritable, .waitsForOtherPage: true
         }
     }
 }

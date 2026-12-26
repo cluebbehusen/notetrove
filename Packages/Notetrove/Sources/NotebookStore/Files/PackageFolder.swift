@@ -24,18 +24,24 @@ public struct PackageFolder: NotebookFiles {
     }
 
     public func list() throws(FileError) -> [FileEntry] {
-        var entries: [FileEntry] = []
+        var paths: [String] = []
         for folder in ["", "pages/", "assets/"] {
-            for name in try names(in: folder) {
-                let path = folder + name
-                do {
-                    let (mark, modified, _) = try SystemFile.mark(of: url(of: path), name: path)
-                    entries.append(FileEntry(name: path, mark: mark, modified: modified))
-                } catch .notFound {
-                    continue
-                } catch .failed(_, EFTYPE) {
-                    continue
-                }
+            paths += try names(in: folder).map { folder + $0 }
+        }
+        return try entries(named: paths)
+    }
+
+    /// The files with these names that exist. Folders and links are left out.
+    func entries(named paths: [String]) throws(FileError) -> [FileEntry] {
+        var entries: [FileEntry] = []
+        for path in paths {
+            do {
+                let (mark, modified, _) = try SystemFile.mark(of: url(of: path), name: path)
+                entries.append(FileEntry(name: path, mark: mark, modified: modified))
+            } catch .notFound {
+                continue
+            } catch .failed(_, EFTYPE) {
+                continue
             }
         }
         return entries
@@ -93,7 +99,7 @@ public struct PackageFolder: NotebookFiles {
             throw error.isNotFound ? .changed(name) : error
         }
         try onStep("check \(name)")
-        guard try SystemFile.mark(of: temporary, name: name).mark == old.mark else {
+        guard try isFile(temporary, version: old.mark) else {
             try undoSwap(temporary, target, name: name, mark: mark)
             throw .changed(name)
         }
@@ -104,8 +110,17 @@ public struct PackageFolder: NotebookFiles {
     /// is merged when it is found later.
     private func undoSwap(_ temporary: URL, _ target: URL, name: String, mark: String) throws(FileError) {
         try SystemFile.rename(temporary, to: target, flags: RENAME_SWAP, name: name)
-        if try SystemFile.mark(of: temporary, name: name).mark == mark {
+        if try isFile(temporary, version: mark) {
             try SystemFile.remove(temporary, name: name)
+        }
+    }
+
+    /// Someone can have put anything in the place of a file, for example a link.
+    private func isFile(_ url: URL, version mark: String) throws(FileError) -> Bool {
+        do {
+            return try SystemFile.mark(of: url, name: url.lastPathComponent).mark == mark
+        } catch .failed(_, EFTYPE) {
+            return false
         }
     }
 
@@ -143,7 +158,7 @@ public struct PackageFolder: NotebookFiles {
             return
         }
         try onStep("check \(entry.name)")
-        guard try SystemFile.mark(of: temporary, name: entry.name).mark == entry.mark else {
+        guard try isFile(temporary, version: entry.mark) else {
             // If this fails because another version has arrived, the temporary file stays and is merged later.
             try SystemFile.rename(temporary, to: target, flags: RENAME_EXCL, name: entry.name)
             throw .changed(entry.name)

@@ -83,7 +83,7 @@ public struct Page: Hashable, Sendable {
     }
 
     /// The strokes in the ink layers of the page, with an id twice if two layers have it.
-    var strokeIDs: [StrokeID] {
+    public var strokeIDs: [StrokeID] {
         let layers = items.compactMap(\.object).filter { $0["type"] == .string("ink") }
         let strokes = layers.flatMap { $0["strokes"]?.elements ?? [] }
         return strokes.compactMap { $0.object?["id"]?.string.flatMap(StrokeID.init) }

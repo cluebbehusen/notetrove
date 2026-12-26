@@ -9,7 +9,13 @@ struct NotebookReader: Sendable {
     static let leftoverAge: TimeInterval = 3600
     private static let concurrentReads = 6
 
+    /// How old a temporary file has to be. Nobody else saves into a private copy, so there it can be read at once.
+    private let leftoverAge: TimeInterval
     private var known: [FileEntry: Document] = [:]
+
+    init(leftoverAge: TimeInterval = Self.leftoverAge) {
+        self.leftoverAge = leftoverAge
+    }
 
     /// Reads a folder without giving anyone else a chance to run in between.
     ///
@@ -19,12 +25,14 @@ struct NotebookReader: Sendable {
         pages: Set<PageID>? = nil,
         now: Date = Date()
     ) throws(FileError) -> NotebookVersions {
-        let entries = try folder.list().filter { entry in
-            switch (pages, FileName(entry.name)) {
-            case (nil, _), (_, .pageList): true
-            case (let pages?, .page(let id, _)): pages.contains(id)
-            default: false
+        let entries: [FileEntry]
+        if let pages {
+            let files = pages.flatMap { page in
+                [true, false].map { FileName.path(of: page, isCompressed: $0) }
             }
+            entries = try folder.entries(named: ["notebook.json"] + files)
+        } else {
+            entries = try folder.list()
         }
         for entry in unread(entries, now: now) {
             known[entry] = Document(entry, in: folder)
@@ -70,10 +78,10 @@ struct NotebookReader: Sendable {
         known = known.filter { entry, document in
             (current.contains(entry) || !names.contains(entry.name)) && !document.hasFailed
         }
-        return entries.filter { known[$0] == nil && FileName($0.name).isDocument && Self.isDue($0, now: now) }
+        return entries.filter { known[$0] == nil && FileName($0.name).isDocument && isDue($0, now: now) }
     }
 
-    private static func isDue(_ entry: FileEntry, now: Date) -> Bool {
+    private func isDue(_ entry: FileEntry, now: Date) -> Bool {
         !FileName(entry.name).isLeftover || now.timeIntervalSince(entry.modified) > leftoverAge
     }
 
@@ -185,7 +193,7 @@ private struct VersionCollector {
     }
 
     private mutating func addUnusable(_ entry: FileEntry, page: PageID?, _ reason: FileProblem.Reason) {
-        if FileName(entry.name).isLeftover, case .unreadable(let error) = reason, !error.isNewerVersion {
+        if FileName(entry.name).isLeftover, case .unreadable(let error) = reason, error.isFromAnInterruption {
             versions.garbage.append(entry)
         } else {
             versions.problems.append(FileProblem(name: entry.name, page: page, reason: reason))
@@ -217,7 +225,11 @@ extension FileName {
 }
 
 extension DocumentError {
-    fileprivate var isNewerVersion: Bool {
-        if case .newerVersion = self { true } else { false }
+    /// Whether the file can be incomplete because writing it was interrupted. A complete one is never removed.
+    fileprivate var isFromAnInterruption: Bool {
+        switch self {
+        case .empty, .damagedArchive, .invalidJSON: true
+        case .tooLarge, .wrongKind, .newerVersion, .invalidField, .notWritable: false
+        }
     }
 }
