@@ -5,11 +5,16 @@ cd "$(dirname "$0")"
 
 echo "Formatting"
 swift format lint --strict --parallel --recursive Packages
+scripts/ruff format --quiet --check Format/reference
 
 echo "Lint"
 scripts/swiftlint lint --strict --quiet
+scripts/ruff check --quiet Format/reference
 
-echo "Tests"
+echo "Reference tool"
+(cd Format/reference && python3 -m unittest discover --top-level-directory . --start-directory tests)
+
+echo "Swift tests"
 swift test --package-path Packages/Notetrove --enable-code-coverage
 
 echo "Coverage"

@@ -14,6 +14,10 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 - `NotebookFormat` contains no Apple frameworks except Foundation and CryptoKit, and its tests also run on Linux.
 - New dependencies need a discussion in an issue first.
 
+## Notebook format
+
+`Format/SPECIFICATION.md` defines the files. A change to the format changes the specification, the schemas, the examples, the reference tool, and the Swift code in the same pull request. Explain what it costs in bytes per page.
+
 ## Tests
 
 - A bug fix starts with a test that fails without the fix.
