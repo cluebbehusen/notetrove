@@ -119,6 +119,12 @@ public struct PageList: Hashable, Sendable {
         set { fields["tags"] = newValue.isEmpty ? nil : JSONValue(newValue.map(JSONValue.string)) }
     }
 
+    /// Whether pages stay light when the device has a dark appearance.
+    public var isAlwaysLight: Bool {
+        get { fields["paper"]?.string == "light" }
+        set { fields["paper"] = newValue ? .string("light") : nil }
+    }
+
     /// Whether page files are compressed. People who keep notebooks in version control can turn it off.
     public var storesPagesCompressed: Bool {
         fields["pageFiles"]?.string != "plain"

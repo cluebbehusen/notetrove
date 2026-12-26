@@ -42,6 +42,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", role: .confirm) { dismiss() }
+                        .tint(Theme.filledAccent)
                 }
             }
             .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in

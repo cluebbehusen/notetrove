@@ -70,7 +70,7 @@ final class CoverStore {
         let image = picture.image(
             of: CGRect(origin: .zero, size: picture.size),
             scale: pixelWidth / picture.size.width,
-            isDark: isDark
+            isDark: isDark && !preview.pageList.isAlwaysLight
         )
         return Cover(
             image: image,

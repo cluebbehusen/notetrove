@@ -10,28 +10,18 @@ public import Observation
 @MainActor
 @Observable
 public final class NotebookSession {
-    public struct Timing: Sendable {
-        /// How long to wait for further changes before saving.
-        var pause = Duration.seconds(1)
-        /// How long to wait at most while someone keeps writing.
-        var longestWait = Duration.seconds(5)
-        var exchangeInterval = Duration.seconds(12)
-
-        public init() {}
-    }
-
-    public private(set) var pageList: PageList
+    public internal(set) var pageList: PageList
     public private(set) var pages: [PageID: PagePresentation] = [:]
     /// Results of merges that the person hasn't seen yet.
-    public private(set) var notes: [MergeNote] = []
-    public private(set) var problems: [FileProblem] = []
+    public internal(set) var notes: [MergeNote] = []
+    public internal(set) var problems: [FileProblem] = []
     /// Why the last attempt to save has failed. The changes are still in memory, and saving is tried again.
     public private(set) var saveError: StoreError?
     /// Why the last exchange with the library has failed.
-    public private(set) var exchangeError: StoreError?
+    public internal(set) var exchangeError: StoreError?
     /// Whether the library lacks something that is saved here.
-    public private(set) var isWaitingToSync = false
-    /// While someone is drawing, pages aren't replaced.
+    public internal(set) var isWaitingToSync = false
+    /// Whether someone is drawing, or has just finished and the change isn't here yet. Pages aren't replaced then.
     public var isPenDown = false {
         didSet {
             guard !isPenDown, !postponedPages.isEmpty else { return }
@@ -45,15 +35,15 @@ public final class NotebookSession {
         }
     }
 
-    private let library: Library
-    private let timing: Timing
-    @ObservationIgnored private var notebook: OpenNotebook
+    let library: Library
+    let timing: Timing
+    @ObservationIgnored var notebook: OpenNotebook
     private var history = ChangeHistory()
-    private var unsaved = UnsavedChanges()
+    var unsaved = UnsavedChanges()
     /// Pages with a new version from another device that waits until the pen is up.
     @ObservationIgnored private var postponedPages: Set<PageID> = []
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored private var isSaving = false
     @ObservationIgnored private var failedSaves = 0
 
@@ -80,6 +70,12 @@ extension NotebookSession {
         await reload(page)
     }
 
+    /// What is on a page, for a small picture of it. The page isn't kept in memory for that.
+    public func preview(of page: PageID) async -> PagePresentation {
+        if let known = pages[page], known != .loading { return known }
+        return await PagePresentation.make(from: notebook.copy.page(page))
+    }
+
     /// Frees the memory of pages that are far away, unless they have unsaved changes.
     public func unloadPages(except visible: Set<PageID>) {
         for page in pages.keys where !visible.contains(page) && !unsaved.pages.contains(page) {
@@ -99,7 +95,7 @@ extension NotebookSession {
     }
 
     /// Shows the version of a page that a merge has made. Its undo steps don't describe it anymore.
-    private func replace(_ page: PageID) async {
+    func replace(_ page: PageID) async {
         guard !unsaved.pages.contains(page) else { return }
         await reload(page)
         if !postponedPages.contains(page) {
@@ -107,13 +103,15 @@ extension NotebookSession {
         }
     }
 
-    /// Adds an empty page that looks like the one before it.
+    /// Adds an empty page that looks like the one before it, or like any other if that one can't be read.
     public func addPage(after page: PageID) {
-        guard let index = pageList.pages.firstIndex(of: page), let model = pages[page]?.loaded else { return }
+        guard let index = pageList.pages.firstIndex(of: page) else { return }
+        let model = pages[page]?.loaded ?? pageList.pages.lazy.compactMap { self.pages[$0]?.loaded }.first
+        let size = PaperSize.usual(in: .current)
         let new = Page.empty(
-            width: model.page.width,
-            height: model.page.height,
-            background: model.contents.background
+            width: model?.page.width ?? size.width,
+            height: model?.page.height ?? size.height,
+            background: model?.contents.background ?? .ruled
         )
         perform(.insertPage(new, index: index + 1))
     }
@@ -123,10 +121,16 @@ extension NotebookSession {
 
 extension NotebookSession {
     /// Makes a change that can be undone. Returns whether it was possible.
+    ///
+    /// With `joinsLast`, it is undone together with the change before it. The eraser makes many small changes on its way.
     @discardableResult
-    public func perform(_ change: NotebookChange) -> Bool {
+    public func perform(_ change: NotebookChange, joinsLast: Bool = false) -> Bool {
         guard let inverse = apply(change) else { return false }
-        history.record(inverse: inverse)
+        if joinsLast {
+            history.extendLast(with: inverse)
+        } else {
+            history.record(inverse: inverse)
+        }
         return true
     }
 
@@ -134,7 +138,7 @@ extension NotebookSession {
     @discardableResult
     public func undo() async -> PageID? {
         await prepare(history.undoSteps.last)
-        guard let page = history.undoSteps.last?.page else { return nil }
+        let page = history.undoSteps.last?.page
         var history = history
         let isDone = history.undo(apply)
         self.history = history
@@ -145,7 +149,7 @@ extension NotebookSession {
     @discardableResult
     public func redo() async -> PageID? {
         await prepare(history.redoSteps.last)
-        guard let page = history.redoSteps.last?.page else { return nil }
+        let page = history.redoSteps.last?.page
         var history = history
         let isDone = history.redo(apply)
         self.history = history
@@ -154,8 +158,8 @@ extension NotebookSession {
 
     /// The page of a change can have been unloaded since.
     private func prepare(_ change: NotebookChange?) async {
-        guard let change, pageList.pages.contains(change.page) else { return }
-        await load(change.page)
+        guard let page = change?.page, pageList.pages.contains(page) else { return }
+        await load(page)
     }
 
     /// Makes a change and returns the one that takes it back.
@@ -166,6 +170,7 @@ extension NotebookSession {
             case .insertPage(let page, let index): insert(page, at: index)
             case .deletePage(let page): delete(page)
             case .movePage(let page, let index): move(page, to: index)
+            case .paper(let isAlwaysLight): setPaper(isAlwaysLight: isAlwaysLight)
             }
         if inverse != nil {
             scheduleSave()
@@ -216,6 +221,13 @@ extension NotebookSession {
         pageList.pages.insert(id, at: min(max(index, 0), pageList.pages.count))
         unsaved.includesPageList = true
         return .movePage(id, index: old)
+    }
+
+    private func setPaper(isAlwaysLight: Bool) -> NotebookChange? {
+        guard isAlwaysLight != pageList.isAlwaysLight else { return nil }
+        pageList.isAlwaysLight = isAlwaysLight
+        unsaved.includesPageList = true
+        return .paper(isAlwaysLight: !isAlwaysLight)
     }
 }
 
@@ -293,102 +305,5 @@ extension NotebookSession {
         }
         saveError = nil
         failedSaves = failed.isEmpty && isPageListSaved ? 0 : failedSaves + 1
-    }
-}
-
-// MARK: - Exchange
-
-extension NotebookSession {
-    /// Keeps the notebook in step with the library for as long as it is open.
-    public func run() async {
-        await exchange()
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { [weak self] in await self?.exchangeRegularly() }
-            group.addTask { [weak self] in await self?.exchangeAfterChanges() }
-        }
-    }
-
-    private func exchangeRegularly() async {
-        while !Task.isCancelled {
-            do {
-                try await Task.sleep(for: timing.exchangeInterval)
-            } catch {
-                return
-            }
-            if isWaitingToSync || hasUnsavedChanges || exchangeError != nil {
-                await exchange()
-            }
-        }
-    }
-
-    private func exchangeAfterChanges() async {
-        for await change in library.location.changes {
-            do {
-                let place = try await library.place(of: notebook)
-                guard change == nil || change == place else { continue }
-                await exchange()
-            } catch {
-                exchangeError = .file(FileError.failed(name: "record.json", code: 0))
-            }
-        }
-    }
-
-    /// Saves, and then exchanges the notebook with the library.
-    public func exchange() async {
-        guard !isPenDown else { return }
-        await save()
-        do {
-            let report = try await library.exchange(notebook)
-            exchangeError = nil
-            await absorb(report)
-        } catch {
-            exchangeError = error as? StoreError ?? .file(.failed(name: "", code: 0))
-        }
-        isWaitingToSync = await notebook.copy.hasUnsentChanges
-    }
-
-    /// Saves, exchanges, and gives the notebook back to the library.
-    ///
-    /// Returns `false` if something couldn't be saved. The notebook then stays open, because its changes only exist here.
-    public func close() async -> Bool {
-        isPenDown = false
-        await exchange()
-        guard !hasUnsavedChanges else { return false }
-        saveTask?.cancel()
-        await library.close(notebook)
-        return true
-    }
-
-    public func dismissNotes() {
-        notes = []
-    }
-
-    /// Shows what a merge has changed. A page with unsaved changes stays as it is, and the next save merges it.
-    private func absorb(_ report: ChangeReport) async {
-        problems = report.problems
-        notes += report.notes.filter { !notes.contains($0) }
-        if !unsaved.includesPageList {
-            pageList = await notebook.copy.pageList
-        }
-        for page in report.changedPages {
-            await replace(page)
-        }
-        if report.notes.contains(where: \.needsNewDevice) {
-            await renewDevice()
-        }
-    }
-
-    private func renewDevice() async {
-        do {
-            notebook = try await library.renewDevice(of: notebook)
-        } catch {
-            exchangeError = .file(.failed(name: "device", code: 0))
-        }
-    }
-}
-
-extension MergeNote {
-    fileprivate var needsNewDevice: Bool {
-        if case .madeAgain = self { true } else { false }
     }
 }

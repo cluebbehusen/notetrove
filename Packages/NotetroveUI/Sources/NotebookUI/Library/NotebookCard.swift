@@ -5,11 +5,12 @@ import SwiftUI
 struct NotebookCard: View {
     let entry: LibraryModel.Entry
     let library: LibraryModel
+    let settings: AppSettings
     let open: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var cover: CoverStore.State?
 
-    private var isDark: Bool { colorScheme == .dark }
+    private var isDark: Bool { settings.showsDarkPaper(for: nil, isDark: colorScheme == .dark) }
 
     var body: some View {
         Button(action: open) {

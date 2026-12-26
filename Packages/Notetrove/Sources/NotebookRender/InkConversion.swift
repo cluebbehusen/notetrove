@@ -156,12 +156,13 @@ extension PlatformPath {
 extension Stroke {
     /// Converts a stroke that PencilKit has made, without what never changes how it looks.
     ///
-    /// `nil` if the ink isn't part of the format, or if a point is out of range.
-    public init?(_ stroke: PKStroke, id: StrokeID? = nil) {
+    /// `nil` if the ink isn't part of the format, or if a point is out of range. `offset` is added to every position, for
+    /// a stroke that was drawn in the coordinates of another page.
+    public init?(_ stroke: PKStroke, id: StrokeID? = nil, offset: CGPoint = .zero) {
         guard let ink = Ink(stroke.ink.inkType) else { return nil }
         let nib = Nib(ink)
         let controls = Array(stroke.path)
-        let points = StrokeReduction.reduce(controls.map { StrokePoint($0, nib: nib) }, ink: ink)
+        let points = StrokeReduction.reduce(controls.map { StrokePoint($0, nib: nib, offset: offset) }, ink: ink)
         guard
             var result = Stroke(
                 id: id ?? StrokeID(stroke.id),
@@ -200,11 +201,11 @@ extension Nib {
 }
 
 extension StrokePoint {
-    fileprivate init(_ point: PKStrokePoint, nib: Nib) {
+    fileprivate init(_ point: PKStrokePoint, nib: Nib, offset: CGPoint) {
         let width = nib.width(for: point.size.width)
         self.init(
-            x: point.location.x,
-            y: point.location.y,
+            x: point.location.x + offset.x,
+            y: point.location.y + offset.y,
             width: width,
             height: width * nib.flatness,
             angle: point.azimuth,

@@ -49,15 +49,19 @@ public enum PaperSize: String, CaseIterable, Sendable {
     }
 }
 
+extension Background {
+    static let ruled = Background(
+        pattern: Pattern(kind: .ruled, spacing: 24, origin: PagePoint(x: 0, y: 96), margin: 72)
+    )
+}
+
 extension Notebook {
     /// A notebook with one empty page.
     public static func new(size: PaperSize, pattern: Background.Pattern.Kind, by device: DeviceID) -> Notebook {
-        let margin = pattern == .ruled ? 72.0 : nil
-        let origin = pattern == .ruled ? PagePoint(x: 0, y: 96) : PagePoint(x: 0, y: 0)
-        let spacing = pattern == .ruled ? 24.0 : 18
-        let background = Background(
-            pattern: Background.Pattern(kind: pattern, spacing: spacing, origin: origin, margin: margin)
-        )
+        let background =
+            pattern == .ruled
+            ? .ruled
+            : Background(pattern: .init(kind: pattern, spacing: 18, origin: PagePoint(x: 0, y: 0), margin: nil))
         var page = Page.empty(width: size.width, height: size.height, background: background)
         page.clock = page.clock.advanced(by: device)
         var list = PageList(id: NotebookID(), pages: [page.id])

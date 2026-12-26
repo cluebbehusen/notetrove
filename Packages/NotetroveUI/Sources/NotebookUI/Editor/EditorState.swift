@@ -1,0 +1,18 @@
+import CoreGraphics
+import NotebookFormat
+import Observation
+
+/// What the controls around the pages need to know about them, and the other way around.
+@Observable
+final class EditorState {
+    /// Counted from one.
+    var currentPage = 1
+    var isScrolling = false
+    /// Where the selected strokes are on the screen, `nil` if nothing is selected.
+    var selection: CGRect?
+    /// Whether a stroke couldn't be added to a page. It has disappeared, and someone has to know.
+    var hasLostStroke = false
+
+    @ObservationIgnored var showPage: ((PageID) -> Void)?
+    @ObservationIgnored var selectionActions: ((SelectionAction) -> Void)?
+}

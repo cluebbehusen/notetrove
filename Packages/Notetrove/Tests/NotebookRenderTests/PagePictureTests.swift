@@ -139,6 +139,19 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
         #expect(try color(picture([group]), x: 45, y: 45) == [255, 255, 255])
     }
 
+    @Test func movedInkIsDrawnWithoutPaper() throws {
+        let strokes = try (1...2).map { try line($0, from: (10, 20 * Double($0)), to: (90, 20 * Double($0))) }
+        let contents = Page(id: PageID(), width: 100, height: 200, items: [layer(strokes)]).contents
+        let rest = PagePicture(contents, hiding: [StrokeID(value: 1)])
+        #expect(try color(rest, x: 50, y: 20) == [255, 255, 255])
+        #expect(try color(rest, x: 50, y: 40)[0] < 40)
+        let moved = InkPicture(contents, hiding: [StrokeID(value: 2)])
+        let image = try #require(moved.image(of: CGRect(x: 50, y: 0, width: 1, height: 60), scale: 1))
+        let data = try #require(image.dataProvider?.data as Data?)
+        #expect(data[20 * image.bytesPerRow + 3] > 200)
+        #expect(data[40 * image.bytesPerRow + 3] == 0)
+    }
+
     @Test func reusesWhatHasNotChanged() throws {
         let strokes = try (1...3).map { try line($0, from: (10, 10 * Double($0)), to: (90, 10 * Double($0))) }
         let old = picture([layer(Array(strokes.prefix(2)))])

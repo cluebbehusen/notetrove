@@ -11,12 +11,13 @@ public struct PagePicture: Sendable {
     private let background: Background
     private let frames: [CGRect]
 
-    /// `old` is an earlier picture of the same page. What hasn't changed is taken from there.
-    public init(_ contents: PageContents, reusing old: PagePicture? = nil) {
+    /// `old` is an earlier picture of the same page. What hasn't changed is taken from there. Strokes in `hidden` are
+    /// left out, because they are shown elsewhere for the moment.
+    public init(_ contents: PageContents, reusing old: PagePicture? = nil, hiding hidden: Set<StrokeID> = []) {
         size = CGSize(width: contents.width, height: contents.height)
         background = contents.background
         frames = Self.frames(in: contents.items)
-        ink = InkPicture(contents, reusing: old?.ink)
+        ink = InkPicture(contents, reusing: old?.ink, hiding: hidden)
     }
 
     /// The frames of items that this version of the app can't draw.
@@ -32,6 +33,13 @@ public struct PagePicture: Sendable {
 
     /// The part of the page in `rect`. `scale` is the number of pixels for a point of the page.
     @InkRendering public func image(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
+        Self.image(of: rect, scale: scale) { context in
+            draw(rect, scale: scale, isDark: isDark, in: context)
+        }
+    }
+
+    /// Makes a bitmap for a part of a page, and lets `draw` fill it in the coordinates of the page.
+    @InkRendering static func image(of rect: CGRect, scale: CGFloat, draw: (CGContext) -> Void) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
             let context = CGContext(
                 data: nil,
@@ -46,7 +54,7 @@ public struct PagePicture: Sendable {
         context.translateBy(x: 0, y: CGFloat(context.height))
         context.scaleBy(x: scale, y: -scale)
         context.translateBy(x: -rect.minX, y: -rect.minY)
-        draw(rect, scale: scale, isDark: isDark, in: context)
+        draw(context)
         return context.makeImage()
     }
 
