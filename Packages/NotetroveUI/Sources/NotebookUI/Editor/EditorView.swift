@@ -10,6 +10,7 @@ struct EditorView: View {
     @State private var editor = EditorState()
     @State private var isShowingPages = false
     @State private var isShowingSettings = false
+    @State private var isChoosingPaper = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var isDark: Bool {
@@ -46,6 +47,12 @@ struct EditorView: View {
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(app: app)
         }
+        .sheet(isPresented: $isChoosingPaper) {
+            NewPageView(paper: app.settings.newPaper) { paper in
+                app.settings.newPaper = paper
+                addPage(paper)
+            }
+        }
         .task(id: ObjectIdentifier(session)) {
             await session.run()
         }
@@ -76,14 +83,19 @@ struct EditorView: View {
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
-            Button("Add Page", systemImage: "plus") { addPage() }
-                .accessibilityIdentifier("addPage")
+            Menu("Add Page", systemImage: "plus") {
+                Button("Other Paper…", systemImage: "doc.badge.plus") { isChoosingPaper = true }
+            } primaryAction: {
+                addPage()
+            }
+            .accessibilityIdentifier("addPage")
         }
     }
 
     private var titleMenu: some View {
         Section(status) {
             Toggle("Always Light Paper", isOn: isAlwaysLight)
+            Button("Add Page with Other Paper…", systemImage: "doc.badge.plus") { isChoosingPaper = true }
             Button("Settings…", systemImage: "gearshape") { isShowingSettings = true }
             #if DEBUG
                 // The simulator can't squeeze.
@@ -108,10 +120,16 @@ struct EditorView: View {
         Task { show(await session.undo()) }
     }
 
-    private func addPage() {
+    /// With the paper of the current page if no other is given.
+    private func addPage(_ paper: PaperChoice? = nil) {
         let pages = session.pageList.pages
         guard pages.indices.contains(editor.currentPage - 1) else { return }
-        session.addPage(after: pages[editor.currentPage - 1])
+        let current = pages[editor.currentPage - 1]
+        if let paper {
+            session.addPage(after: current, size: paper.size, pattern: paper.pattern.kind)
+        } else {
+            session.addPage(after: current)
+        }
         guard session.pageList.pages.indices.contains(editor.currentPage) else { return }
         let new = session.pageList.pages[editor.currentPage]
         // The new page has a place only after the next update.

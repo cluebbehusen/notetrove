@@ -46,7 +46,8 @@ struct NotebookGrid: View {
         .toolbar { toolbar }
         .refreshable { await library.refresh() }
         .sheet(isPresented: $isAddingNotebook) {
-            NewNotebookView(folder: folder) { request in
+            NewNotebookView(folder: folder, paper: app.settings.newPaper) { request in
+                app.settings.newPaper = request.paper
                 Task { await app.create(request) }
             }
         }

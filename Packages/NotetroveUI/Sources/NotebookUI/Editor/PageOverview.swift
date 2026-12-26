@@ -16,7 +16,10 @@ struct PageOverview: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 170), spacing: 20)], spacing: 22) {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 120, maximum: 170), spacing: 20, alignment: .bottom)],
+                        spacing: 22
+                    ) {
                         ForEach(Array(session.pageList.pages.enumerated()), id: \.element) { index, page in
                             item(page, at: index)
                         }

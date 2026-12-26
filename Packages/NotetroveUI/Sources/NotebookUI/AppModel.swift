@@ -74,8 +74,8 @@ final class AppModel {
         await attempt("The notebook can’t be created.") {
             let reference = library.freeReference(title: request.title, folder: request.folder)
             let notebook = Notebook.new(
-                size: request.size,
-                pattern: request.pattern,
+                size: request.paper.size,
+                pattern: request.paper.pattern.kind,
                 by: DeviceID(value: .random(in: 1 ... .max))
             )
             session = await NotebookSession(

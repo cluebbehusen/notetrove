@@ -26,6 +26,17 @@ final class AppSettings {
         didSet { store.set(palette.rawValue, forKey: "palette") }
     }
 
+    /// What someone has chosen last for a new page or notebook. Hardly anyone uses many kinds of paper.
+    var newPaper: PaperChoice {
+        didSet {
+            do {
+                store.set(try JSONEncoder().encode(newPaper), forKey: "newPaper")
+            } catch {
+                assertionFailure("paper can always be encoded")
+            }
+        }
+    }
+
     /// A notebook can ask for light paper, whatever the setting.
     func showsDarkPaper(for pageList: PageList?, isDark: Bool) -> Bool {
         isDark && paper == .matchSystem && pageList?.isAlwaysLight != true
@@ -39,5 +50,15 @@ final class AppSettings {
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
         railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
         palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc
+        newPaper = store.data(forKey: "newPaper").flatMap(Self.paper) ?? PaperChoice()
+    }
+
+    /// `nil` if another version of the app has stored it in a different way.
+    private static func paper(from data: Data) -> PaperChoice? {
+        do {
+            return try JSONDecoder().decode(PaperChoice.self, from: data)
+        } catch {
+            return nil
+        }
     }
 }
