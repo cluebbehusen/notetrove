@@ -5,77 +5,6 @@ import Testing
 
 @testable import NotebookEditing
 
-/// A folder with a library, and the private copies of two devices.
-@MainActor
-private final class Setting {
-    static let place = NotebookReference(title: "Notes")
-    let folder = FileManager.default.temporaryDirectory.appending(path: "NotebookEditingTests-\(UUID().uuidString)")
-    let location: FolderLocation
-
-    init() throws {
-        let root = folder.appending(path: "Library")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        location = FolderLocation(root)
-    }
-
-    deinit {
-        do {
-            try FileManager.default.removeItem(at: folder)
-        } catch {
-            print("could not remove \(folder.path): \(error)")
-        }
-    }
-
-    func library(_ device: String) -> Library {
-        Library(location, privateCopies: folder.appending(path: device))
-    }
-
-    /// Creates the notebook if it doesn't exist yet, and opens it.
-    func session(_ device: String = "one", timing: NotebookSession.Timing = .slow) async throws -> NotebookSession {
-        let library = library(device)
-        let new = Notebook.new(size: .letter, pattern: .ruled, by: DeviceID(value: 1))
-        let exists = await location.exists(Self.place)
-        let notebook = try await exists ? library.openNotebook(Self.place) : library.create(new, as: Self.place)
-        let session = await NotebookSession(notebook, in: library, timing: timing)
-        for page in session.pageList.pages {
-            await session.load(page)
-        }
-        return session
-    }
-}
-
-extension NotebookSession.Timing {
-    /// Never saves or exchanges by itself during a test.
-    fileprivate static var slow: Self {
-        var timing = Self()
-        timing.pause = .seconds(1000)
-        timing.longestWait = .seconds(1000)
-        timing.exchangeInterval = .seconds(1000)
-        return timing
-    }
-}
-
-private func stroke(_ number: UInt32, x: Double = 100, y: Double = 100) throws -> Stroke {
-    let points = [StrokePoint(x: x, y: y, width: 2), StrokePoint(x: x + 20, y: y + 20, width: 2)]
-    return try #require(Stroke(id: StrokeID(value: number), ink: .pen, color: .black, points: points))
-}
-
-extension NotebookSession {
-    fileprivate func notes(on page: PageID? = nil) throws -> InkLayer {
-        let id = try page ?? #require(pageList.pages.first)
-        return try #require(pages[id]?.loaded?.layer(forHighlights: false))
-    }
-
-    fileprivate func write(_ stroke: Stroke, on page: PageID? = nil) throws {
-        let id = try page ?? #require(pageList.pages.first)
-        #expect(perform(.ink(id, [.adding(stroke, to: try notes(on: id))])))
-    }
-
-    fileprivate func ids(on page: PageID? = nil) throws -> [UInt32] {
-        try notes(on: page).strokes.map(\.id.value)
-    }
-}
-
 @MainActor
 @Suite struct NotebookSessionTests {
     private let setting: Setting
@@ -122,6 +51,50 @@ extension NotebookSession {
         #expect(try session.ids() == [1, 2])
     }
 
+    /// The eraser removes one stroke after the other, and one undo brings all of them back.
+    @Test func joinedChangesAreUndoneTogether() async throws {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        for number in 1...3 {
+            try session.write(try stroke(UInt32(number)))
+        }
+        for number in [2, 1, 3] {
+            let change = InkChange.replacing([StrokeID(value: UInt32(number)): []], in: try session.notes())
+            #expect(session.perform(.ink(first, [try #require(change)]), joinsLast: number != 2))
+        }
+        #expect(try session.ids().isEmpty)
+        await session.undo()
+        #expect(try session.ids() == [1, 2, 3])
+        await session.redo()
+        #expect(try session.ids().isEmpty)
+
+        await session.undo()
+        session.addPage(after: first)
+        try session.write(try stroke(4))
+        let page = session.pageList.pages[1]
+        #expect(session.perform(.ink(page, [.adding(try stroke(5), to: try session.notes(on: page))]), joinsLast: true))
+        await session.undo()
+        #expect(try session.ids().contains(4))
+    }
+
+    /// Someone can undo with the keyboard while the eraser is still down.
+    @Test func afterAnUndoNothingIsJoined() async throws {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        try session.write(try stroke(1))
+        try session.write(try stroke(2))
+        func erase(joinsLast: Bool) throws {
+            let change = try #require(InkChange.replacing([StrokeID(value: 1): []], in: try session.notes()))
+            #expect(session.perform(.ink(first, [change]), joinsLast: joinsLast))
+        }
+        try erase(joinsLast: false)
+        await session.undo()
+        try erase(joinsLast: true)
+        #expect(try session.ids() == [2])
+        await session.undo()
+        #expect(try session.ids() == [1, 2])
+    }
+
     @Test func aNewChangeEndsRedoing() async throws {
         let session = try await setting.session()
         try session.write(try stroke(1))
@@ -154,6 +127,17 @@ extension NotebookSession {
         #expect(!session.hasUnsavedChanges)
     }
 
+    @Test func thePaperOfANotebookIsSavedAndCanBeUndone() async throws {
+        let session = try await setting.session()
+        #expect(session.perform(.paper(isAlwaysLight: true)))
+        #expect(!session.perform(.paper(isAlwaysLight: true)))
+        #expect(await session.undo() == nil)
+        #expect(!session.pageList.isAlwaysLight)
+        await session.redo()
+        #expect(await session.close())
+        #expect(try await setting.session().pageList.isAlwaysLight)
+    }
+
     // MARK: Saving
 
     @Test func changesSurviveClosingAndOpening() async throws {
@@ -179,6 +163,18 @@ extension NotebookSession {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(!session.hasUnsavedChanges)
+        #expect(try await setting.session().ids() == [1])
+    }
+
+    /// PencilKit reports a stroke a moment after the pen was lifted.
+    @Test(.timeLimit(.minutes(1))) func closingWaitsForTheLastStroke() async throws {
+        let session = try await setting.session()
+        session.isPenDown = true
+        let closing = Task { await session.close() }
+        try await Task.sleep(for: .milliseconds(50))
+        try session.write(try stroke(1))
+        session.isPenDown = false
+        #expect(await closing.value)
         #expect(try await setting.session().ids() == [1])
     }
 
@@ -353,7 +349,10 @@ extension NotebookSession {
         try Data().write(to: file)
         #expect(try await setting.session().pages[id] == .unusable(.unreadable(.empty)))
         try FileManager.default.removeItem(at: file)
-        #expect(try await setting.session().pages[id] == .missing)
+        let incomplete = try await setting.session()
+        #expect(incomplete.pages[id] == .missing)
+        incomplete.addPage(after: id)
+        #expect(incomplete.pages[incomplete.pageList.pages[1]]?.loaded?.isEditable == true)
     }
 
     @Test func newPagesLookLikeTheOneBefore() async throws {

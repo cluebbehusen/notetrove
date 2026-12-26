@@ -111,6 +111,7 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         #expect(list.bookmarks.isEmpty)
         #expect(list.tags.isEmpty)
         #expect(list.mergeRules == 0)
+        #expect(!list.isAlwaysLight)
     }
 
     @Test(
@@ -145,6 +146,7 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         list.deletions[.numbered(3)] = PageList.Deletion(clock: VersionVector(["a": 2]), time: "")
         list.bookmarks = [PageList.Bookmark(page: .numbered(1), title: "Start")]
         list.tags = ["exam"]
+        list.isAlwaysLight = true
         list.mergeRules = 1
         #expect(list.fields["future"] == 1)
         #expect(
@@ -154,14 +156,19 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         )
         #expect(list.bookmarks.map(\.title) == ["Start"])
         #expect(list.tags == ["exam"])
+        #expect(list.isAlwaysLight)
+        #expect(list.fields["paper"] == "light")
         #expect(try PageList(.object(list.fields)) == list)
     }
 
     @Test func removesFieldsThatAreEmpty() throws {
-        var list = try PageList(changed(pageListJSON, ["merged": 1, "tags": ["a"], "bookmarks": [["page": "1"], 1]]))
+        var list = try PageList(
+            changed(pageListJSON, ["merged": 1, "tags": ["a"], "paper": "light", "bookmarks": [["page": "1"], 1]])
+        )
         #expect(list.bookmarks.isEmpty)
         list.mergeRules = 0
         list.tags = []
+        list.isAlwaysLight = false
         list.bookmarks = []
         #expect(try list == PageList(pageListJSON))
     }
