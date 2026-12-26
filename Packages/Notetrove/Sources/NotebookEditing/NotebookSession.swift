@@ -146,7 +146,7 @@ extension NotebookSession {
     @discardableResult
     public func undo() async -> PageID? {
         await prepare(history.undoSteps.last)
-        let page = history.undoSteps.last?.page
+        let page = history.undoSteps.last?.mainPage
         var history = history
         let isDone = history.undo(apply)
         self.history = history
@@ -157,24 +157,25 @@ extension NotebookSession {
     @discardableResult
     public func redo() async -> PageID? {
         await prepare(history.redoSteps.last)
-        let page = history.redoSteps.last?.page
+        let page = history.redoSteps.last?.mainPage
         var history = history
         let isDone = history.redo(apply)
         self.history = history
         return isDone ? page : nil
     }
 
-    /// The page of a change can have been unloaded since.
+    /// The pages of a change can have been unloaded since.
     private func prepare(_ change: NotebookChange?) async {
-        guard let page = change?.page, pageList.pages.contains(page) else { return }
-        await load(page)
+        for page in change?.pages ?? [] where pageList.pages.contains(page) {
+            await load(page)
+        }
     }
 
     /// Makes a change and returns the one that takes it back.
     private func apply(_ change: NotebookChange) -> NotebookChange? {
         let inverse: NotebookChange? =
             switch change {
-            case .ink(let page, let changes): applyInk(changes, to: page)
+            case .ink(let changes): applyInk(changes)
             case .insertPage(let page, let index): insert(page, at: index)
             case .deletePage(let page): delete(page)
             case .movePage(let page, let index): move(page, to: index)
@@ -186,18 +187,25 @@ extension NotebookSession {
         return inverse
     }
 
-    private func applyInk(_ changes: [InkChange], to id: PageID) -> NotebookChange? {
-        guard var page = pages[id]?.loaded else { return nil }
+    /// Changes all of the pages or none.
+    private func applyInk(_ changes: [PageID: [InkChange]]) -> NotebookChange? {
+        var changed: [PageID: LoadedPage] = [:]
         do {
-            for change in changes {
-                try page.apply(change)
+            for (id, changes) in changes {
+                guard var page = pages[id]?.loaded else { return nil }
+                for change in changes {
+                    try page.apply(change)
+                }
+                changed[id] = page
             }
         } catch {
             return nil
         }
-        pages[id] = .ready(page)
-        unsaved.add(id, isReduced: changes.contains { !$0.removed.isEmpty })
-        return .ink(id, changes.reversed().map(\.inverse))
+        for (id, page) in changed {
+            pages[id] = .ready(page)
+        }
+        unsaved.add(changes)
+        return .ink(changes.mapValues { $0.reversed().map(\.inverse) })
     }
 
     private func insert(_ page: Page, at index: Int) -> NotebookChange? {
@@ -205,7 +213,7 @@ extension NotebookSession {
         pageList.pages.insert(page.id, at: min(max(index, 0), pageList.pages.count))
         unsaved.includesPageList = true
         pages[page.id] = .ready(LoadedPage(page))
-        unsaved.add(page.id, isReduced: false)
+        unsaved.add(page.id)
         return .deletePage(page.id)
     }
 

@@ -42,7 +42,13 @@ public struct InkChange: Hashable, Sendable {
 extension InkChange {
     /// Adds a stroke on top of the others.
     public static func adding(_ stroke: Stroke, to layer: InkLayer) -> InkChange {
-        InkChange(layer: layer.index, removed: [], inserted: [Placed(index: layer.strokes.count, stroke: stroke)])
+        adding([stroke], to: layer)
+    }
+
+    /// Adds strokes on top of the others, the last one at the top.
+    public static func adding(_ strokes: [Stroke], to layer: InkLayer) -> InkChange {
+        let placed = strokes.enumerated().map { Placed(index: layer.strokes.count + $0.offset, stroke: $0.element) }
+        return InkChange(layer: layer.index, removed: [], inserted: placed)
     }
 
     /// Puts other strokes in the place of some, or nothing if the list for a stroke is empty. `nil` if nothing changes.

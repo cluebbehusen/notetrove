@@ -2,8 +2,8 @@ public import NotebookFormat
 
 /// Something a person has done to a notebook, and can undo.
 public enum NotebookChange: Hashable, Sendable {
-    /// Changes in several layers of a page that belong together.
-    case ink(PageID, [InkChange])
+    /// Changes in several layers that belong together. More than one page changes when something moves between them.
+    case ink([PageID: [InkChange]])
     case insertPage(Page, index: Int)
     case deletePage(PageID)
     case movePage(PageID, index: Int)
@@ -17,13 +17,26 @@ public enum NotebookChange: Hashable, Sendable {
         }
     }
 
-    /// The page that the change is about, `nil` for the settings of the notebook.
-    var page: PageID? {
+    public static func ink(_ page: PageID, _ changes: [InkChange]) -> NotebookChange {
+        .ink([page: changes])
+    }
+
+    /// The pages that the change is about.
+    var pages: Set<PageID> {
         switch self {
-        case .ink(let page, _), .deletePage(let page), .movePage(let page, _): page
-        case .insertPage(let page, _): page.id
-        case .paper: nil
+        case .ink(let changes): Set(changes.keys)
+        case .deletePage(let page), .movePage(let page, _): [page]
+        case .insertPage(let page, _): [page.id]
+        case .paper: []
         }
+    }
+
+    /// The page on which the change can be seen best: the one that gets the most strokes. `nil` for the settings of the
+    /// notebook.
+    var mainPage: PageID? {
+        guard case .ink(let changes) = self else { return pages.first }
+        let counts = changes.mapValues { $0.reduce(0) { $0 + $1.inserted.count } }
+        return counts.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
     }
 }
 
@@ -45,15 +58,15 @@ struct ChangeHistory {
         canExtendLast = true
     }
 
-    /// Makes a change part of the step before it, if both are ink on the same page.
+    /// Makes a change part of the step before it, if both are ink on the same pages.
     mutating func extendLast(with inverse: NotebookChange) {
-        guard canExtendLast, case .ink(let page, let changes) = inverse,
-            case .ink(page, let earlier)? = undoSteps.last
+        guard canExtendLast, case .ink(let changes) = inverse, case .ink(let earlier)? = undoSteps.last,
+            changes.keys == earlier.keys
         else {
             record(inverse: inverse)
             return
         }
-        undoSteps[undoSteps.count - 1] = .ink(page, changes + earlier)
+        undoSteps[undoSteps.count - 1] = .ink(changes.merging(earlier) { $0 + $1 })
         redoSteps = []
     }
 
@@ -75,8 +88,8 @@ struct ChangeHistory {
     /// Forgets the steps of a page that was replaced, because they don't describe it anymore.
     mutating func forget(_ page: PageID) {
         canExtendLast = false
-        undoSteps.removeAll { $0.page == page }
-        redoSteps.removeAll { $0.page == page }
+        undoSteps.removeAll { $0.pages.contains(page) }
+        redoSteps.removeAll { $0.pages.contains(page) }
     }
 
     /// Forgets the steps with places in a list that was changed by someone else.

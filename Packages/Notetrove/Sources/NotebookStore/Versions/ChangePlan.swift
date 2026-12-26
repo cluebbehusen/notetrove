@@ -21,8 +21,8 @@ struct ChangePlan {
     private var blockedNames: Set<String>
 
     /// `notebook` lists all pages, and contains those that may differ from their file. `loaded` are the pages that were
-    /// read from the files of `versions`. Pages in `order` are changed in this order: when ink moves from one page to
-    /// another, its destination has to come first.
+    /// read from the files of `versions`. When ink moves from one page to another, its destination has to come first. Pages
+    /// that have lost something are therefore written last, and in this `order` if there are several.
     init(
         from versions: NotebookVersions,
         loaded: [FileEntry: Page],
@@ -51,22 +51,25 @@ struct ChangePlan {
         let isComplete = contents.count == changed.count
 
         var replacements: [FileChange] = []
+        // What is missing on a page may have moved to another one, and that one has to be written first.
+        var reductions: [FileChange] = []
         for page in changed {
             guard let contents = contents[page.id] else { continue }
             let old = currentFile(of: page.id)
-            if !isComplete, let old, let before = loaded[old], !page.keepsContents(of: before) {
+            let isReduced = old.flatMap { loaded[$0] }.map { !page.keepsContents(of: $0) } ?? false
+            if !isComplete, isReduced {
                 block(page.id, .waitsForOtherPage)
                 continue
             }
             let change = FileChange.write(name: name(of: page.id), contents: contents, replacing: old)
             if let old {
-                replacements.append(change)
+                if isReduced { reductions.append(change) } else { replacements.append(change) }
                 replacedPages.append(ReplacedPage(id: page.id, entry: old, isCurrent: true, isDeleted: false))
             } else {
                 changes.append(change)
             }
         }
-        changes += replacements
+        changes += replacements + reductions
     }
 
     private mutating func contents(of page: Page) -> [UInt8]? {

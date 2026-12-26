@@ -33,6 +33,8 @@ final class PagesController: UIViewController {
     private var hasFittedZoom = false
     private var margins = PageMargins(edge: .left)
     private var loading: Task<Void, Never>?
+    /// The page of something that is being dragged. It stays, however far away it is.
+    var heldPage: PageID?
 
     private lazy var canvas = CanvasController(self)
     private lazy var eraser = EraserController(self)
@@ -129,7 +131,7 @@ extension PagesController {
     private func updateVisiblePages() {
         guard view.bounds.width > 0 else { return }
         let visible = layout.pages(in: visibleRect.insetBy(dx: 0, dy: -visibleRect.height / 2))
-        let wanted = Set(order[visible])
+        let wanted = Set(order[visible]).union(heldPage.map { [$0] } ?? [])
         for (id, view) in pageViews where !wanted.contains(id) {
             view.removeFromSuperview()
             pageViews[id] = nil

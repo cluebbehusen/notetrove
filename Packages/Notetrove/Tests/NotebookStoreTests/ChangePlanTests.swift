@@ -54,6 +54,28 @@ import Testing
         )
     }
 
+    /// The exchange with the library doesn't know what has moved where. It only sees which page has lost something.
+    @Test func pagesThatHaveLostSomethingComeLast() throws {
+        var before = notebook(1, 2)
+        before.write(stroke(1, x: 0, y: 0), on: .numbered(1), by: "a")
+        let folder = try test.putNotebook(before)
+        var reader = NotebookReader()
+        let versions = try reader.readFolder(folder)
+        let loaded = Dictionary(
+            uniqueKeysWithValues: versions.pages.compactMap { id, versions in
+                versions.first.flatMap { version in before.pages[id].map { (version.entry, $0) } }
+            }
+        )
+        var after = before
+        after.edit(.numbered(1), by: "a") { $0.strokes = [] }
+        after.write(stroke(1, x: 0, y: 0), on: .numbered(2), by: "a")
+        #expect(
+            names(ChangePlan(from: versions, loaded: loaded, to: after).changes) == [
+                "replace pages/\(PageID.numbered(2)).json.gz", "replace pages/\(PageID.numbered(1)).json.gz",
+            ]
+        )
+    }
+
     @Test func plainNotebooksStayPlain() throws {
         var plain = notebook(1)
         plain.pageList = try plain.pageList.storingPagesPlain(by: "a")

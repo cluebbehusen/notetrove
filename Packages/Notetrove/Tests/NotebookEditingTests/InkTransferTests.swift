@@ -1,0 +1,153 @@
+import Foundation
+import NotebookFormat
+import NotebookStore
+import Testing
+
+@testable import NotebookEditing
+
+/// Moving strokes from one page to another.
+@MainActor
+@Suite struct InkTransferTests {
+    private let setting: Setting
+
+    init() throws {
+        setting = try Setting()
+    }
+
+    /// A notebook with two pages, and strokes on the first one.
+    private func session(strokes: ClosedRange<UInt32> = 1...3) async throws -> (NotebookSession, PageID, PageID) {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        for number in strokes {
+            try session.write(try stroke(number))
+        }
+        session.addPage(after: first)
+        return (session, first, session.pageList.pages[1])
+    }
+
+    private func transfer(
+        _ ids: Set<UInt32>,
+        from source: PageID,
+        to target: PageID,
+        in session: NotebookSession
+    ) throws -> InkTransfer {
+        let pages = try [source, target].map { try #require(session.pages[$0]?.loaded) }
+        return try #require(InkTransfer(of: Set(ids.map(StrokeID.init)), from: pages[0], to: pages[1]) { $0 })
+    }
+
+    @Test func isOneStepOnBothPages() async throws {
+        let (session, first, second) = try await session()
+        let transfer = try transfer([1, 3], from: first, to: second, in: session)
+        #expect(session.perform(transfer.change))
+        #expect(try session.ids(on: first) == [2])
+        #expect(try session.ids(on: second) == [1, 3])
+        #expect(transfer.strokes == [StrokeID(value: 1), StrokeID(value: 3)])
+
+        #expect(await session.undo() == first)
+        #expect(try session.ids(on: first) == [1, 2, 3])
+        #expect(try session.ids(on: second).isEmpty)
+        #expect(await session.redo() == second)
+        #expect(try session.ids(on: second) == [1, 3])
+    }
+
+    /// Both pages can have been unloaded since.
+    @Test func canBeUndoneFromFarAway() async throws {
+        let (session, first, second) = try await session()
+        #expect(session.perform(try transfer([1], from: first, to: second, in: session).change))
+        await session.save()
+        session.unloadPages(except: [])
+        #expect(session.pages.isEmpty)
+        await session.undo()
+        #expect(try session.ids(on: first) == [1, 2, 3])
+        #expect(try session.ids(on: second).isEmpty)
+    }
+
+    /// If one page can't be changed, the other stays as it is.
+    @Test func changesBothPagesOrNone() async throws {
+        let (session, first, second) = try await session()
+        let outdated = try transfer([1, 2], from: first, to: second, in: session)
+        try session.write(try stroke(9), on: second)
+        let layer = try session.notes(on: first)
+        let erased = try #require(InkChange.replacing([StrokeID(value: 1): []], in: layer))
+        #expect(session.perform(.ink(first, [erased])))
+        #expect(!session.perform(outdated.change))
+        #expect(try session.ids(on: first) == [2, 3])
+        #expect(try session.ids(on: second) == [9])
+    }
+
+    @Test func highlightsStayHighlights() async throws {
+        let (session, first, second) = try await session(strokes: 1...1)
+        let highlights = try #require(session.pages[first]?.loaded?.layer(forHighlights: true))
+        #expect(session.perform(.ink(first, [.adding([try stroke(7), try stroke(8)], to: highlights)])))
+        #expect(session.perform(try transfer([1, 7, 8], from: first, to: second, in: session).change))
+        let page = try #require(session.pages[second]?.loaded)
+        #expect(page.layer(forHighlights: true)?.strokes.map(\.id.value) == [7, 8])
+        #expect(page.layer(forHighlights: false)?.strokes.map(\.id.value) == [1])
+        #expect(session.pages[first]?.loaded?.layers.allSatisfy(\.strokes.isEmpty) == true)
+    }
+
+    /// Back on the first page, the old id belongs to a stroke that was erased there.
+    @Test func aStrokeThatComesBackGetsANewID() async throws {
+        let (session, first, second) = try await session(strokes: 1...1)
+        #expect(session.perform(try transfer([1], from: first, to: second, in: session).change))
+        let back = try transfer([1], from: second, to: first, in: session)
+        #expect(session.perform(back.change))
+        let ids = try session.ids(on: first)
+        #expect(ids.count == 1)
+        #expect(ids != [1])
+        #expect(Set(ids.map(StrokeID.init)) == back.strokes)
+    }
+
+    @Test func thereHasToBeSomethingToMove() async throws {
+        let (session, first, second) = try await session()
+        let pages = [first, second].compactMap { session.pages[$0]?.loaded }
+        #expect(InkTransfer(of: [StrokeID(value: 99)], from: pages[0], to: pages[1]) { $0 } == nil)
+        #expect(InkTransfer(of: [StrokeID(value: 1)], from: pages[0], to: pages[0]) { $0 } == nil)
+    }
+
+    @Test func arrivesOnAnotherDevice() async throws {
+        let (session, first, second) = try await session()
+        await session.exchange()
+        let other = try await setting.session("two")
+        #expect(session.perform(try transfer([1, 2], from: first, to: second, in: session).change))
+        await session.exchange()
+        await other.exchange()
+        #expect(try other.ids(on: first) == [3])
+        #expect(try other.ids(on: second) == [1, 2])
+    }
+}
+
+@Suite struct SavingOrderTests {
+    private let pages = (0..<3).map { _ in PageID() }
+
+    private func change(removed: Int = 0, inserted: Int = 0) throws -> [InkChange] {
+        let placed = try (0..<max(removed, inserted)).map {
+            InkChange.Placed(index: $0, stroke: try stroke(UInt32($0 + 1)))
+        }
+        return [
+            InkChange(layer: 0, removed: Array(placed.prefix(removed)), inserted: Array(placed.prefix(inserted)))
+        ]
+    }
+
+    /// A stroke must never be missing on both pages.
+    @Test func destinationsComeFirst() throws {
+        var unsaved = UnsavedChanges()
+        unsaved.add([pages[0]: try change(inserted: 1)])
+        // Something is erased on the second page, and then it gets a stroke from the first.
+        unsaved.add([pages[1]: try change(removed: 1)])
+        unsaved.add([pages[0]: try change(removed: 1), pages[1]: try change(inserted: 1)])
+        #expect(unsaved.savingOrder == [pages[1], pages[0]])
+        unsaved.add([pages[1]: try change(removed: 1), pages[2]: try change(inserted: 1)])
+        #expect(unsaved.savingOrder == [pages[2], pages[1], pages[0]])
+        unsaved.remove(pages[2])
+        #expect(unsaved.savingOrder == [pages[1], pages[0]])
+    }
+
+    @Test func anExchangeBetweenTwoPagesStillEnds() throws {
+        var unsaved = UnsavedChanges()
+        unsaved.add([pages[0]: try change(removed: 1), pages[1]: try change(inserted: 1)])
+        unsaved.add([pages[1]: try change(removed: 1), pages[0]: try change(inserted: 1)])
+        #expect(Set(unsaved.savingOrder) == [pages[0], pages[1]])
+        #expect(unsaved.savingOrder.count == 2)
+    }
+}

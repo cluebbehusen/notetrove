@@ -28,6 +28,8 @@ final class LassoController {
         let id = UUID()
         let start: CGPoint
         var distance = CGPoint.zero
+        /// Where the selection goes if the pen is lifted now.
+        var page: PageView
     }
 
     /// How far the pen can move, in points of the screen, and still have tapped.
@@ -42,9 +44,13 @@ final class LassoController {
     private var drawnPage: PageView?
     private var selection: Selection?
     private var drag: Drag?
+    /// Where the pen is on the screen while it moves the selection.
+    private var penPosition: CGPoint?
+    private let scroller: EdgeScroller
 
     init(_ pages: PagesController) {
         self.pages = pages
+        scroller = EdgeScroller(pages.scrollView)
         for shape in [line, frame] {
             shape.actions = ["path": NSNull(), "position": NSNull(), "lineWidth": NSNull(), "strokeColor": NSNull()]
             shape.zPosition = 10
@@ -54,6 +60,7 @@ final class LassoController {
         floating.zPosition = 9
         pages.content.layer.addSublayer(floating)
         updateAppearance()
+        scroller.onScroll = { [weak self] in self?.followPen() }
     }
 
     /// Lines keep their width on the screen, whatever the zoom.
@@ -71,13 +78,16 @@ final class LassoController {
     func pen(_ phase: PenGesture.Phase, _ points: [CGPoint]) {
         switch phase {
         case .began: begin(points)
-        case .moved: drag == nil ? draw(points) : move(to: points.last)
+        case .moved: drag == nil ? draw(points) : hold(at: points.last)
         case .ended: drag == nil ? finishDrawing() : finishMoving()
         case .cancelled:
             way = []
             line.path = nil
-            drag?.distance = .zero
-            if drag != nil { finishMoving() }
+            if let selection, drag != nil {
+                drag?.distance = .zero
+                drag?.page = selection.page
+                finishMoving()
+            }
         }
     }
 
@@ -186,8 +196,9 @@ final class LassoController {
     // MARK: Moving
 
     private func beginMoving(_ selection: Selection, at point: CGPoint) {
-        let new = Drag(start: point)
+        let new = Drag(start: point, page: selection.page)
         drag = new
+        pages.heldPage = selection.page.page
         showFrame()
         guard let loaded = pages.session.pages[selection.page.page]?.loaded else { return }
         let others = Set(loaded.layers.flatMap(\.strokes).map(\.id)).subtracting(selection.strokes)
@@ -206,15 +217,32 @@ final class LassoController {
         }
     }
 
-    /// The middle of the selection stays on its page. Ink outside of it couldn't be seen or selected again.
-    private func move(to point: CGPoint?) {
-        guard let point, let selection, let old = drag else { return }
-        let page = selection.page.frame
+    private func hold(at point: CGPoint?) {
+        guard let point else { return }
+        let position = pages.view.convert(point, from: pages.content)
+        penPosition = position
+        move(to: point)
+        scroller.hold(at: position.y)
+    }
+
+    /// The pages have moved under the pen.
+    private func followPen() {
+        guard let penPosition else { return }
+        move(to: pages.content.convert(penPosition, from: pages.view))
+    }
+
+    /// The middle of the selection is always on a page. Ink outside of one couldn't be seen or selected again.
+    private func move(to point: CGPoint) {
+        guard let selection, let old = drag else { return }
         let bounds = selection.page.convert(selection.bounds, to: pages.content)
+        let middle = CGPoint(x: bounds.midX + point.x - old.start.x, y: bounds.midY + point.y - old.start.y)
+        let target = pages.editablePage(at: middle)?.view ?? old.page
+        let page = target.frame
         let distance = CGPoint(
-            x: min(max(point.x - old.start.x, page.minX - bounds.midX), page.maxX - bounds.midX),
-            y: min(max(point.y - old.start.y, page.minY - bounds.midY), page.maxY - bounds.midY)
+            x: min(max(middle.x, page.minX), page.maxX) - bounds.midX,
+            y: min(max(middle.y, page.minY), page.maxY) - bounds.midY
         )
+        drag?.page = target
         floating.position.x += distance.x - old.distance.x
         floating.position.y += distance.y - old.distance.y
         frame.position = distance
@@ -222,9 +250,19 @@ final class LassoController {
     }
 
     private func finishMoving() {
-        guard let selection, let distance = drag?.distance else { return }
-        drag = nil
-        if distance != .zero {
+        guard let selection, let drag else { return }
+        self.drag = nil
+        penPosition = nil
+        scroller.stop()
+        pages.heldPage = nil
+        if drag.page !== selection.page, let strokes = transfer(selection, to: drag.page, by: drag.distance) {
+            showAfterMoving(on: drag.page)
+            selection.page.hide([])
+            select(strokes, on: drag.page)
+            return
+        }
+        let distance = drag.distance
+        if distance != .zero, drag.page === selection.page {
             let scale = selection.page.placeScale
             change(selection) { stroke in
                 var stroke = stroke
@@ -233,13 +271,39 @@ final class LassoController {
                 return [stroke]
             }
         }
-        // The page shows the strokes at their new place in the same frame in which the floating ones disappear.
-        selection.page.hide([]) { [self] in
+        showAfterMoving(on: selection.page)
+        select(selection.strokes, on: selection.page)
+    }
+
+    /// The page shows the strokes at their new place in the same frame in which the floating ones disappear.
+    private func showAfterMoving(on page: PageView) {
+        page.hide([]) { [self] in
             guard drag == nil else { return }
             floating.isHidden = true
             floating.contents = nil
         }
-        select(selection.strokes, on: selection.page)
+    }
+
+    /// Moves the strokes to another page, and returns them. `nil` if that isn't possible.
+    ///
+    /// They look the same as while they were dragged, also if the other page is shown smaller.
+    private func transfer(_ selection: Selection, to target: PageView, by distance: CGPoint) -> Set<StrokeID>? {
+        guard let source = pages.session.pages[selection.page.page]?.loaded,
+            let page = pages.session.pages[target.page]?.loaded
+        else { return nil }
+        let corner = selection.page.convert(CGPoint.zero, to: pages.content)
+        let origin = target.convert(CGPoint(x: corner.x + distance.x, y: corner.y + distance.y), from: pages.content)
+        let scale = selection.page.placeScale / target.placeScale
+        let place = PageTransform(a: scale, b: 0, c: 0, d: scale, e: origin.x, f: origin.y)
+        let transfer = InkTransfer(of: selection.strokes, from: source, to: page) { stroke in
+            var stroke = stroke
+            stroke.transform = stroke.transform.followed(by: place)
+            return stroke
+        }
+        guard let transfer, pages.session.perform(transfer.change) else { return nil }
+        pages.show(selection.page.page)
+        pages.show(target.page)
+        return transfer.strokes
     }
 
     // MARK: Actions
