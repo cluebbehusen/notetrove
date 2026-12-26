@@ -1,4 +1,5 @@
 import NotebookFormat
+import TestSupport
 
 /// Devices that write, erase, add, delete, move, and resize pages, add tags, and merge at random moments.
 struct RandomHistory {
