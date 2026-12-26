@@ -69,6 +69,19 @@ final class NotebookTests: XCTestCase {
     }
 
     @MainActor
+    func testANotebookCanBeDeleted() {
+        let app = launch()
+        let title = createNotebook(in: app)
+        app.buttons["closeNotebook"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.press(forDuration: 1)
+        app.buttons["Delete"].firstMatch.tap()
+        app.buttons["Delete Notebook"].firstMatch.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
     func testPagesCanBeAdded() {
         let app = launch()
         _ = createNotebook(in: app)
