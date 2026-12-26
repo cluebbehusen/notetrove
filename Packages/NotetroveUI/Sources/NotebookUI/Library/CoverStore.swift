@@ -7,6 +7,8 @@ import NotebookStore
 /// A notebook as the library shows it: its first page, and how many there are.
 struct Cover {
     let image: CGImage?
+    /// Why there is no image, `nil` if the notebook has no pages.
+    var problem: String?
     let pageCount: Int
     let aspectRatio: CGFloat
 }
@@ -56,8 +58,13 @@ final class CoverStore {
 
     @InkRendering
     private static func draw(_ preview: NotebookPreview, isDark: Bool) -> Cover {
-        guard let page = preview.firstPage else {
-            return Cover(image: nil, pageCount: preview.pageList.pages.count, aspectRatio: 612 / 792)
+        guard case .ready(let page)? = preview.firstPage else {
+            return Cover(
+                image: nil,
+                problem: preview.firstPage.flatMap(Wording.explanation),
+                pageCount: preview.pageList.pages.count,
+                aspectRatio: 612 / 792
+            )
         }
         let picture = PagePicture(page.contents)
         let image = picture.image(

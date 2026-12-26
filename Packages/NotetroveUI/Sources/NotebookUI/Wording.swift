@@ -3,7 +3,7 @@ import NotebookFormat
 import NotebookStore
 
 /// Says in plain words what has happened to a file.
-enum Wording {
+nonisolated enum Wording {
     static func explanation(of error: (any Error)?) -> String {
         switch error {
         case let error as StoreError: explanation(of: error)
@@ -42,6 +42,15 @@ enum Wording {
         case .newerVersion: "It was made with a newer version of Notetrove. Update the app to open it."
         case .tooLarge, .notWritable: "It is too large, or contains something that can’t be saved."
         case .damagedArchive, .invalidJSON, .wrongKind, .invalidField: "The file is damaged. It stays as it is."
+        }
+    }
+
+    /// `nil` if nothing is wrong with the page.
+    static func explanation(of page: PageState) -> String? {
+        switch page {
+        case .ready: nil
+        case .missing: "The first page hasn’t arrived yet."
+        case .unusable(let reason): explanation(of: reason)
         }
     }
 

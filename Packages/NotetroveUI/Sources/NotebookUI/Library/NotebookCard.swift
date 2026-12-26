@@ -47,7 +47,7 @@ struct NotebookCard: View {
             if case .ready(let cover) = cover, let image = cover.image {
                 Image(decorative: image, scale: 1)
                     .resizable()
-            } else if case .unavailable = cover {
+            } else if problem != nil {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.title2)
                     .foregroundStyle(Theme.margin)
@@ -69,10 +69,19 @@ struct NotebookCard: View {
 
     private var details: String {
         let date = entry.modified.formatted(.relative(presentation: .named))
+        if let problem { return problem }
         switch cover {
         case .ready(let cover): return "\(cover.pageCount == 1 ? "1 page" : "\(cover.pageCount) pages") · \(date)"
-        case .unavailable(let reason): return reason
-        case nil: return date
+        case .unavailable, nil: return date
+        }
+    }
+
+    /// Something that can't be shown never looks like an empty page.
+    private var problem: String? {
+        switch cover {
+        case .ready(let cover): cover.problem
+        case .unavailable(let reason): reason
+        case nil: nil
         }
     }
 }

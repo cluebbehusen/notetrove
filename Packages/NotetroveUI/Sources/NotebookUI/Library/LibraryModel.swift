@@ -8,6 +8,8 @@ final class LibraryModel {
     struct Entry: Identifiable, Hashable {
         let reference: NotebookReference
         let modified: Date
+        /// How often others have reported a change. Not every program updates the date of the folder.
+        let revision: Int
         var id: NotebookReference { reference }
     }
 
@@ -26,6 +28,8 @@ final class LibraryModel {
     private(set) var isLoaded = false
     private(set) var failure: String?
     private(set) var unsent: Set<NotebookReference> = []
+    private var revisions: [NotebookReference: Int] = [:]
+    private var sharedRevision = 0
 
     init(_ place: LibraryFolder.Place) {
         self.place = place
@@ -57,7 +61,12 @@ final class LibraryModel {
         await sendUnsent()
         location.resume()
         await refresh()
-        for await _ in location.changes {
+        for await change in location.changes {
+            if let change {
+                revisions[change, default: 0] += 1
+            } else {
+                sharedRevision += 1
+            }
             await refresh()
         }
     }
@@ -71,7 +80,8 @@ final class LibraryModel {
                 for item in try await location.items(in: folder) {
                     switch item {
                     case .notebook(let reference, let modified):
-                        entries.append(Entry(reference: reference, modified: modified))
+                        let revision = sharedRevision + revisions[reference, default: 0]
+                        entries.append(Entry(reference: reference, modified: modified, revision: revision))
                     case .folder(let path):
                         folders.append(path)
                         waiting.append(path)

@@ -75,18 +75,67 @@ private let right = stroke(11, x: 300, y: 100)
     @Test func previewsShowTheLatestEdits() async throws {
         let notebook = try await createMechanics()
         try await write(left, in: notebook)
-        #expect(try await library.preview(of: mechanics).firstPage?.strokes.count == 1)
+        #expect(try await library.preview(of: mechanics).strokeCount == 1)
         let other = otherLibrary
-        #expect(try await other.preview(of: mechanics).firstPage?.strokes.isEmpty == true)
+        #expect(try await other.preview(of: mechanics).strokeCount == 0)
         #expect(try await other.preview(of: mechanics).pageList.pages.count == 2)
 
         try test.put([], "Library/\(mechanics.path)/pages/\(first).json.gz")
-        #expect(try await other.preview(of: mechanics).firstPage == nil)
+        #expect(try await other.preview(of: mechanics).firstPage == .unusable(.unreadable(.empty)))
         try FileManager.default.removeItem(
             at: test.url.appending(path: "Library/\(mechanics.path)/pages/\(first).json.gz")
         )
-        #expect(try await other.preview(of: mechanics).firstPage == nil)
+        #expect(try await other.preview(of: mechanics).firstPage == .missing)
         await #expect(throws: FileError.self) { try await other.preview(of: NotebookReference(title: "Other")) }
+    }
+
+    @Test func previewsOfClosedNotebooksShowWhatOthersWrote() async throws {
+        let mine = try await createMechanics()
+        await library.close(mine)
+        let theirs = try await otherLibrary.openNotebook(mechanics)
+        let before = try await modified(mechanics)
+        try await write(left, in: theirs)
+        try await exchange(theirs, mechanics)
+        #expect(try await library.preview(of: mechanics).strokeCount == 1)
+        #expect(try await modified(mechanics) > before)
+
+        // The private copy hasn't been opened since, but it is better than nothing.
+        try test.put([], "Library/\(mechanics.path)/notebook.json")
+        #expect(try await library.preview(of: mechanics).strokeCount == 0)
+    }
+
+    /// A page list that is damaged, or that has arrived only in part, must not lock anyone out of their own writing.
+    @Test func aDamagedPageListInTheLibraryDoesNotPreventOpening() async throws {
+        await library.close(try await createMechanics())
+        let list = test.url.appending(path: "Library/\(mechanics.path)/notebook.json")
+        let original = try Data(contentsOf: list)
+        try test.put([], "Library/\(mechanics.path)/notebook.json")
+
+        let notebook = try await library.openNotebook(mechanics)
+        try await write(left, in: notebook)
+        do {
+            let report = try await library.exchange(notebook)
+            #expect(!report.problems.isEmpty)
+        } catch {
+            #expect(error as? StoreError == .unreadablePageList(.empty))
+        }
+        #expect(try Data(contentsOf: list).isEmpty)
+        #expect(try await library.unsentNotebooks() == [mechanics])
+        await #expect(throws: StoreError.unreadablePageList(.empty)) {
+            try await otherLibrary.openNotebook(mechanics)
+        }
+
+        try original.write(to: list)
+        _ = try await library.exchange(notebook)
+        #expect(try await library.unsentNotebooks().isEmpty)
+        #expect(try await otherLibrary.openNotebook(mechanics).copy.notebook.strokeIDs.count == 1)
+    }
+
+    private func modified(_ reference: NotebookReference) async throws -> Date {
+        for case .notebook(reference, let modified) in try await location.items(in: reference.folder) {
+            return modified
+        }
+        throw FileError.notFound(reference.path)
     }
 
     @Test func anExistingNotebookIsNotReplaced() async throws {
@@ -276,5 +325,12 @@ private let right = stroke(11, x: 300, y: 100)
                 break
             }
         }
+    }
+}
+
+extension NotebookPreview {
+    /// `nil` if the first page can't be shown.
+    fileprivate var strokeCount: Int? {
+        if case .ready(let page)? = firstPage { page.strokes.count } else { nil }
     }
 }
