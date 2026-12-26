@@ -166,12 +166,13 @@ public struct PackageFolder: NotebookFiles {
         try SystemFile.remove(temporary, name: entry.name)
     }
 
+    /// The folder of the notebook has to exist. If someone has just moved it, there would be two of them otherwise.
     private func createFolder(of target: URL, name: String) throws(FileError) {
+        let folder = target.deletingLastPathComponent()
+        guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+        guard FileManager.default.fileExists(atPath: url.path) else { throw .changed(name) }
         do {
-            try FileManager.default.createDirectory(
-                at: target.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch CocoaError.fileWriteOutOfSpace {
             throw .diskFull
         } catch {

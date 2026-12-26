@@ -48,6 +48,17 @@ import Testing
         #expect(try LibraryFolder(store).choose(renamed.url).privateCopies == chosen.privateCopies)
     }
 
+    @Test func aLibraryIsKnownAgainAfterItWasRenamedWhileAnotherWasInUse() throws {
+        let other = folder.appending(path: "Other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let folders = LibraryFolder(store)
+        let chosen = try folders.choose(folder.appending(path: "Notes"))
+        #expect(try folders.choose(other).privateCopies != chosen.privateCopies)
+        let new = folder.appending(path: "Writing")
+        try FileManager.default.moveItem(at: folder.appending(path: "Notes"), to: new)
+        #expect(try folders.choose(new).privateCopies == chosen.privateCopies)
+    }
+
     @Test func librariesDoNotSharePrivateCopies() throws {
         let other = folder.appending(path: "Other")
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)

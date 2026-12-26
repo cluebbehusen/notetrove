@@ -187,7 +187,11 @@ private struct EditorNotice: View {
     private var isSerious: Bool {
         editor.hasLostStroke || session.saveError != nil || !unsaved.isEmpty
             || session.exchangeError == .sharedNotebookIsGone
-            || session.exchangeError == .differentNotebook
+            || session.exchangeError == .differentNotebook || isLibraryUnreadable
+    }
+
+    private var isLibraryUnreadable: Bool {
+        if case .unreadablePageList = session.exchangeError { true } else { false }
     }
 
     private var unsaved: [FileProblem] {
@@ -211,6 +215,9 @@ private struct EditorNotice: View {
         }
         switch session.exchangeError {
         case .sharedNotebookIsGone, .differentNotebook: return Wording.explanation(of: session.exchangeError)
+        case .unreadablePageList(let error):
+            return "Changes stay on this iPad for now. The notebook in the library can’t be read. "
+                + Wording.explanation(of: error)
         default: break
         }
         let copies = session.notes.count { if case .keptBoth = $0 { true } else { false } }

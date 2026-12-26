@@ -30,9 +30,43 @@ public actor Library {
     }
 
     /// Removes what is left of interrupted or long unused private copies. To be called once, when the app starts.
-    public func cleanUp() throws {
+    public func cleanUp() async throws {
         try copies.removeUnfinished()
-        try copies.removeUnused()
+        for (folder, record) in try copies.unused() where open[folder] == nil {
+            if try await isInLibrary(folder, record), open[folder] == nil, !copies.hasUnsentChanges(in: folder) {
+                try copies.remove(folder)
+            }
+        }
+    }
+
+    /// Whether nothing would be lost without a private copy.
+    ///
+    /// A sync service can have brought back an old version of the notebook since it was used last, and then this is the
+    /// only place with the latest edits. An exchange sends them again.
+    private func isInLibrary(_ folder: URL, _ record: PrivateCopyRecord) async throws -> Bool {
+        let notebook = OpenNotebook(
+            copy: try PrivateCopy(at: folder),
+            device: try copies.device(in: folder),
+            folder: folder
+        )
+        do {
+            _ = try await exchange(notebook)
+            return true
+        } catch StoreError.sharedNotebookIsGone {
+            // Someone has deleted it. If the whole library is out of reach, it may still be there.
+            return await canBeListed(record.place.folder)
+        } catch {
+            return false
+        }
+    }
+
+    private func canBeListed(_ folder: String) async -> Bool {
+        do {
+            _ = try await location.items(in: folder)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Notebooks with edits that haven't reached the library yet.
@@ -44,12 +78,12 @@ public actor Library {
     public func create(_ notebook: Notebook, as reference: NotebookReference) async throws -> OpenNotebook {
         let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { removeTemporary(temporary) }
-        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         let versions = NotebookVersions()
         let plan = ChangePlan(from: versions, loaded: [:], to: notebook)
         if let problem = plan.problems.first {
             throw StoreError.notWritable(problem)
         }
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         try PackageFolder(temporary).apply(plan.changes)
         try await location.add(temporary, as: reference)
         return try await openNotebook(reference)
@@ -66,21 +100,21 @@ public actor Library {
             id = try await self.id(of: files)
         } catch {
             guard let (folder, record) = records.first(where: { $0.record.place == reference }) else { throw error }
-            return try openCopy(folder, record)
+            return try await openCopy(folder, record)
         }
         for (folder, record) in records where record.place == reference && record.wasRenamed(to: id) {
-            let notebook = try openCopy(folder, record)
+            let notebook = try await openCopy(folder, record)
             try await adopt(id, by: notebook)
             return notebook
         }
         for (folder, record) in records where record.notebook == id.description {
             if record.place == reference {
-                return try openCopy(folder, record)
+                return try await openCopy(folder, record)
             }
             if await !location.exists(record.place) {
                 var moved = record
                 moved.place = reference
-                return try openCopy(folder, moved)
+                return try await openCopy(folder, moved)
             }
             return try await openDuplicate(of: id, at: reference, files)
         }
@@ -165,6 +199,22 @@ public actor Library {
         }
     }
 
+    /// Deletes a notebook. The private copy goes too, so that a new notebook with this name doesn't get its edits.
+    public func remove(_ reference: NotebookReference) async throws {
+        let copy = try copies.records().first { $0.record.place == reference }
+        if let copy, copies.hasUnsentChanges(in: copy.folder) {
+            // The person can still get it back from the trash, and then it has to be complete.
+            let notebook = try await openCopy(copy.folder, copy.record)
+            _ = try await exchange(notebook)
+            guard !copies.hasUnsentChanges(in: copy.folder) else { throw StoreError.changesNotSent }
+        }
+        try await location.remove(reference)
+        if let folder = copy?.folder {
+            open[folder] = nil
+            try copies.remove(folder)
+        }
+    }
+
     /// Writes a notebook to the library again after someone has deleted or moved it. The app has to ask first, because
     /// that may have been on purpose.
     public func putBack(_ notebook: OpenNotebook, as reference: NotebookReference) async throws {
@@ -197,7 +247,7 @@ public actor Library {
         }
     }
 
-    private func openCopy(_ folder: URL, _ record: PrivateCopyRecord) throws -> OpenNotebook {
+    private func openCopy(_ folder: URL, _ record: PrivateCopyRecord) async throws -> OpenNotebook {
         var record = record
         record.lastOpened = Date()
         try copies.write(record, in: folder)
@@ -208,7 +258,19 @@ public actor Library {
             folder: folder
         )
         open[folder] = notebook
-        return notebook
+        do {
+            try await notebook.copy.recover()
+            return notebook
+        } catch {
+            // People can still read their notes, for example if the iPad is full. Edits under a new id don't count as
+            // newer than what was left behind, so the next exchange merges both.
+            do {
+                return try renewDevice(of: notebook)
+            } catch {
+                open[folder] = nil
+                throw error
+            }
+        }
     }
 
     private func addCopy(
@@ -220,9 +282,9 @@ public actor Library {
         let folder = try await copies.add(files, record)
         // Someone else may have opened the same notebook while its files were copied.
         let other = try copies.records().first { $0.record.notebook == record.notebook && $0.folder != folder }
-        guard let other, other.record.place == reference else { return try openCopy(folder, record) }
+        guard let other, other.record.place == reference else { return try await openCopy(folder, record) }
         try copies.remove(folder)
-        return try openCopy(other.folder, other.record)
+        return try await openCopy(other.folder, other.record)
     }
 
     /// Someone has duplicated a notebook in a file manager. The duplicate gets an id of its own before it is edited.

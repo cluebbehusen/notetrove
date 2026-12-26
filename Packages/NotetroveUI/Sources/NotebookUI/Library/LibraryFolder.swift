@@ -3,11 +3,16 @@ import NotebookStore
 
 /// Remembers which folder holds the library.
 final class LibraryFolder {
-    private static let bookmarkKey = "libraryBookmark"
-    private static let currentNameKey = "privateCopyFolder"
-    /// The folders of all libraries that were ever chosen, by path.
-    private static let namesKey = "privateCopyFolders"
+    private static let currentKey = "currentLibrary"
+    private static let librariesKey = "libraries"
     private static let defaultName = "On My iPad"
+
+    /// A folder that was chosen as the library at some time. The bookmark finds it even if it was renamed since.
+    private struct KnownLibrary: Codable {
+        var bookmark: Data
+        /// The folder with its private copies. They can contain changes that haven't been sent yet.
+        let name: String
+    }
 
     private let store: UserDefaults
     /// The folder of the app itself, which the Files app shows under On My iPad.
@@ -38,12 +43,12 @@ final class LibraryFolder {
 
     /// The chosen folder, or the default one if it can't be reached.
     func current() -> Place {
-        guard let bookmark = store.data(forKey: Self.bookmarkKey) else { return useDefault() }
+        guard let name = store.string(forKey: Self.currentKey), let known = libraries.first(where: { $0.name == name })
+        else { return useDefault() }
         do {
-            var isStale = false
-            let url = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
-            let place = try access(url, name: store.string(forKey: Self.currentNameKey))
-            if isStale { try remember(place) }
+            let url = try Self.resolve(known.bookmark)
+            let place = try access(url, name: name)
+            try remember(place)
             return place
         } catch {
             // The choice stays stored, because the folder may be back the next time.
@@ -57,7 +62,7 @@ final class LibraryFolder {
     }
 
     func choose(_ url: URL) throws -> Place {
-        let place = try access(url, name: nil)
+        let place = try access(url, name: knownName(of: url) ?? UUID().uuidString)
         try remember(place)
         return place
     }
@@ -65,31 +70,50 @@ final class LibraryFolder {
     func useDefault() -> Place {
         accessed?.stopAccessingSecurityScopedResource()
         accessed = nil
-        store.removeObject(forKey: Self.bookmarkKey)
-        store.removeObject(forKey: Self.currentNameKey)
+        store.removeObject(forKey: Self.currentKey)
         return defaultPlace
     }
 
-    /// `name` is where the private copies of this library have been until now.
-    private func access(_ url: URL, name: String?) throws -> Place {
+    private func access(_ url: URL, name: String) throws -> Place {
         guard url.startAccessingSecurityScopedResource() else { throw CocoaError(.fileReadNoPermission) }
         accessed?.stopAccessingSecurityScopedResource()
         accessed = url
-        return Place(url, isDefault: false, name: privateName(for: url, known: name))
+        return Place(url, isDefault: false, name: name)
+    }
+
+    // MARK: Known libraries
+
+    private var libraries: [KnownLibrary] {
+        guard let data = store.data(forKey: Self.librariesKey) else { return [] }
+        do {
+            return try JSONDecoder().decode([KnownLibrary].self, from: data)
+        } catch {
+            return []
+        }
     }
 
     private func remember(_ place: Place) throws {
-        store.set(try place.url.bookmarkData(), forKey: Self.bookmarkKey)
-        store.set(place.privateCopies.lastPathComponent, forKey: Self.currentNameKey)
+        let name = place.privateCopies.lastPathComponent
+        let new = KnownLibrary(bookmark: try place.url.bookmarkData(), name: name)
+        let others = libraries.filter { $0.name != name }
+        store.set(try JSONEncoder().encode(others + [new]), forKey: Self.librariesKey)
+        store.set(name, forKey: Self.currentKey)
     }
 
-    /// A library keeps its private copies when its folder is renamed or chosen again. They can contain changes that
-    /// haven't been sent yet.
-    private func privateName(for url: URL, known: String?) -> String {
-        var names = store.dictionary(forKey: Self.namesKey) as? [String: String] ?? [:]
-        let name = known ?? names[url.path] ?? UUID().uuidString
-        names[url.path] = name
-        store.set(names, forKey: Self.namesKey)
-        return name
+    private func knownName(of url: URL) -> String? {
+        let path = url.resolvingSymlinksInPath().path
+        return libraries.first { library in
+            do {
+                return try Self.resolve(library.bookmark).resolvingSymlinksInPath().path == path
+            } catch {
+                // It is out of reach, so it isn't the one that was just chosen.
+                return false
+            }
+        }?.name
+    }
+
+    private static func resolve(_ bookmark: Data) throws -> URL {
+        var isStale = false
+        return try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
     }
 }

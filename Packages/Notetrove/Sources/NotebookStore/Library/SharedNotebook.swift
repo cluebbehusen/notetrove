@@ -39,6 +39,21 @@ struct SharedNotebook: NotebookFiles {
         }
     }
 
+    func read(_ entries: [FileEntry]) async -> [Result<[UInt8], FileError>] {
+        do {
+            return try await coordination.read(url) { url in
+                entries.map { entry in
+                    Result { () throws(FileError) in
+                        let (folder, original) = try Self.locate(entry, in: url)
+                        return try folder.read(original)
+                    }
+                }
+            }
+        } catch {
+            return entries.map { _ in .failure(error) }
+        }
+    }
+
     func copy(_ entry: FileEntry, to target: URL) async throws(FileError) {
         try await coordination.read(url) { url in
             let (folder, original) = try Self.locate(entry, in: url)

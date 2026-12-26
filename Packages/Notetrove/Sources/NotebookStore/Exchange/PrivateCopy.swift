@@ -124,7 +124,7 @@ extension PrivateCopy {
             // A save that failed halfway can have written the page list.
             let savedList = versions.pageLists.first?.pageList ?? pageList
             let loaded = try load(versions.pages.values.flatMap(\.self))
-            let current = try SideMerge.notebook(from: versions, loaded, pageList: savedList)
+            let (current, ownNotes) = try SideMerge.notebook(from: versions, loaded, pageList: savedList)
             let edited = Notebook(
                 pageList: newList ?? savedList,
                 pages: Dictionary(pages.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
@@ -134,12 +134,19 @@ extension PrivateCopy {
             let problems = try write(merged, over: versions, loaded: loaded, order: pages.map(\.id))
             return ChangeReport(
                 changedPages: Set(merged.pages.filter { edited.pages[$0.key] != $0.value }.keys),
-                notes: notes,
+                notes: ownNotes.filter { !notes.contains($0) } + notes,
                 problems: versions.problems + problems
             )
         } catch {
             throw StoreError(error)
         }
+    }
+
+    /// Takes in what a save that was cut off has left behind. Later edits could count as newer than it otherwise.
+    func recover() throws {
+        guard try files.list().contains(where: { FileName($0.name).isLeftover }) else { return }
+        var report = ChangeReport()
+        _ = try merge(try reader.readFolder(files), with: NotebookVersions(), [:], [:], report: &report)
     }
 
     private func write(
@@ -308,10 +315,20 @@ extension PrivateCopy {
             throw StoreError.sharedNotebookIsGone
         }
         sharedReader = reader
-        if let id = versions.pageLists.first?.pageList.id, id != pageList.id {
-            throw StoreError.differentNotebook
+        guard let id = versions.pageLists.first?.pageList.id else {
+            // Pages don't say which notebook they belong to. This can be another one that hasn't arrived completely.
+            throw Self.reasonForMissingPageList(versions.problems)
         }
+        guard id == pageList.id else { throw StoreError.differentNotebook }
         return versions
+    }
+
+    private static func reasonForMissingPageList(_ problems: [FileProblem]) -> any Error {
+        switch problems.first(where: { $0.name == "notebook.json" })?.reason {
+        case .unreadable(let error): StoreError.unreadablePageList(error)
+        case .failed(let error): error
+        default: FileError.notDownloaded("notebook.json")
+        }
     }
 
     /// Reads the own files in the background, so that a large notebook doesn't keep others waiting.

@@ -21,6 +21,7 @@ nonisolated enum Wording {
         case .notWritable: "It contains something that can’t be saved."
         case .differentNotebook: "Another notebook is in its place now."
         case .sharedNotebookIsGone: "The notebook was moved or deleted. Everything is still on this iPad."
+        case .changesNotSent: "It has changes that can’t be added to the library."
         case .keepsChanging: "Another device keeps changing it. Trying again in a moment will help."
         }
     }

@@ -8,6 +8,7 @@ struct NotebookCard: View {
     let settings: AppSettings
     let open: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cover: CoverStore.State?
 
     private var isDark: Bool { settings.showsDarkPaper(for: nil, isDark: colorScheme == .dark) }
@@ -20,7 +21,7 @@ struct NotebookCard: View {
                 Text(entry.reference.title)
                     .font(Theme.title(.body))
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Text(details)
                     .font(.footnote)
                     .foregroundStyle(Theme.quietText)

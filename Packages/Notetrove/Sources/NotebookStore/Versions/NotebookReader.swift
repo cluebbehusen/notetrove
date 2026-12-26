@@ -7,7 +7,8 @@ import NotebookFormat
 struct NotebookReader: Sendable {
     /// Younger temporary files may belong to a save that is still going on.
     static let leftoverAge: TimeInterval = 3600
-    private static let concurrentReads = 6
+    /// How many files are in memory at the same time.
+    private static let batchSize = 64
 
     /// How old a temporary file has to be. Nobody else saves into a private copy, so there it can be read at once.
     private let leftoverAge: TimeInterval
@@ -43,19 +44,17 @@ struct NotebookReader: Sendable {
     mutating func read(_ files: any NotebookFiles, now: Date = Date()) async throws(FileError) -> NotebookVersions {
         let entries = try await files.list()
         var waiting = unread(entries, now: now)[...]
-        await withTaskGroup(of: (FileEntry, Document).self) { group in
-            func readNext() {
-                guard let entry = waiting.popFirst() else { return }
-                group.addTask {
-                    (entry, await Document(entry, in: files))
+        while !waiting.isEmpty {
+            let batch = Array(waiting.prefix(Self.batchSize))
+            waiting = waiting.dropFirst(batch.count)
+            let contents = await files.read(batch)
+            await withTaskGroup(of: (FileEntry, Document).self) { group in
+                for (entry, bytes) in zip(batch, contents) {
+                    group.addTask { (entry, Document(bytes, name: entry.name)) }
                 }
-            }
-            for _ in 0..<Self.concurrentReads {
-                readNext()
-            }
-            for await (entry, document) in group {
-                known[entry] = document
-                readNext()
+                for await (entry, document) in group {
+                    known[entry] = document
+                }
             }
         }
         return versions(of: entries, now: now)
@@ -113,9 +112,9 @@ enum Document: Sendable {
         }
     }
 
-    init(_ entry: FileEntry, in files: any NotebookFiles) async {
+    init(_ bytes: Result<[UInt8], FileError>, name: String) {
         do {
-            self.init(try await files.read(entry), name: entry.name)
+            self.init(try bytes.get(), name: name)
         } catch {
             self = .unusable(.failed(error))
         }
@@ -217,7 +216,7 @@ extension FileName {
         }
     }
 
-    fileprivate var isLeftover: Bool {
+    var isLeftover: Bool {
         switch self {
         case .leftoverPage, .leftoverPageList: true
         default: false

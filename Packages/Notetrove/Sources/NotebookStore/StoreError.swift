@@ -12,4 +12,6 @@ public enum StoreError: Error, Hashable {
     case sharedNotebookIsGone
     /// Others have changed the shared notebook again and again. Trying later will help.
     case keepsChanging
+    /// The library couldn't take everything, for example because one of its files is damaged.
+    case changesNotSent
 }
