@@ -1,0 +1,9 @@
+#!/bin/sh
+# Checks formatting and lint of the Swift files in this commit.
+set -eu
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift')
+[ -n "$files" ] || exit 0
+
+echo "$files" | tr '\n' '\0' | xargs -0 swift format lint --strict --parallel
+echo "$files" | tr '\n' '\0' | xargs -0 scripts/swiftlint lint --strict --quiet

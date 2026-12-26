@@ -1,0 +1,14 @@
+{
+ "format":"notetrove",
+ "version":"0.1",
+ "id":"6b0404f2-b094-40b8-ab01-a1c12a3a2107",
+ "created":"2026-12-25T15:00:00Z",
+ "writer":{"name":"notetrove reference tools","version":"0.1"},
+ "clock":{"d7e11b1b":1},
+ "defaults":{"size":[612,792],"pattern":{"type":"ruled","spacing":24,"origin":[0,96]}},
+ "pages":[
+  "d32c7eec-b243-45f4-832f-cf770ec89b71"
+ ],
+ "deletedPages":{},
+ "bookmarks":[]
+}

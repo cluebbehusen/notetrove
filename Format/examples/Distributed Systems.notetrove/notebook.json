@@ -1,0 +1,20 @@
+{
+ "format":"notetrove",
+ "version":"0.1",
+ "id":"6513270e-269e-4d37-b2a7-4de452e6b438",
+ "created":"2026-12-25T15:00:00Z",
+ "writer":{"name":"notetrove reference tools","version":"0.1"},
+ "clock":{"d23f0824":1},
+ "defaults":{"size":[612,792],"pattern":{"type":"ruled","spacing":24,"origin":[0,96]}},
+ "pages":[
+  "3f4f8b9d-28f1-481b-80bd-1d8464457ea4",
+  "76917752-2b67-49fd-92c6-02e2bdf2e077",
+  "55848bff-2045-4643-bb24-6b4794447857",
+  "4479c074-310a-4ae0-81f8-d9df3ce9a9af"
+ ],
+ "deletedPages":{},
+ "bookmarks":[
+  {"page":"3f4f8b9d-28f1-481b-80bd-1d8464457ea4","title":"Replication"},
+  {"page":"76917752-2b67-49fd-92c6-02e2bdf2e077","title":"Lecture slides"}
+ ]
+}

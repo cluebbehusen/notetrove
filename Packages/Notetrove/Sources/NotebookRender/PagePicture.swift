@@ -1,0 +1,167 @@
+public import CoreGraphics
+public import NotebookFormat
+
+/// A page with its paper and finished ink.
+public struct PagePicture: Sendable {
+    private static let darkPaper = PageColor(rgba: 0x1D1D_1DFF)
+    private static let mostMarks = 100_000.0
+
+    public let size: CGSize
+    public let ink: InkPicture
+    private let background: Background
+    private let frames: [CGRect]
+
+    /// `old` is an earlier picture of the same page. What hasn't changed is taken from there. Strokes in `hidden` are
+    /// left out, because they are shown elsewhere for the moment.
+    public init(_ contents: PageContents, reusing old: PagePicture? = nil, hiding hidden: Set<StrokeID> = []) {
+        size = CGSize(width: contents.width, height: contents.height)
+        background = contents.background
+        frames = Self.frames(in: contents.items) + [Self.frame(of: contents.background, on: size)].compactMap(\.self)
+        ink = InkPicture(contents, reusing: old?.ink, hiding: hidden)
+    }
+
+    /// The place of a PDF or an image behind the page, which this version of the app can't draw either.
+    private static func frame(of background: Background, on size: CGSize) -> CGRect? {
+        guard let asset = background.asset else { return nil }
+        // At the edge of the page, the line would be hard to see.
+        return (asset.rect.map(CGRect.init) ?? CGRect(origin: .zero, size: size)).insetBy(dx: 6, dy: 6)
+    }
+
+    /// The frames of items that this version of the app can't draw.
+    private static func frames(in items: [PageItem]) -> [CGRect] {
+        items.flatMap { item -> [CGRect] in
+            switch item {
+            case .other(let frame): frame.map { [CGRect($0)] } ?? []
+            case .group(let members): frames(in: members)
+            case .ink: []
+            }
+        }
+    }
+
+    /// The part of the page in `rect`. `scale` is the number of pixels for a point of the page.
+    @InkRendering public func image(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
+        Self.image(of: rect, scale: scale) { context in
+            draw(rect, scale: scale, isDark: isDark, in: context)
+        }
+    }
+
+    /// Makes a bitmap for a part of a page, and lets `draw` fill it in the coordinates of the page.
+    @InkRendering static func image(of rect: CGRect, scale: CGFloat, draw: (CGContext) -> Void) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil,
+                width: Int((rect.width * scale).rounded(.up)),
+                height: Int((rect.height * scale).rounded(.up)),
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else { return nil }
+        context.translateBy(x: 0, y: CGFloat(context.height))
+        context.scaleBy(x: scale, y: -scale)
+        context.translateBy(x: -rect.minX, y: -rect.minY)
+        draw(context)
+        return context.makeImage()
+    }
+
+    /// Draws into a context whose origin is the top left corner of the page.
+    @InkRendering func draw(_ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
+        let visible = rect.intersection(CGRect(origin: .zero, size: size))
+        guard !visible.isEmpty else { return }
+        context.saveGState()
+        context.clip(to: visible)
+        drawPaper(rect, isDark: isDark, in: context)
+        drawFrames(isDark: isDark, in: context)
+        ink.draw(rect, scale: scale, isDark: isDark, in: context)
+        context.restoreGState()
+    }
+
+    // MARK: Paper
+
+    private func drawPaper(_ rect: CGRect, isDark: Bool, in context: CGContext) {
+        let color = isDark ? Self.dark(background.color) : background.color
+        context.setFillColor(color.cgColor)
+        context.fill(rect)
+        drawPattern(rect, isDark: isDark, in: context)
+        if let margin = background.pattern.margin {
+            let color = background.pattern.marginColor
+            context.setFillColor((isDark ? Self.dark(color) : color).cgColor)
+            context.fill(CGRect(x: margin - 0.35, y: 0, width: 0.7, height: size.height))
+        }
+    }
+
+    /// Whether the pattern of the whole page is reasonable to draw. All parts of a page have to agree about this.
+    private var hasDrawablePattern: Bool {
+        let rows = size.height / background.pattern.spacing
+        let columns = size.width / background.pattern.spacing
+        return switch background.pattern.kind {
+        case .blank: false
+        case .ruled: rows <= Self.mostMarks
+        case .grid: rows + columns <= Self.mostMarks
+        case .dots: rows * columns <= Self.mostMarks
+        }
+    }
+
+    private func drawPattern(_ rect: CGRect, isDark: Bool, in context: CGContext) {
+        guard hasDrawablePattern else { return }
+        let pattern = background.pattern
+        context.setFillColor((isDark ? Self.dark(pattern.color) : pattern.color).cgColor)
+        switch pattern.kind {
+        case .blank: break
+        case .ruled: fillRows(rect, in: context)
+        case .grid:
+            fillRows(rect, in: context)
+            for x in positions(from: pattern.origin.x, in: rect.minX...rect.maxX) {
+                context.fill(CGRect(x: x - pattern.width / 2, y: 0, width: pattern.width, height: size.height))
+            }
+        case .dots:
+            for y in positions(from: pattern.origin.y, in: rect.minY...rect.maxY) {
+                for x in positions(from: pattern.origin.x, in: rect.minX...rect.maxX) {
+                    let radius = pattern.width / 2
+                    context.fillEllipse(
+                        in: CGRect(x: x - radius, y: y - radius, width: pattern.width, height: pattern.width)
+                    )
+                }
+            }
+        }
+    }
+
+    private func fillRows(_ rect: CGRect, in context: CGContext) {
+        let pattern = background.pattern
+        for y in positions(from: pattern.origin.y, in: rect.minY...rect.maxY) {
+            context.fill(CGRect(x: 0, y: y - pattern.width / 2, width: size.width, height: pattern.width))
+        }
+    }
+
+    /// The lines of the pattern that can be seen in a range. There are none before the origin.
+    private func positions(from origin: Double, in range: ClosedRange<CGFloat>) -> [CGFloat] {
+        let pattern = background.pattern
+        let first = max(((range.lowerBound - pattern.width - origin) / pattern.spacing).rounded(.up), 0)
+        let last = ((range.upperBound + pattern.width - origin) / pattern.spacing).rounded(.down)
+        guard first <= last else { return [] }
+        return (Int(first)...Int(last)).map { origin + Double($0) * pattern.spacing }
+    }
+
+    private func drawFrames(isDark: Bool, in context: CGContext) {
+        context.setStrokeColor(CGColor(gray: isDark ? 0.6 : 0.5, alpha: 1))
+        context.setLineWidth(1)
+        context.setLineDash(phase: 0, lengths: [4, 3])
+        for frame in frames {
+            context.stroke(frame)
+        }
+    }
+
+    /// Paper turns dark, and lines on it get as much lighter than the paper as they were darker before.
+    private static func dark(_ color: PageColor) -> PageColor {
+        let parts = [24, 16, 8].map { Double(color.rgba >> $0 & 0xFF) / 255 }
+        let paper = [24, 16, 8].map { Double(darkPaper.rgba >> $0 & 0xFF) / 255 }
+        let lightness = parts.reduce(0, +) / 3
+        let mixed = zip(parts, paper).map { part, paper in
+            paper + (1 - lightness) * 0.8 + (part - lightness) * 0.4
+        }
+        return PageColor(
+            rgba: mixed.reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) } << 8 | color.rgba & 0xFF
+        )
+    }
+}

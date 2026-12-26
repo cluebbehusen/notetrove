@@ -1,0 +1,43 @@
+#!/bin/sh
+# Runs every check that a pull request has to pass.
+set -eu
+cd "$(dirname "$0")"
+
+echo "Formatting"
+swift format lint --strict --parallel --recursive App Packages
+scripts/ruff format --quiet --check Format/reference
+
+echo "Lint"
+scripts/swiftlint lint --strict --quiet
+scripts/ruff check --quiet Format/reference
+
+echo "Reference tool"
+(cd Format/reference && python3 -m unittest discover --top-level-directory . --start-directory tests)
+
+echo "Swift tests"
+# A module has to be covered by its own tests. Tests run in parallel, and without atomic counters, code that ran is
+# sometimes reported as if it hadn't.
+for tests in Packages/Notetrove/Tests/*Tests; do
+    name=$(basename "$tests")
+    swift test --package-path Packages/Notetrove --enable-code-coverage --test-product "$name" \
+        -Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all
+    scripts/coverage "${name%Tests}" "$(swift test --package-path Packages/Notetrove --show-codecov-path)"
+done
+
+echo "App"
+simulator=$(scripts/simulator)
+mkdir -p App/.build
+root=$PWD
+log=$root/App/.build/check.log
+# Some concurrency warnings don't fail the build although warnings are errors, so they are searched for.
+build() {
+    if ! xcodebuild "$@" -quiet -destination "id=$simulator" CODE_SIGNING_ALLOWED=NO >"$log" 2>&1 ||
+        grep -q '\.swift:[0-9:]* warning:' "$log"; then
+        cat "$log"
+        exit 1
+    fi
+}
+cd Packages/NotetroveUI
+build test -scheme NotetroveUI -derivedDataPath .build/xcode
+cd "$root/App"
+build build-for-testing -scheme Notetrove -derivedDataPath .build
