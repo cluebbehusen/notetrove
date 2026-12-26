@@ -9,6 +9,13 @@ public struct OpenNotebook: Sendable {
     let folder: URL
 }
 
+/// What the library shows of a notebook without opening it.
+public struct NotebookPreview: Sendable {
+    public let pageList: PageList
+    /// `nil` if the notebook has no pages, or if the first one can't be read.
+    public let firstPage: Page?
+}
+
 /// The notebooks in one place, together with the private copies that this device has of them.
 public actor Library {
     public nonisolated let location: any Location
@@ -108,6 +115,36 @@ public actor Library {
         guard var record = try copies.records().first(where: { $0.folder == notebook.folder })?.record else { return }
         record.notebook = id.description
         try copies.write(record, in: notebook.folder)
+    }
+
+    /// Reads the beginning of a notebook. The private copy comes first, because it has the latest edits.
+    public func preview(of reference: NotebookReference) async throws -> NotebookPreview {
+        for (folder, record) in try copies.records() where record.place == reference {
+            let copy = try open[folder]?.copy ?? PrivateCopy(at: folder)
+            let list = await copy.pageList
+            guard let first = list.pages.first, case .ready(let page) = await copy.page(first) else {
+                return NotebookPreview(pageList: list, firstPage: nil)
+            }
+            return NotebookPreview(pageList: list, firstPage: page)
+        }
+        let files = location.files(of: reference)
+        let entries = try await files.list().filter { !$0.isConflictVersion }
+        guard let entry = entries.first(where: { $0.name == "notebook.json" }) else {
+            throw FileError.notFound("notebook.json")
+        }
+        let list = try DocumentFile.readPageList(try await files.read(entry))
+        let names = list.pages.first.map { page in [true, false].map { FileName.path(of: page, isCompressed: $0) } }
+        guard let pageEntry = entries.first(where: { names?.contains($0.name) ?? false }) else {
+            return NotebookPreview(pageList: list, firstPage: nil)
+        }
+        do {
+            return NotebookPreview(
+                pageList: list,
+                firstPage: try DocumentFile.readPage(try await files.read(pageEntry))
+            )
+        } catch is DocumentError {
+            return NotebookPreview(pageList: list, firstPage: nil)
+        }
     }
 
     public func rename(_ reference: NotebookReference, to target: NotebookReference) async throws {

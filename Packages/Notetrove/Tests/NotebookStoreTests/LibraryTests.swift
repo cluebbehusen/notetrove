@@ -72,6 +72,23 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await mine.copy.notebook.strokeIDs.count == 2)
     }
 
+    @Test func previewsShowTheLatestEdits() async throws {
+        let notebook = try await createMechanics()
+        try await write(left, in: notebook)
+        #expect(try await library.preview(of: mechanics).firstPage?.strokes.count == 1)
+        let other = otherLibrary
+        #expect(try await other.preview(of: mechanics).firstPage?.strokes.isEmpty == true)
+        #expect(try await other.preview(of: mechanics).pageList.pages.count == 2)
+
+        try test.put([], "Library/\(mechanics.path)/pages/\(first).json.gz")
+        #expect(try await other.preview(of: mechanics).firstPage == nil)
+        try FileManager.default.removeItem(
+            at: test.url.appending(path: "Library/\(mechanics.path)/pages/\(first).json.gz")
+        )
+        #expect(try await other.preview(of: mechanics).firstPage == nil)
+        await #expect(throws: FileError.self) { try await other.preview(of: NotebookReference(title: "Other")) }
+    }
+
     @Test func anExistingNotebookIsNotReplaced() async throws {
         _ = try await createMechanics()
         await #expect(throws: FileError.self) { try await library.create(notebook(1), as: mechanics) }
