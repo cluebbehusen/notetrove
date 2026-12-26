@@ -9,6 +9,7 @@ struct EditorView: View {
     let session: NotebookSession
     @State private var editor = EditorState()
     @State private var isShowingPages = false
+    @State private var isShowingSettings = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var isDark: Bool {
@@ -19,13 +20,18 @@ struct EditorView: View {
         NavigationStack {
             PagesView(session: session, tools: app.tools, settings: app.settings, editor: editor)
                 .ignoresSafeArea()
-                .overlay(alignment: .leading) {
-                    ToolRail(tools: app.tools, isDark: isDark)
-                        .padding(.leading, 6)
-                }
                 .overlay(alignment: .top) { EditorNotice(session: session, editor: editor) }
                 .overlay(alignment: .bottom) { pageNumber }
                 .overlay { selectionBar }
+                .overlay {
+                    ToolOverlay(
+                        tools: app.tools,
+                        settings: app.settings,
+                        session: session,
+                        editor: editor,
+                        isDark: isDark
+                    )
+                }
                 .navigationTitle(app.openTitle)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarTitleMenu { titleMenu }
@@ -35,6 +41,9 @@ struct EditorView: View {
         .sheet(isPresented: $isShowingPages) {
             PageOverview(session: session, currentPage: editor.currentPage, isDark: isDark) { editor.showPage?($0) }
                 .presentationSizing(.page)
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView(app: app)
         }
         .task(id: ObjectIdentifier(session)) {
             await session.run()
@@ -71,6 +80,11 @@ struct EditorView: View {
     private var titleMenu: some View {
         Section(status) {
             Toggle("Always Light Paper", isOn: isAlwaysLight)
+            Button("Settings…", systemImage: "gearshape") { isShowingSettings = true }
+            #if DEBUG
+                // The simulator can't squeeze.
+                Button("Show Pencil Palette") { editor.togglePalette?() }
+            #endif
         }
     }
 
@@ -113,7 +127,7 @@ struct EditorView: View {
             .glassEffect(.regular, in: .capsule)
             .opacity(editor.isScrolling ? 1 : 0)
             .animation(.easeOut(duration: 0.25).delay(editor.isScrolling ? 0 : 1.2), value: editor.isScrolling)
-            .padding(.bottom, 16)
+            .padding(.bottom, app.settings.railEdge == .bottom ? PageMargins.gutter + 8 : 16)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -152,7 +166,7 @@ private struct EditorNotice: View {
             .padding(.vertical, 10)
             .glassEffect(.regular, in: .capsule)
             .padding(.top, 8)
-            .padding(.horizontal, ToolRail.gutter)
+            .padding(.horizontal, PageMargins.gutter)
             .accessibilityElement(children: .combine)
         }
     }

@@ -13,6 +13,13 @@ final class EditorState {
     /// Whether a stroke couldn't be added to a page. It has disappeared, and someone has to know.
     var hasLostStroke = false
 
+    /// Where the Pencil palette is open.
+    var palette: PalettePlace?
+    /// The tool whose settings are open in the rail.
+    var openSettings: Tool?
+
+    /// Opens the palette, or closes it.
+    @ObservationIgnored var togglePalette: (() -> Void)?
     @ObservationIgnored var showPage: ((PageID) -> Void)?
     @ObservationIgnored var selectionActions: ((SelectionAction) -> Void)?
 }
