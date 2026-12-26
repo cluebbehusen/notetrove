@@ -213,6 +213,8 @@ import Testing
         for (index, value) in values.enumerated() {
             #expect(values.firstIndex(of: value) == index)
         }
+        #expect(JSONValue.string("b").isGreater(than: "a"))
+        #expect(!JSONValue.string("a").isGreater(than: "a"))
     }
 
     @Test func theOrderOfKeysDoesNotAffectEquality() {

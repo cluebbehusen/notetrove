@@ -25,6 +25,14 @@ public struct PageList: Hashable, Sendable {
         public var time: String? {
             fields["at"]?.string
         }
+
+        func joined(with other: Deletion) -> Deletion {
+            var joined = fields
+            for (key, value) in other.fields.entries {
+                joined[key] = joined[key].map { value.isGreater(than: $0) ? value : $0 } ?? value
+            }
+            return Deletion(clock: clock.merged(with: other.clock), otherFields: joined)
+        }
     }
 
     public struct Bookmark: Hashable, Sendable {
@@ -106,6 +114,27 @@ public struct PageList: Hashable, Sendable {
     var mergeRules: Int {
         get { fields["merged"]?.integer ?? 0 }
         set { fields["merged"] = newValue == 0 ? nil : JSONValue(newValue) }
+    }
+}
+
+extension PageList {
+    mutating func addBookmarksAndTags(of other: PageList) {
+        for name in ["bookmarks", "tags"] {
+            let entries = fields[name]?.elements ?? []
+            let added = (other.fields[name]?.elements ?? []).filter { !entries.contains($0) }
+            if !added.isEmpty {
+                fields[name] = JSONValue(entries + added)
+            }
+        }
+    }
+
+    mutating func removeBookmarksOfUnlistedPages() {
+        guard let entries = fields["bookmarks"]?.elements else { return }
+        let listed = Set(pages.map(\.description))
+        let kept = entries.filter { listed.contains($0.object?["page"]?.string ?? "") }
+        if kept.count < entries.count {
+            fields["bookmarks"] = JSONValue(kept)
+        }
     }
 }
 

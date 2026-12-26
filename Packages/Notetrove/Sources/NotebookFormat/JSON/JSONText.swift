@@ -6,6 +6,11 @@ extension JSONValue {
         return text
     }
 
+    /// Whether the canonical text comes later in the order of its code points.
+    func isGreater(than other: JSONValue) -> Bool {
+        other.canonicalText.utf8.lexicographicallyPrecedes(canonicalText.utf8)
+    }
+
     private func appendCanonicalText(to text: inout String) {
         switch self {
         case .number(let number):

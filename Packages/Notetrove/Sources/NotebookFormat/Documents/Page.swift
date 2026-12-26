@@ -63,6 +63,13 @@ public struct Page: Hashable, Sendable {
         }
     }
 
+    /// The strokes in the ink layers of the page.
+    var strokeIDs: Set<StrokeID> {
+        let layers = items.compactMap(\.object).filter { $0["type"] == .string("ink") }
+        let strokes = layers.flatMap { $0["strokes"]?.elements ?? [] }
+        return Set(strokes.compactMap { $0.object?["id"]?.string.flatMap(StrokeID.init) })
+    }
+
     /// The same contents as a page of its own, next to the page it conflicts with.
     func copy(as id: PageID, clock: VersionVector) -> Page {
         Page(original: self, id: id, clock: clock)
