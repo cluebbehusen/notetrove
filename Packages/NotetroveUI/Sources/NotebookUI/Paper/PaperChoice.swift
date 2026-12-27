@@ -38,7 +38,9 @@ nonisolated struct PaperChoice: Codable, Hashable {
         case .a3: size = .a3
         case .a4: size = .a4
         case .a5: size = .a5
-        case .custom: return customSize
+        case .custom:
+            let paper = settled
+            return PaperSize(width: paper.customWidth.rounded(), height: paper.customHeight.rounded())
         }
         return isLandscape ? size.turned : size
     }
@@ -49,15 +51,15 @@ nonisolated struct PaperChoice: Codable, Hashable {
     /// shape.
     private static let greatestRatio = 4.0
 
-    /// Always a size that is allowed, whatever is being typed.
-    private var customSize: PaperSize {
+    /// The same paper with sides that are allowed, whatever is being typed.
+    var settled: PaperChoice {
         let lengths = PaperUnit.centimeters.lengths.lowerBound...PaperUnit.inches.lengths.upperBound
         let width = lengths.nearest(to: customWidth)
         let height = lengths.nearest(to: customHeight)
-        return PaperSize(
-            width: max(width, height / Self.greatestRatio).rounded(),
-            height: max(height, width / Self.greatestRatio).rounded()
-        )
+        var paper = self
+        paper.customWidth = max(width, height / Self.greatestRatio)
+        paper.customHeight = max(height, width / Self.greatestRatio)
+        return paper
     }
 
     /// Takes the nearest width that is allowed. The height follows if the page would be too long or too wide.

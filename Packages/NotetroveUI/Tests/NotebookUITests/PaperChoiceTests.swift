@@ -81,6 +81,8 @@ import Testing
         settings.newPaper.isLandscape = true
         settings.newPaper.pattern = .dots
         #expect(AppSettings(store).newPaper == settings.newPaper)
+        settings.newPaper.customWidth = .nan
+        #expect(AppSettings(store).newPaper.customWidth == settings.newPaper.settled.customWidth)
         store.set(Data([1]), forKey: "newPaper")
         #expect(AppSettings(store).newPaper == PaperChoice())
     }

@@ -30,7 +30,7 @@ final class AppSettings {
     var newPaper: PaperChoice {
         didSet {
             do {
-                store.set(try JSONEncoder().encode(newPaper), forKey: "newPaper")
+                store.set(try JSONEncoder().encode(newPaper.settled), forKey: "newPaper")
             } catch {
                 assertionFailure("paper can always be encoded")
             }
