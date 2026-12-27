@@ -11,6 +11,7 @@ from pathlib import Path
 REQUIRED = {
     "NotebookFormat": 100,
     "NotebookGeometry": 100,
+    "NotebookStore": 90,
 }
 KINDS = ("lines", "regions")
 
