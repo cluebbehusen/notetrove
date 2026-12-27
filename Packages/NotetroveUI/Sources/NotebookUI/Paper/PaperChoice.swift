@@ -74,7 +74,9 @@ nonisolated struct PaperUnit {
 
     /// The nearest length that a side can have, in points.
     func nearest(_ length: Double) -> Double {
-        min(max(length, sides.lowerBound), sides.upperBound) * points
+        // A number field accepts "NaN".
+        guard !length.isNaN else { return sides.lowerBound * points }
+        return min(max(length, sides.lowerBound), sides.upperBound) * points
     }
 
     static func usual(in locale: Locale) -> PaperUnit {

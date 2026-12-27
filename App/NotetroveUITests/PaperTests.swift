@@ -35,11 +35,12 @@ final class PaperTests: EditorTestCase {
         app.textFields["notebookName"].typeText("Test \(Int.random(in: 100_000...999_999))")
         app.buttons["paperSize"].firstMatch.tap()
         app.buttons["Custom"].firstMatch.tap()
-        enter("200", in: app.textFields["Width"].firstMatch)
-        XCTAssertFalse(app.buttons["createNotebook"].isEnabled)
-        enter("10", in: app.textFields["Width"].firstMatch)
+        let width = app.textFields["Width"].firstMatch
+        enter("200\n", in: width)
+        XCTAssertEqual(width.value as? String, "40")
+        enter("10\n", in: width)
+        // The size counts even if the field is still being edited.
         enter("10", in: app.textFields["Height"].firstMatch)
-        XCTAssertTrue(app.buttons["createNotebook"].isEnabled)
         app.buttons["createNotebook"].tap()
         expect("0 strokes", in: app)
         let square = page("Page 1 of 1", in: app).frame
@@ -67,6 +68,6 @@ final class PaperTests: EditorTestCase {
     private func enter(_ text: String, in field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        field.typeText(text + "\n")
+        field.typeText(text)
     }
 }

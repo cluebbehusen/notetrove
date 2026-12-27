@@ -50,7 +50,7 @@ nonisolated enum Wording {
     static func explanation(of page: PageState) -> String? {
         switch page {
         case .ready: nil
-        case .missing: "Not downloaded yet"
+        case .missing: "The first page is missing."
         case .unusable(let reason): explanation(of: reason)
         }
     }

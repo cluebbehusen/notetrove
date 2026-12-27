@@ -99,6 +99,10 @@ final class NotebookTests: EditorTestCase {
         } else {
             offer.tap()
         }
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForNonExistence(timeout: 5))
+        let progress = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Moving notebooks to iCloud Drive'")).firstMatch
+        XCTAssertTrue(progress.waitForNonExistence(timeout: 60))
         open(title, in: app)
         expect("1 strokes", in: app)
         app.buttons["closeNotebook"].tap()

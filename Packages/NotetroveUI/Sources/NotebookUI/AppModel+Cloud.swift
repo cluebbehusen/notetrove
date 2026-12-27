@@ -7,9 +7,7 @@ extension AppModel {
         guard session == nil, !isBusy else { return }
         isBusy = true
         await changeIfOutdated()
-        if await folder.canOfferCloud() {
-            isOfferingCloud = true
-        }
+        isOfferingCloud = await folder.canOfferCloud()
         isBusy = false
         await finishMoving()
     }

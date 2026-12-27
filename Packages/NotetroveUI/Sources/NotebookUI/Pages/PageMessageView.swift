@@ -67,7 +67,7 @@ final class PageMessageView: UIView {
             say("Part of this page is damaged, so it cannot be edited.", symbol: "exclamationmark.triangle")
         case .missing:
             isHidden = false
-            say("This page is not downloaded yet.", symbol: "icloud.and.arrow.down")
+            say("This page is missing.", symbol: "icloud.and.arrow.down")
             symbol.tintColor = UIColor(Theme.quietText)
         case .unusable(let reason):
             isHidden = false

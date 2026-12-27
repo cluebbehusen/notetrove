@@ -42,8 +42,10 @@ import Testing
         paper.setHeight(1000, in: unit)
         #expect(paper.customWidth == unit.sides.upperBound * unit.points)
         #expect(paper.customHeight == unit.sides.upperBound * unit.points)
-        paper.setHeight(-3, in: unit)
-        #expect(paper.customHeight == unit.sides.lowerBound * unit.points)
+        for length in [-3, .nan] {
+            paper.setHeight(length, in: unit)
+            #expect(paper.customHeight == unit.sides.lowerBound * unit.points)
+        }
     }
 
     @Test func theOtherSideFollowsIfThePageWouldBeTooLong() {
