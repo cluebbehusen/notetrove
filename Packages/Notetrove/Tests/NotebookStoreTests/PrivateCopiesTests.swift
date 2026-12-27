@@ -116,6 +116,21 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await location.files(of: mechanics).strokeIDs.count == 2)
     }
 
+    /// The page was damaged in the library after everything had been sent.
+    @Test func cleaningUpKeepsTheLastReadableVersionOfAPage() async throws {
+        let copies = PrivateCopies(url: test.url.appending(path: "Private"))
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        try await exchange(opened, mechanics)
+        await library.close(opened)
+        try test.put([], "Library/\(mechanics.path)/pages/\(first).json.gz")
+        var record = try #require(try copies.records().first).record
+        record.lastOpened = .distantPast
+        try copies.write(record, in: opened.folder)
+        try await library.cleanUp()
+        #expect(try await PrivateCopy(at: opened.folder).ready(first).strokes.count == 1)
+    }
+
     @Test func cleaningUpRemovesTheCopyOfADeletedNotebook() async throws {
         let copies = PrivateCopies(url: test.url.appending(path: "Private"))
         let opened = try await createMechanics()

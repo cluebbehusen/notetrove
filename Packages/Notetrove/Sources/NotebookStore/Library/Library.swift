@@ -55,8 +55,8 @@ public actor Library {
         do {
             let notebook = try await share(folder)
             defer { close(notebook) }
-            _ = try await exchange(notebook)
-            return true
+            // What the library has damaged may only be readable here.
+            return try await exchange(notebook).problems.isEmpty
         } catch StoreError.sharedNotebookIsGone {
             // Someone has deleted it. If the whole library is out of reach, it may still be there.
             return await canBeListed(record.place.folder)
