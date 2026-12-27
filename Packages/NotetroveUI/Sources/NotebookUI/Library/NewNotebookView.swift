@@ -12,7 +12,6 @@ struct NewNotebookView: View {
     @State private var request: NewNotebook
     let create: (NewNotebook) -> Void
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var isTitleFocused: Bool
 
     init(folder: String, paper: PaperChoice, create: @escaping (NewNotebook) -> Void) {
         _request = State(initialValue: NewNotebook(folder: folder, paper: paper))
@@ -24,7 +23,6 @@ struct NewNotebookView: View {
             Form {
                 TextField("Name", text: $request.title)
                     .font(Theme.title(.title3))
-                    .focused($isTitleFocused)
                     .submitLabel(.done)
                     .onSubmit(finish)
                     .accessibilityIdentifier("notebookName")
@@ -42,9 +40,7 @@ struct NewNotebookView: View {
                         .accessibilityIdentifier("createNotebook")
                 }
             }
-            .onAppear { isTitleFocused = true }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func finish() {

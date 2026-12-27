@@ -31,6 +31,7 @@ final class PaperTests: EditorTestCase {
         let app = launch()
         app.buttons["add"].firstMatch.tap()
         XCTAssertTrue(app.textFields["notebookName"].waitForExistence(timeout: 5))
+        app.textFields["notebookName"].tap()
         app.textFields["notebookName"].typeText("Test \(Int.random(in: 100_000...999_999))")
         app.buttons["paperSize"].firstMatch.tap()
         app.buttons["Custom"].firstMatch.tap()
@@ -45,6 +46,21 @@ final class PaperTests: EditorTestCase {
         XCTAssertEqual(square.width, square.height, accuracy: 2)
         draw(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.32), in: app)
         expect("1 strokes", in: app)
+    }
+
+    /// Nothing covers the choices, whichever way the iPad is held.
+    @MainActor
+    func testEverythingCanBeSeenWhenANotebookIsCreated() {
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            let app = launch()
+            app.buttons["add"].firstMatch.tap()
+            XCTAssertTrue(app.textFields["notebookName"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+            for choice in ["Ruled", "Blank", "Portrait", "Landscape"] {
+                XCTAssertTrue(app.buttons[choice].firstMatch.isHittable, "\(choice) can't be tapped")
+            }
+        }
     }
 
     @MainActor
