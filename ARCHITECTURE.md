@@ -55,7 +55,7 @@ These rules protect what people have written:
 
 - A file that can't be read is never replaced, and the app says so in its place.
 - When two versions can't be combined, both are kept, one after the other.
-- The version of a page from before a merge stays in the page history.
+- The version of a page from before a merge stays in the page history for 30 days.
 - Nothing is written into a folder whose `notebook.json` is missing or unreadable, because it could belong to another notebook.
 - A private copy is removed when its notebook is deleted, or after 30 days without use if an exchange has shown that the library has everything in it.
 
