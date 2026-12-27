@@ -6,7 +6,10 @@ import SwiftUI
 /// The part of a form in which someone chooses paper.
 struct PaperForm: View {
     @Binding var paper: PaperChoice
+    @FocusState private var editedSide: Side?
     private let unit = PaperUnit.usual(in: .current)
+
+    private enum Side { case width, height }
 
     var body: some View {
         Section("Paper") {
@@ -28,8 +31,12 @@ struct PaperForm: View {
             }
             .accessibilityIdentifier("paperSize")
             if paper.format == .custom {
-                side("Width", paper.customWidth) { paper.setWidth($0, in: unit) }
-                side("Height", paper.customHeight) { paper.setHeight($0, in: unit) }
+                side(.width, "Width", $paper.customWidth)
+                    .onAppear {
+                        settle(.width)
+                        settle(.height)
+                    }
+                side(.height, "Height", $paper.customHeight)
             } else {
                 Picker("Orientation", selection: $paper.isLandscape) {
                     Text("Portrait").tag(false)
@@ -37,6 +44,15 @@ struct PaperForm: View {
                 }
                 .pickerStyle(.segmented)
             }
+        }
+        .onChange(of: editedSide) { side, _ in settle(side) }
+    }
+
+    private func settle(_ side: Side?) {
+        switch side {
+        case .width: paper.settleWidth(in: unit)
+        case .height: paper.settleHeight(in: unit)
+        case nil: break
         }
     }
 
@@ -54,18 +70,18 @@ struct PaperForm: View {
         )
     }
 
-    private func side(
-        _ name: LocalizedStringKey,
-        _ points: Double,
-        set: @escaping (Double) -> Void
-    ) -> some View {
+    private func side(_ side: Side, _ name: LocalizedStringKey, _ points: Binding<Double>) -> some View {
         LabeledContent(name) {
             HStack(spacing: 6) {
                 TextField(
                     name,
-                    value: Binding(get: { points / unit.points }, set: { set($0) }),
+                    value: Binding(
+                        get: { points.wrappedValue / unit.points },
+                        set: { points.wrappedValue = $0 * unit.points }
+                    ),
                     format: .number.precision(.fractionLength(0...2))
                 )
+                .focused($editedSide, equals: side)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90)

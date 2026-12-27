@@ -34,30 +34,42 @@ import Testing
         #expect((paper.customWidth / PaperUnit.centimeters.points).rounded() == 10)
     }
 
-    @Test(arguments: [PaperUnit.inches, .centimeters]) func aLengthThatIsNotAllowedBecomesTheNearest(_ unit: PaperUnit)
-    {
+    @Test(arguments: [PaperUnit.inches, .centimeters])
+    func aLengthThatIsNotAllowedBecomesTheNearest(_ unit: PaperUnit) {
         var paper = PaperChoice()
-        paper.format = .custom
-        paper.setWidth(1000, in: unit)
-        paper.setHeight(1000, in: unit)
-        #expect(paper.customWidth == unit.sides.upperBound * unit.points)
-        #expect(paper.customHeight == unit.sides.upperBound * unit.points)
+        paper.customWidth = 1_000_000
+        paper.settleWidth(in: unit)
+        #expect(paper.customWidth == unit.lengths.upperBound)
         for length in [-3, .nan] {
-            paper.setHeight(length, in: unit)
-            #expect(paper.customHeight == unit.sides.lowerBound * unit.points)
+            paper.customHeight = length
+            paper.settleHeight(in: unit)
+            #expect(paper.customHeight == unit.lengths.lowerBound)
         }
     }
 
     @Test func theOtherSideFollowsIfThePageWouldBeTooLong() {
         var paper = PaperChoice()
-        paper.setWidth(10, in: .inches)
-        paper.setHeight(10, in: .inches)
-        paper.setWidth(2, in: .inches)
-        #expect(paper.customHeight == 8 * 72)
-        paper.setHeight(40, in: .inches)
-        #expect(paper.customWidth == 10 * 72)
-        paper.setHeight(20, in: .inches)
-        #expect(paper.customWidth == 10 * 72)
+        paper.customWidth = 200
+        paper.customHeight = 200
+        paper.settleHeight(in: .inches)
+        #expect(paper.customWidth == 200)
+        paper.customHeight = 1000
+        paper.settleHeight(in: .inches)
+        #expect(paper.customWidth == 250)
+        paper.customWidth = 150
+        paper.settleWidth(in: .inches)
+        #expect(paper.customHeight == 600)
+    }
+
+    @Test(arguments: [(0, 0), (1, 5000), (5000, 1), (.nan, .infinity)])
+    func aPageHasAnAllowedSizeWhateverIsBeingTyped(_ width: Double, _ height: Double) {
+        var paper = PaperChoice()
+        paper.format = .custom
+        paper.customWidth = width
+        paper.customHeight = height
+        let sides = [paper.size.width, paper.size.height].sorted()
+        #expect(sides[0] >= 142 && sides[1] <= 2880)
+        #expect(sides[1] <= sides[0] * 4)
     }
 
     @Test func theLastPaperIsRemembered() throws {

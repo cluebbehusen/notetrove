@@ -11,7 +11,7 @@ nonisolated struct PaperChoice: Codable, Hashable {
     var pattern = Pattern.ruled
     var format: Format
     var isLandscape = false
-    /// In points, exactly as someone has entered it.
+    /// In points, exactly as someone has entered it. While they are typing, it can have any value.
     var customWidth: Double
     var customHeight: Double
 
@@ -38,7 +38,7 @@ nonisolated struct PaperChoice: Codable, Hashable {
         case .a3: size = .a3
         case .a4: size = .a4
         case .a5: size = .a5
-        case .custom: return PaperSize(width: customWidth.rounded(), height: customHeight.rounded())
+        case .custom: return customSize
         }
         return isLandscape ? size.turned : size
     }
@@ -49,16 +49,27 @@ nonisolated struct PaperChoice: Codable, Hashable {
     /// shape.
     private static let greatestRatio = 4.0
 
-    /// Takes the nearest length that is allowed. The height follows if the page would be too long or too wide.
-    mutating func setWidth(_ length: Double, in unit: PaperUnit) {
-        customWidth = unit.nearest(length)
-        customHeight = min(max(customHeight, customWidth / Self.greatestRatio), customWidth * Self.greatestRatio)
+    /// Always a size that is allowed, whatever is being typed.
+    private var customSize: PaperSize {
+        let lengths = PaperUnit.centimeters.lengths.lowerBound...PaperUnit.inches.lengths.upperBound
+        let width = lengths.nearest(to: customWidth)
+        let height = lengths.nearest(to: customHeight)
+        return PaperSize(
+            width: max(width, height / Self.greatestRatio).rounded(),
+            height: max(height, width / Self.greatestRatio).rounded()
+        )
+    }
+
+    /// Takes the nearest width that is allowed. The height follows if the page would be too long or too wide.
+    mutating func settleWidth(in unit: PaperUnit) {
+        customWidth = unit.lengths.nearest(to: customWidth)
+        customHeight = (customWidth / Self.greatestRatio...customWidth * Self.greatestRatio).nearest(to: customHeight)
     }
 
     /// The same for the height, and the width follows.
-    mutating func setHeight(_ length: Double, in unit: PaperUnit) {
-        customHeight = unit.nearest(length)
-        customWidth = min(max(customWidth, customHeight / Self.greatestRatio), customHeight * Self.greatestRatio)
+    mutating func settleHeight(in unit: PaperUnit) {
+        customHeight = unit.lengths.nearest(to: customHeight)
+        customWidth = (customHeight / Self.greatestRatio...customHeight * Self.greatestRatio).nearest(to: customWidth)
     }
 }
 
@@ -67,19 +78,26 @@ nonisolated struct PaperUnit {
     let name: String
     /// How many points it has.
     let points: Double
-    let sides: ClosedRange<Double>
+    /// How long a side can be, in points.
+    let lengths: ClosedRange<Double>
 
     static let inches = PaperUnit(name: "in", points: 72, sides: 2...40)
     static let centimeters = PaperUnit(name: "cm", points: 72 / 2.54, sides: 5...100)
 
-    /// The nearest length that a side can have, in points.
-    func nearest(_ length: Double) -> Double {
-        // A number field accepts "NaN".
-        guard !length.isNaN else { return sides.lowerBound * points }
-        return min(max(length, sides.lowerBound), sides.upperBound) * points
+    private init(name: String, points: Double, sides: ClosedRange<Double>) {
+        self.name = name
+        self.points = points
+        lengths = sides.lowerBound * points...sides.upperBound * points
     }
 
     static func usual(in locale: Locale) -> PaperUnit {
         locale.measurementSystem == .us ? .inches : .centimeters
+    }
+}
+
+nonisolated extension ClosedRange<Double> {
+    fileprivate func nearest(to value: Double) -> Double {
+        // A number field accepts "NaN".
+        value.isNaN ? lowerBound : Swift.min(Swift.max(value, lowerBound), upperBound)
     }
 }
