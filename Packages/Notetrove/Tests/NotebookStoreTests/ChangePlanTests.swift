@@ -116,6 +116,18 @@ import Testing
         #expect(order == [.numbered(3), .numbered(2), .numbered(1)])
     }
 
+    /// The stroke has got a new id on its way, so nothing says where it has gone.
+    @Test func aPageThatOnlyLosesSomethingComesLast() throws {
+        var before = notebook(1, 2)
+        before.write(one, on: .numbered(1), by: "a")
+        before.write(two, on: .numbered(2), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.strokes = [] }
+            notebook.edit(.numbered(2), by: "a") { $0.strokes = [stroke(9, x: 0, y: 0)] }
+        }
+        #expect(order == [.numbered(2), .numbered(1)])
+    }
+
     /// Neither can be first without a gap, and both have to be written.
     @Test func pagesThatHaveExchangedStrokesAreBothWritten() throws {
         var before = notebook(1, 2)

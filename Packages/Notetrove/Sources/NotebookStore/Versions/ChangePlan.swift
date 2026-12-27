@@ -161,7 +161,8 @@ private struct Reduction {
 
     /// A page comes after those that have got its strokes. If pages have exchanged strokes, one of them has to be first.
     static func inWritingOrder(_ reductions: [Reduction]) -> [FileChange] {
-        var waiting = reductions
+        // A stroke can have got another id on its way. Then its new page can only be told by having gained something.
+        var waiting = reductions.filter { !$0.gained.isEmpty } + reductions.filter(\.gained.isEmpty)
         var changes: [FileChange] = []
         while !waiting.isEmpty {
             let next = waiting.firstIndex { page in waiting.allSatisfy { $0.gained.isDisjoint(with: page.lost) } }
