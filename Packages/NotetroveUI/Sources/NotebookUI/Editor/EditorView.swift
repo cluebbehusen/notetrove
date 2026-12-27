@@ -162,9 +162,11 @@ struct EditorView: View {
     private var selectionBar: some View {
         if let selection = editor.selection {
             GeometryReader { geometry in
+                let origin = geometry.frame(in: .global).origin
+                let place = selection.offsetBy(dx: -origin.x, dy: -origin.y)
                 SelectionBar(isDark: isDark) { editor.selectionActions?($0) }
                     .fixedSize()
-                    .position(SelectionBar.position(for: selection, in: geometry))
+                    .position(SelectionBar.position(for: place, in: geometry.size, tools: app.settings.railEdge))
             }
             .transition(.opacity)
         }

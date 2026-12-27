@@ -29,14 +29,12 @@ struct SelectionBar: View {
         .glassEffect(.regular, in: .capsule)
     }
 
-    /// Above the selection, or below it if there is no room.
-    static func position(for selection: CGRect, in geometry: GeometryProxy) -> CGPoint {
-        let frame = geometry.frame(in: .local)
-        let origin = geometry.frame(in: .global).origin
-        let local = selection.offsetBy(dx: -origin.x, dy: -origin.y)
+    /// Above the selection, or below it if there is no room. The tools at the bottom would cover it.
+    static func position(for selection: CGRect, in size: CGSize, tools: RailEdge) -> CGPoint {
         let distance = Self.height / 2 + 18
-        let above = local.minY - distance
-        let y = above > Self.height ? above : min(local.maxY + distance, frame.maxY - Self.height)
-        return CGPoint(x: min(max(local.midX, 200), frame.width - 180), y: y)
+        let above = selection.minY - distance
+        let lowest = size.height - Self.height - (tools == .bottom ? PageMargins.gutter : 0)
+        let y = min(above > Self.height ? above : selection.maxY + distance, lowest)
+        return CGPoint(x: min(max(selection.midX, 200), size.width - 180), y: y)
     }
 }
