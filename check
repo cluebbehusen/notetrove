@@ -1,5 +1,9 @@
 #!/bin/sh
 # Runs every check that a pull request has to pass.
+#
+# usage: ./check [--no-simulator]
+#
+# The tests of the user interface need a simulator, which takes minutes to start on GitHub's machines.
 set -eu
 cd "$(dirname "$0")"
 
@@ -15,13 +19,18 @@ echo "Reference tool"
 (cd Format/reference && python3 -m unittest discover --top-level-directory . --start-directory tests)
 
 echo "Swift tests"
-# A module has to be covered by its own tests. Tests run in parallel, and without atomic counters, code that ran is
-# sometimes reported as if it hadn't.
+# Tests run in parallel, and without atomic counters, code that ran is sometimes reported as if it hadn't.
+swift_package() {
+    swift "$@" --package-path Packages/Notetrove --enable-code-coverage \
+        -Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all
+}
+swift_package build --build-tests
+coverage=$(swift test --package-path Packages/Notetrove --show-codecov-path)
+# A module has to be covered by its own tests.
 for tests in Packages/Notetrove/Tests/*Tests; do
     name=$(basename "$tests")
-    swift test --package-path Packages/Notetrove --enable-code-coverage --test-product "$name" \
-        -Xswiftc -Xllvm -Xswiftc -instrprof-atomic-counter-update-all
-    scripts/coverage "${name%Tests}" "$(swift test --package-path Packages/Notetrove --show-codecov-path)"
+    swift_package test --skip-build --test-product "$name"
+    scripts/coverage "${name%Tests}" "$coverage"
 done
 
 echo "App"
@@ -37,7 +46,9 @@ build() {
         exit 1
     fi
 }
-cd Packages/NotetroveUI
-build test -scheme NotetroveUI -derivedDataPath .build/xcode
+if [ "${1:-}" != --no-simulator ]; then
+    cd Packages/NotetroveUI
+    build test -scheme NotetroveUI -derivedDataPath .build/xcode
+fi
 cd "$root/App"
 build build-for-testing -scheme Notetrove -derivedDataPath .build

@@ -20,7 +20,7 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 ## Tests
 
 - `NotebookFormat` and `NotebookGeometry` need full line and region coverage, and `NotebookStore` needs 90%. `./check` lists the places that never ran. Coverage can't tell whether a comparison such as `count > 0` was tested with both results, so check that yourself.
-- `./check` builds the UI tests in `App/NotetroveUITests` and doesn't run them, because they take several minutes. Run them in Xcode.
+- `./check` builds the UI tests in `App/NotetroveUITests` and doesn't run them, because they take several minutes. Run them in Xcode. GitHub Actions also leaves out the tests in `Packages/NotetroveUI`, which need a simulator.
 - Remove code that can't be reached instead of excluding it from coverage.
 
 ## Pull requests
