@@ -52,24 +52,28 @@ struct ChangePlan {
 
         var replacements: [FileChange] = []
         // What is missing on a page may have moved to another one, and that one has to be written first.
-        var reductions: [FileChange] = []
+        var reductions: [Reduction] = []
         for page in changed {
             guard let contents = contents[page.id] else { continue }
             let old = currentFile(of: page.id)
-            let isReduced = old.flatMap { loaded[$0] }.map { !page.keepsContents(of: $0) } ?? false
-            if !isComplete, isReduced {
+            let before = old.flatMap { loaded[$0] }.flatMap { page.keepsContents(of: $0) ? nil : $0 }
+            if !isComplete, before != nil {
                 block(page.id, .waitsForOtherPage)
                 continue
             }
             let change = FileChange.write(name: name(of: page.id), contents: contents, replacing: old)
             if let old {
-                if isReduced { reductions.append(change) } else { replacements.append(change) }
+                if let before {
+                    reductions.append(Reduction(change, from: before, to: page))
+                } else {
+                    replacements.append(change)
+                }
                 replacedPages.append(ReplacedPage(id: page.id, entry: old, isCurrent: true, isDeleted: false))
             } else {
                 changes.append(change)
             }
         }
-        changes += replacements + reductions
+        changes += replacements + Reduction.inWritingOrder(reductions)
     }
 
     private mutating func contents(of page: Page) -> [UInt8]? {
@@ -139,6 +143,31 @@ struct ChangePlan {
 
     private var isPageListBlocked: Bool {
         blockedNames.contains("notebook.json")
+    }
+}
+
+/// The new version of a page that has lost something.
+private struct Reduction {
+    private let change: FileChange
+    private let lost: Set<StrokeID>
+    private let gained: Set<StrokeID>
+
+    init(_ change: FileChange, from before: Page, to after: Page) {
+        self.change = change
+        let (old, new) = (Set(before.strokeIDs), Set(after.strokeIDs))
+        lost = old.subtracting(new)
+        gained = new.subtracting(old)
+    }
+
+    /// A page comes after those that have got its strokes. If pages have exchanged strokes, one of them has to be first.
+    static func inWritingOrder(_ reductions: [Reduction]) -> [FileChange] {
+        var waiting = reductions
+        var changes: [FileChange] = []
+        while !waiting.isEmpty {
+            let next = waiting.firstIndex { page in waiting.allSatisfy { $0.gained.isDisjoint(with: page.lost) } }
+            changes.append(waiting.remove(at: next ?? 0).change)
+        }
+        return changes
     }
 }
 
