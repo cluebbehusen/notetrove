@@ -29,7 +29,7 @@ import Testing
     }
 
     private func create(_ title: String) async {
-        await app.create(NewNotebook(title: title, folder: "", pattern: .ruled, size: .letter))
+        await app.create(NewNotebook(title: title, folder: "", paper: PaperChoice()))
     }
 
     @Test func onlyOneNotebookOpensAtATime() async throws {

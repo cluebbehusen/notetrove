@@ -54,6 +54,92 @@ import Testing
         )
     }
 
+    /// The changed pages in the order in which they are written.
+    private func replacements(from before: Notebook, _ change: (inout Notebook) -> Void) throws -> [PageID] {
+        let folder = try test.putNotebook(before)
+        var reader = NotebookReader()
+        let versions = try reader.readFolder(folder)
+        let loaded = versions.pages.reduce(into: [FileEntry: Page]()) { loaded, page in
+            if let entry = page.value.first?.entry { loaded[entry] = before.pages[page.key] }
+        }
+        var after = before
+        change(&after)
+        return ChangePlan(from: versions, loaded: loaded, to: after).changes.compactMap { change in
+            guard case .write(let name, _, _) = change, case .page(let id, _) = FileName(name) else { return nil }
+            return id
+        }
+    }
+
+    private let one = stroke(1, x: 0, y: 0)
+    private let two = stroke(2, x: 0, y: 50)
+
+    /// The exchange with the library isn't told what has moved where. It sees which page has lost something.
+    @Test func pagesThatHaveLostSomethingComeLast() throws {
+        var before = notebook(1, 2)
+        before.write(one, on: .numbered(1), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.strokes = [] }
+            notebook.write(one, on: .numbered(2), by: "a")
+        }
+        #expect(order == [.numbered(2), .numbered(1)])
+    }
+
+    /// The stroke goes back to the page on which it counts as erased.
+    @Test func aMoveThatIsUndoneAlsoWritesTheDestinationFirst() throws {
+        var before = notebook(1, 2)
+        before.edit(.numbered(2), by: "a") { $0.erasedStrokes = [StrokeID(value: 1)] }
+        before.write(one, on: .numbered(1), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") {
+                $0.strokes = []
+                $0.erasedStrokes = [StrokeID(value: 1)]
+            }
+            notebook.edit(.numbered(2), by: "a") {
+                $0.strokes = [one]
+                $0.erasedStrokes = []
+            }
+        }
+        #expect(order == [.numbered(2), .numbered(1)])
+    }
+
+    /// Something else was erased on the page that gets the stroke, so both have lost something.
+    @Test func theDestinationComesFirstEvenIfItHasLostSomethingToo() throws {
+        var before = notebook(1, 2, 3)
+        before.write(one, on: .numbered(1), by: "a")
+        before.write(two, on: .numbered(2), by: "a")
+        before.write(stroke(3, x: 0, y: 90), on: .numbered(3), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.strokes = [] }
+            notebook.edit(.numbered(2), by: "a") { $0.strokes = [one] }
+            notebook.edit(.numbered(3), by: "a") { $0.strokes = [two] }
+        }
+        #expect(order == [.numbered(3), .numbered(2), .numbered(1)])
+    }
+
+    /// The stroke has got a new id on its way, so nothing says where it has gone.
+    @Test func aPageThatOnlyLosesSomethingComesLast() throws {
+        var before = notebook(1, 2)
+        before.write(one, on: .numbered(1), by: "a")
+        before.write(two, on: .numbered(2), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.strokes = [] }
+            notebook.edit(.numbered(2), by: "a") { $0.strokes = [stroke(9, x: 0, y: 0)] }
+        }
+        #expect(order == [.numbered(2), .numbered(1)])
+    }
+
+    /// Neither can be first without a gap, and both have to be written.
+    @Test func pagesThatHaveExchangedStrokesAreBothWritten() throws {
+        var before = notebook(1, 2)
+        before.write(one, on: .numbered(1), by: "a")
+        before.write(two, on: .numbered(2), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.strokes = [two] }
+            notebook.edit(.numbered(2), by: "a") { $0.strokes = [one] }
+        }
+        #expect(Set(order) == [.numbered(1), .numbered(2)])
+    }
+
     @Test func plainNotebooksStayPlain() throws {
         var plain = notebook(1)
         plain.pageList = try plain.pageList.storingPagesPlain(by: "a")

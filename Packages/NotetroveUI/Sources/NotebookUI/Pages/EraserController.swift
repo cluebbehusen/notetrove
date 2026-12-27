@@ -13,8 +13,6 @@ final class EraserController {
     private var last: PagePoint?
     /// Whether this movement has erased something. All of it is undone together.
     private var hasErased = false
-    /// The outlines of the strokes on the page, because the pen passes most of them many times.
-    private var traces: [StrokeID: (stroke: Stroke, trace: StrokeTrace)] = [:]
 
     init(_ pages: PagesController) {
         self.pages = pages
@@ -42,9 +40,28 @@ final class EraserController {
         case .ended, .cancelled:
             move(points)
             page = nil
-            traces = [:]
             circle.isHidden = true
         }
+    }
+
+    /// The strokes that a touch at this point would remove completely. The circle shows how far the eraser reaches.
+    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke])? {
+        guard let target = pages.editablePage(at: point) else {
+            hidePreview()
+            return nil
+        }
+        showCircle(at: point)
+        guard pages.tools.eraser == .wholeStrokes else { return nil }
+        let point = PagePoint(x: target.point.x, y: target.point.y)
+        let radius = radius / target.view.placeScale
+        let strokes = target.page.editableLayers.flatMap(\.strokes)
+        return (
+            target.view, strokes.filter { isTouched($0, on: target.view.page, along: [point, point], radius: radius) }
+        )
+    }
+
+    func hidePreview() {
+        if page == nil { circle.isHidden = true }
     }
 
     private func move(_ points: [CGPoint]) {
@@ -64,7 +81,7 @@ final class EraserController {
         let radius = radius / page.placeScale
         let changes = loaded.editableLayers.compactMap { layer -> InkChange? in
             var replacements: [StrokeID: [Stroke]] = [:]
-            for stroke in layer.strokes where isTouched(stroke, along: way, radius: radius) {
+            for stroke in layer.strokes where isTouched(stroke, on: page.page, along: way, radius: radius) {
                 switch pages.tools.eraser {
                 case .wholeStrokes: replacements[stroke.id] = []
                 case .partial:
@@ -81,16 +98,9 @@ final class EraserController {
         }
     }
 
-    private func isTouched(_ stroke: Stroke, along way: [PagePoint], radius: CGFloat) -> Bool {
-        let trace = trace(of: stroke)
+    private func isTouched(_ stroke: Stroke, on page: PageID, along way: [PagePoint], radius: CGFloat) -> Bool {
+        let trace = pages.traces.trace(of: stroke, on: page)
         return zip(way, way.dropFirst()).contains { trace.isTouched(from: $0, to: $1, radius: radius) }
-    }
-
-    private func trace(of stroke: Stroke) -> StrokeTrace {
-        if let known = traces[stroke.id], known.stroke == stroke { return known.trace }
-        let trace = StrokeTrace(stroke)
-        traces[stroke.id] = (stroke, trace)
-        return trace
     }
 
     private func showCircle(at point: CGPoint) {

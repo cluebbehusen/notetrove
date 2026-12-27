@@ -171,7 +171,7 @@ extension CanvasController: PKCanvasViewDelegate {
         let isHighlight = stroke.ink.inkType == .marker
         let offset = CGPoint(x: target.point.x - start.x, y: target.point.y - start.y)
         guard let layer = page.layer(forHighlights: isHighlight) ?? page.editableLayers.last,
-            var new = Stroke(stroke, id: freeID(for: StrokeID(stroke.id), on: page), offset: offset)
+            var new = Stroke(stroke, id: page.freeID(for: StrokeID(stroke.id)), offset: offset)
         else { return nil }
         // The canvas has the scale of its own page, which another one doesn't have to share.
         let change = scale / target.view.placeScale
@@ -181,15 +181,6 @@ extension CanvasController: PKCanvasViewDelegate {
         }
         target.view.leaveToCanvas(new.id)
         return pages.session.perform(.ink(page.page.id, [.adding(new, to: layer)])) ? new.id : nil
-    }
-
-    private func freeID(for id: StrokeID, on page: LoadedPage) -> StrokeID {
-        let taken = Set(page.layers.flatMap(\.strokes).map(\.id)).union(page.page.erasedStrokes)
-        var id = id
-        while taken.contains(id) {
-            id = .random()
-        }
-        return id
     }
 
     /// Lets the pages show the strokes that they have got.
@@ -222,11 +213,5 @@ extension CanvasController: PKCanvasViewDelegate {
             }
         }
         place()
-    }
-}
-
-extension StrokeID {
-    static func random() -> StrokeID {
-        StrokeID(value: .random(in: 1 ... .max))
     }
 }

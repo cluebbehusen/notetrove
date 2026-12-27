@@ -365,8 +365,6 @@ import Testing
         let pages = session.pageList.pages.compactMap { session.pages[$0]?.loaded }
         #expect(pages[1].contents.background == pages[0].contents.background)
         #expect(pages[1].layers.map(\.isForHighlights) == [true, false])
-        #expect(PaperSize.usual(in: Locale(identifier: "en_US")) == .letter)
-        #expect(PaperSize.usual(in: Locale(identifier: "de_DE")) == .a4)
     }
 }
 

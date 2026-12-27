@@ -44,6 +44,7 @@ public final class NotebookSession {
     @ObservationIgnored private var postponedPages: Set<PageID> = []
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var loads: [PageID: Task<Void, Never>] = [:]
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var failedSaves = 0
 
@@ -63,11 +64,16 @@ public final class NotebookSession {
 // MARK: - Pages
 
 extension NotebookSession {
-    /// Loads a page that is about to be seen.
+    /// Loads a page that is about to be seen, or waits for it if it is loading already.
     public func load(_ page: PageID) async {
-        guard pages[page] == nil else { return }
-        pages[page] = .loading
-        await reload(page)
+        if pages[page] == nil {
+            pages[page] = .loading
+            loads[page] = Task {
+                await reload(page)
+                loads[page] = nil
+            }
+        }
+        await loads[page]?.value
     }
 
     /// What is on a page, for a small picture of it. The page isn't kept in memory for that.
@@ -103,19 +109,24 @@ extension NotebookSession {
         }
     }
 
+    /// Adds an empty page with other paper than the one before it.
+    public func addPage(after page: PageID, size: PaperSize, pattern: Background.Pattern.Kind) {
+        insertEmptyPage(after: page, size: size, background: .new(pattern, on: size))
+    }
+
     /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read.
     public func addPage(after page: PageID) {
-        guard let index = pageList.pages.firstIndex(of: page) else { return }
         let model = pages[page]?.loaded ?? pageList.pages.lazy.compactMap { self.pages[$0]?.loaded }.first
-        let size = PaperSize.usual(in: .current)
-        var background = model?.contents.background ?? .ruled
+        let size = model.map { PaperSize(width: $0.page.width, height: $0.page.height) } ?? .usual(in: .current)
+        var background = model?.contents.background ?? .ruled(on: size)
         // A PDF or an image belongs to its own page.
         background.asset = nil
-        let new = Page.empty(
-            width: model?.page.width ?? size.width,
-            height: model?.page.height ?? size.height,
-            background: background
-        )
+        insertEmptyPage(after: page, size: size, background: background)
+    }
+
+    private func insertEmptyPage(after page: PageID, size: PaperSize, background: Background) {
+        guard let index = pageList.pages.firstIndex(of: page) else { return }
+        let new = Page.empty(width: size.width, height: size.height, background: background)
         perform(.insertPage(new, index: index + 1))
     }
 }
@@ -141,7 +152,7 @@ extension NotebookSession {
     @discardableResult
     public func undo() async -> PageID? {
         await prepare(history.undoSteps.last)
-        let page = history.undoSteps.last?.page
+        let page = history.undoSteps.last?.mainPage
         var history = history
         let isDone = history.undo(apply)
         self.history = history
@@ -152,47 +163,56 @@ extension NotebookSession {
     @discardableResult
     public func redo() async -> PageID? {
         await prepare(history.redoSteps.last)
-        let page = history.redoSteps.last?.page
+        let page = history.redoSteps.last?.mainPage
         var history = history
         let isDone = history.redo(apply)
         self.history = history
         return isDone ? page : nil
     }
 
-    /// The page of a change can have been unloaded since.
+    /// The pages of a change can have been unloaded since.
     private func prepare(_ change: NotebookChange?) async {
-        guard let page = change?.page, pageList.pages.contains(page) else { return }
-        await load(page)
+        for page in change?.pages ?? [] where pageList.pages.contains(page) {
+            await load(page)
+        }
     }
 
     /// Makes a change and returns the one that takes it back.
     private func apply(_ change: NotebookChange) -> NotebookChange? {
         let inverse: NotebookChange? =
             switch change {
-            case .ink(let page, let changes): applyInk(changes, to: page)
+            case .ink(let changes): applyInk(changes)
             case .insertPage(let page, let index): insert(page, at: index)
             case .deletePage(let page): delete(page)
             case .movePage(let page, let index): move(page, to: index)
             case .paper(let isAlwaysLight): setPaper(isAlwaysLight: isAlwaysLight)
             }
-        if inverse != nil {
-            scheduleSave()
+        if let inverse {
+            // If two pages exchanged strokes before a save, neither of them could be written first.
+            scheduleSave(atOnce: inverse.pages.count > 1)
         }
         return inverse
     }
 
-    private func applyInk(_ changes: [InkChange], to id: PageID) -> NotebookChange? {
-        guard var page = pages[id]?.loaded else { return nil }
+    /// Changes all of the pages or none.
+    private func applyInk(_ changes: [PageID: [InkChange]]) -> NotebookChange? {
+        var changed: [PageID: LoadedPage] = [:]
         do {
-            for change in changes {
-                try page.apply(change)
+            for (id, changes) in changes {
+                guard var page = pages[id]?.loaded else { return nil }
+                for change in changes {
+                    try page.apply(change)
+                }
+                changed[id] = page
             }
         } catch {
             return nil
         }
-        pages[id] = .ready(page)
-        unsaved.add(id, isReduced: changes.contains { !$0.removed.isEmpty })
-        return .ink(id, changes.reversed().map(\.inverse))
+        for (id, page) in changed {
+            pages[id] = .ready(page)
+        }
+        unsaved.add(changes)
+        return .ink(changes.mapValues { $0.reversed().map(\.inverse) })
     }
 
     private func insert(_ page: Page, at index: Int) -> NotebookChange? {
@@ -200,7 +220,7 @@ extension NotebookSession {
         pageList.pages.insert(page.id, at: min(max(index, 0), pageList.pages.count))
         unsaved.includesPageList = true
         pages[page.id] = .ready(LoadedPage(page))
-        unsaved.add(page.id, isReduced: false)
+        unsaved.add(page.id)
         return .deletePage(page.id)
     }
 
@@ -237,7 +257,7 @@ extension NotebookSession {
 // MARK: - Saving
 
 extension NotebookSession {
-    private func scheduleSave() {
+    private func scheduleSave(atOnce: Bool = false) {
         let now = ContinuousClock.now
         let first = firstUnsavedChange ?? now
         firstUnsavedChange = first
@@ -246,7 +266,7 @@ extension NotebookSession {
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             do {
-                try await Task.sleep(for: max(wait, .zero))
+                try await Task.sleep(for: atOnce ? .zero : max(wait, .zero))
             } catch {
                 return
             }

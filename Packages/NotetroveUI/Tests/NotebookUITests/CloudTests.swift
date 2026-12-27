@@ -58,7 +58,7 @@ import Testing
         cloud.isOn = false
         let app = await AppModel.start(library)
         for title in titles {
-            await app.create(NewNotebook(title: title, folder: "", pattern: .ruled, size: .letter))
+            await app.create(NewNotebook(title: title, folder: "", paper: PaperChoice()))
             await app.close()
         }
         await app.pause()

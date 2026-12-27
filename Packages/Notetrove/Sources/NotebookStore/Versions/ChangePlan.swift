@@ -21,8 +21,8 @@ struct ChangePlan {
     private var blockedNames: Set<String>
 
     /// `notebook` lists all pages, and contains those that may differ from their file. `loaded` are the pages that were
-    /// read from the files of `versions`. Pages in `order` are changed in this order: when ink moves from one page to
-    /// another, its destination has to come first.
+    /// read from the files of `versions`. When ink moves from one page to another, its destination has to come first. Pages
+    /// that have lost something are therefore written last, and in this `order` if there are several.
     init(
         from versions: NotebookVersions,
         loaded: [FileEntry: Page],
@@ -51,22 +51,29 @@ struct ChangePlan {
         let isComplete = contents.count == changed.count
 
         var replacements: [FileChange] = []
+        // What is missing on a page may have moved to another one, and that one has to be written first.
+        var reductions: [Reduction] = []
         for page in changed {
             guard let contents = contents[page.id] else { continue }
             let old = currentFile(of: page.id)
-            if !isComplete, let old, let before = loaded[old], !page.keepsContents(of: before) {
+            let before = old.flatMap { loaded[$0] }.flatMap { page.keepsContents(of: $0) ? nil : $0 }
+            if !isComplete, before != nil {
                 block(page.id, .waitsForOtherPage)
                 continue
             }
             let change = FileChange.write(name: name(of: page.id), contents: contents, replacing: old)
             if let old {
-                replacements.append(change)
+                if let before {
+                    reductions.append(Reduction(change, from: before, to: page))
+                } else {
+                    replacements.append(change)
+                }
                 replacedPages.append(ReplacedPage(id: page.id, entry: old, isCurrent: true, isDeleted: false))
             } else {
                 changes.append(change)
             }
         }
-        changes += replacements
+        changes += replacements + Reduction.inWritingOrder(reductions)
     }
 
     private mutating func contents(of page: Page) -> [UInt8]? {
@@ -136,6 +143,32 @@ struct ChangePlan {
 
     private var isPageListBlocked: Bool {
         blockedNames.contains("notebook.json")
+    }
+}
+
+/// The new version of a page that has lost something.
+private struct Reduction {
+    private let change: FileChange
+    private let lost: Set<StrokeID>
+    private let gained: Set<StrokeID>
+
+    init(_ change: FileChange, from before: Page, to after: Page) {
+        self.change = change
+        let (old, new) = (Set(before.strokeIDs), Set(after.strokeIDs))
+        lost = old.subtracting(new)
+        gained = new.subtracting(old)
+    }
+
+    /// A page comes after those that have got its strokes. If pages have exchanged strokes, one of them has to be first.
+    static func inWritingOrder(_ reductions: [Reduction]) -> [FileChange] {
+        // A stroke can have got another id on its way. Then its new page can only be told by having gained something.
+        var waiting = reductions.filter { !$0.gained.isEmpty } + reductions.filter(\.gained.isEmpty)
+        var changes: [FileChange] = []
+        while !waiting.isEmpty {
+            let next = waiting.firstIndex { page in waiting.allSatisfy { $0.gained.isDisjoint(with: page.lost) } }
+            changes.append(waiting.remove(at: next ?? 0).change)
+        }
+        return changes
     }
 }
 

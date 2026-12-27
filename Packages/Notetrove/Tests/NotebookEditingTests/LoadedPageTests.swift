@@ -14,7 +14,7 @@ import Testing
     }
 
     private func page(_ items: JSONValue...) -> LoadedPage {
-        LoadedPage(Page(id: PageID(), width: 600, height: 800, background: .ruled, items: items))
+        LoadedPage(Page(id: PageID(), width: 600, height: 800, background: .ruled(on: .letter), items: items))
     }
 
     @Test func lockedLayersAreNotChanged() throws {

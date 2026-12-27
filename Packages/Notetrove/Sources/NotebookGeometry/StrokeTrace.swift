@@ -1,7 +1,7 @@
 import Foundation
 public import NotebookFormat
 
-/// The visible mark of a stroke, as a bundle of thin round lines. Used to find strokes under a tool.
+/// The visible mark of a stroke, as a bundle of thin round lines. Used to find strokes under a tool, and to mark them.
 ///
 /// A round pen needs one line. A flat nib needs several next to each other, or the eraser would remove a marker stroke
 /// from far above it. A stroke that was partly erased is divided into finer lines, because what is left can lie beside
@@ -40,6 +40,18 @@ public struct StrokeTrace: Sendable {
             }
         }
         bounds = PageRect(around: pieces.flatMap(\.corners))
+    }
+
+    /// A line with round ends that covers a part of the mark.
+    public struct Line: Hashable, Sendable {
+        public let start: PagePoint
+        public let end: PagePoint
+        /// Half its width.
+        public let radius: Double
+    }
+
+    public var lines: [Line] {
+        pieces.map { Line(start: $0.segment.start, end: $0.segment.end, radius: $0.radius) }
     }
 
     /// Whether a round tool with this radius touches the stroke on its way from one point to another.

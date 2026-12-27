@@ -44,6 +44,15 @@ private func stroke(_ positions: (Double, Double)..., width: Double = 2) throws 
 }
 
 @Suite struct EraserTests {
+    @Test func itsLinesCoverTheMark() throws {
+        var stroke = try stroke((0, 0), (100, 0), width: 4)
+        stroke.transform = .translation(x: 10, y: 20)
+        let lines = StrokeTrace(stroke).lines
+        #expect(lines.first?.start == point(10, 20))
+        #expect(lines.last?.end == point(110, 20))
+        #expect(lines.allSatisfy { abs($0.radius - 2) < 1e-9 })
+    }
+
     @Test func touchesWhatItsEdgeReaches() throws {
         let trace = StrokeTrace(try stroke((0, 0), (100, 0)))
         #expect(trace.isTouched(from: point(50, 5), to: point(50, 5), radius: 4))
