@@ -32,7 +32,12 @@ enum Theme {
 
 extension Color {
     fileprivate init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+        // Without `@Sendable`, this could only run on the main thread. SwiftUI also asks for colors on another one while it
+        // draws an animation.
+        let color = UIColor { @Sendable traits in
+            traits.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light)
+        }
+        self.init(uiColor: color)
     }
 }
 
