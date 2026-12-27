@@ -44,6 +44,19 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(!FileManager.default.fileExists(atPath: test.url.appending(path: "Private/unfinished").path))
     }
 
+    /// The notebook is in use the whole time, so its private copy stays.
+    @Test func cleaningUpRemovesPageVersionsAfterAMonth() async throws {
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        #expect(try await opened.copy.earlierVersions(of: first).count == 1)
+        let day: TimeInterval = 24 * 3600
+        try await library.cleanUp(now: Date(timeIntervalSinceNow: 29 * day))
+        #expect(try await opened.copy.earlierVersions(of: first).count == 1)
+        try await library.cleanUp(now: Date(timeIntervalSinceNow: 31 * day))
+        #expect(try await opened.copy.earlierVersions(of: first).isEmpty)
+        #expect(try await opened.copy.ready(first).strokes.count == 1)
+    }
+
     /// A sync service can bring back an old version long after everything was sent.
     @Test func cleaningUpSendsWhatTheLibraryHasLost() async throws {
         let copies = PrivateCopies(url: test.url.appending(path: "Private"))

@@ -29,10 +29,14 @@ public actor Library {
         copies = PrivateCopies(url: folder)
     }
 
-    /// Removes what is left of interrupted or long unused private copies. To be called once, when the app starts.
-    public func cleanUp() async throws {
+    /// Removes what is left of interrupted or long unused private copies, and old versions of pages. To be called once,
+    /// when the app starts.
+    public func cleanUp(now: Date = Date()) async throws {
         try copies.removeUnfinished()
-        for (folder, record) in try copies.unused() where open[folder] == nil {
+        for (folder, _) in try copies.records() {
+            try PageHistory(ofCopyIn: folder).removeOldVersions(now: now)
+        }
+        for (folder, record) in try copies.unused(now: now) where open[folder] == nil {
             if try await isInLibrary(folder, record), open[folder] == nil, !copies.hasUnsentChanges(in: folder) {
                 try copies.remove(folder)
             }
