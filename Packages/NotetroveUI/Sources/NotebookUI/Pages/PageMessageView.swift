@@ -60,18 +60,18 @@ final class PageMessageView: UIView {
             isHidden = page.contents.background.asset == nil
             label.text = nil
             symbol.image = nil
-            caption.text = "The PDF or image behind this page can’t be shown yet. It stays in the notebook."
+            caption.text = "PDFs and images cannot be shown yet."
         case .ready:
             // Damaged parts are left out of the picture, so the page has to say so.
             isHidden = false
-            say("Part of this page is damaged. It can be read, but not changed.", symbol: "exclamationmark.triangle")
+            say("Part of this page is damaged, so it cannot be edited.", symbol: "exclamationmark.triangle")
         case .missing:
             isHidden = false
-            say("This page hasn’t arrived yet. It may still be on another device.", symbol: "icloud.and.arrow.down")
+            say("This page is missing.", symbol: "icloud.and.arrow.down")
             symbol.tintColor = UIColor(Theme.quietText)
         case .unusable(let reason):
             isHidden = false
-            say("This page can’t be opened.\n" + Wording.explanation(of: reason), symbol: "exclamationmark.triangle")
+            say("This page cannot be opened.\n" + Wording.explanation(of: reason), symbol: "exclamationmark.triangle")
         case .loading, nil:
             isHidden = false
             label.text = nil

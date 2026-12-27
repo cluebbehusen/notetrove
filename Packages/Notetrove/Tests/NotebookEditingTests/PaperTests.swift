@@ -17,23 +17,8 @@ import Testing
         #expect(PaperSize.usual(in: Locale(identifier: "de_DE")) == .a4)
     }
 
-    @Test(arguments: [
-        PaperSize.letter, .legal, .tabloid, .a3, .a4, .a5, PaperSize(width: 142, height: 142),
-        PaperSize(width: 720, height: 2880),
-    ])
-    func canBeChosenInBothDirections(_ size: PaperSize) {
-        #expect(size.isAllowed)
-        #expect(size.turned.isAllowed)
-        #expect(size.turned == PaperSize(width: size.height, height: size.width))
-    }
-
-    @Test(arguments: [
-        PaperSize(width: 100, height: 300), PaperSize(width: 3000, height: 2000), PaperSize(width: 200, height: 801),
-        PaperSize(width: 0, height: 0), PaperSize(width: -200, height: -200), PaperSize(width: .nan, height: 200),
-    ])
-    func cannotBeChosen(_ size: PaperSize) {
-        #expect(!size.isAllowed)
-        #expect(!size.turned.isAllowed)
+    @Test func canBeTurned() {
+        #expect(PaperSize.a5.turned == PaperSize(width: 595, height: 420))
     }
 
     /// Pages that people have already must keep fitting to new ones.

@@ -6,7 +6,10 @@ import SwiftUI
 /// The part of a form in which someone chooses paper.
 struct PaperForm: View {
     @Binding var paper: PaperChoice
+    @FocusState private var editedSide: Side?
     private let unit = PaperUnit.usual(in: .current)
+
+    private enum Side { case width, height }
 
     var body: some View {
         Section("Paper") {
@@ -28,8 +31,12 @@ struct PaperForm: View {
             }
             .accessibilityIdentifier("paperSize")
             if paper.format == .custom {
-                side("Width", $paper.customWidth)
-                side("Height", $paper.customHeight)
+                side(.width, "Width", $paper.customWidth)
+                    .onAppear {
+                        settle(.width)
+                        settle(.height)
+                    }
+                side(.height, "Height", $paper.customHeight)
             } else {
                 Picker("Orientation", selection: $paper.isLandscape) {
                     Text("Portrait").tag(false)
@@ -37,13 +44,15 @@ struct PaperForm: View {
                 }
                 .pickerStyle(.segmented)
             }
-        } footer: {
-            if paper.format == .custom {
-                Text(
-                    "Each side can be \(unit.sides.lowerBound) to \(unit.sides.upperBound) \(unit.name) long, and the long side at most four times the short one."
-                )
-                .foregroundStyle(paper.size.isAllowed ? Theme.quietText : Theme.margin)
-            }
+        }
+        .onChange(of: editedSide) { side, _ in settle(side) }
+    }
+
+    private func settle(_ side: Side?) {
+        switch side {
+        case .width: paper.settleWidth(in: unit)
+        case .height: paper.settleHeight(in: unit)
+        case nil: break
         }
     }
 
@@ -61,7 +70,7 @@ struct PaperForm: View {
         )
     }
 
-    private func side(_ name: LocalizedStringKey, _ points: Binding<Double>) -> some View {
+    private func side(_ side: Side, _ name: LocalizedStringKey, _ points: Binding<Double>) -> some View {
         LabeledContent(name) {
             HStack(spacing: 6) {
                 TextField(
@@ -72,6 +81,7 @@ struct PaperForm: View {
                     ),
                     format: .number.precision(.fractionLength(0...2))
                 )
+                .focused($editedSide, equals: side)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 90)
@@ -126,14 +136,12 @@ private struct PatternButton: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: Request(size: size, isDark: colorScheme == .dark)) {
-            guard size.isAllowed else { return }
             image = await Self.draw(pattern, size, isDark: colorScheme == .dark)
         }
     }
 
     /// The shape of the page, as large as the box allows.
     private var shape: CGSize {
-        guard size.isAllowed else { return Self.box }
         let scale = min(Self.box.width / size.width, Self.box.height / size.height)
         return CGSize(width: size.width * scale, height: size.height * scale)
     }

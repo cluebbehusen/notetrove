@@ -52,7 +52,11 @@ struct LibraryView: View {
         }
         .tint(Theme.filledAccent)
         .safeAreaBar(edge: .bottom) {
-            LibraryStatus(library: library) { isShowingSettings = true }
+            LibraryStatus(
+                library: library,
+                showTutorial: { app.isShowingTutorial = true },
+                showSettings: { isShowingSettings = true }
+            )
         }
     }
 }
@@ -60,6 +64,7 @@ struct LibraryView: View {
 /// Where the library is, and whether everything has reached it.
 private struct LibraryStatus: View {
     let library: LibraryModel
+    let showTutorial: () -> Void
     let showSettings: () -> Void
 
     var body: some View {
@@ -72,16 +77,22 @@ private struct LibraryStatus: View {
                     .foregroundStyle(library.failure == nil ? Theme.quietText : Theme.margin)
             }
             Spacer()
-            Button(action: showSettings) {
-                Label("Settings", systemImage: "gearshape")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-            }
-            .accessibilityIdentifier("settings")
+            button("Getting Started", "questionmark.circle", action: showTutorial)
+                .accessibilityIdentifier("tutorial")
+            button("Settings", "gearshape", action: showSettings)
+                .accessibilityIdentifier("settings")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
+    }
+
+    private func button(_ name: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(name, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
     }
 
     private var status: String {

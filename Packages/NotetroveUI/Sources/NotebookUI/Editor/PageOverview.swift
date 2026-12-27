@@ -101,7 +101,7 @@ private struct PageThumbnail: View {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.title3)
                     .foregroundStyle(Theme.margin)
-                    .accessibilityLabel("This page can’t be shown.")
+                    .accessibilityLabel("This page cannot be shown.")
             }
         }
         .aspectRatio(aspectRatio, contentMode: .fit)

@@ -15,9 +15,8 @@ import Testing
     @Test(arguments: PaperChoice.Format.allCases) func everyFormatCanBeChosen(_ format: PaperChoice.Format) {
         var paper = PaperChoice()
         paper.format = format
-        #expect(paper.size.isAllowed)
+        #expect(paper.size.width > 0)
         paper.isLandscape = true
-        #expect(paper.size.isAllowed)
         #expect(paper.size.width > paper.size.height || format == .custom)
     }
 
@@ -35,11 +34,42 @@ import Testing
         #expect((paper.customWidth / PaperUnit.centimeters.points).rounded() == 10)
     }
 
-    @Test(arguments: [PaperUnit.inches, .centimeters]) func theNamedLimitsAreAllowed(_ unit: PaperUnit) {
-        for side in [unit.sides.lowerBound, unit.sides.upperBound] {
-            let length = (Double(side) * unit.points).rounded()
-            #expect(PaperSize(width: length, height: length).isAllowed)
+    @Test(arguments: [PaperUnit.inches, .centimeters])
+    func aLengthThatIsNotAllowedBecomesTheNearest(_ unit: PaperUnit) {
+        var paper = PaperChoice()
+        paper.customWidth = 1_000_000
+        paper.settleWidth(in: unit)
+        #expect(paper.customWidth == unit.lengths.upperBound)
+        for length in [-3, .nan] {
+            paper.customHeight = length
+            paper.settleHeight(in: unit)
+            #expect(paper.customHeight == unit.lengths.lowerBound)
         }
+    }
+
+    @Test func theOtherSideFollowsIfThePageWouldBeTooLong() {
+        var paper = PaperChoice()
+        paper.customWidth = 200
+        paper.customHeight = 200
+        paper.settleHeight(in: .inches)
+        #expect(paper.customWidth == 200)
+        paper.customHeight = 1000
+        paper.settleHeight(in: .inches)
+        #expect(paper.customWidth == 250)
+        paper.customWidth = 150
+        paper.settleWidth(in: .inches)
+        #expect(paper.customHeight == 600)
+    }
+
+    @Test(arguments: [(0, 0), (1, 5000), (5000, 1), (.nan, .infinity)])
+    func aPageHasAnAllowedSizeWhateverIsBeingTyped(_ width: Double, _ height: Double) {
+        var paper = PaperChoice()
+        paper.format = .custom
+        paper.customWidth = width
+        paper.customHeight = height
+        let sides = [paper.size.width, paper.size.height].sorted()
+        #expect(sides[0] >= 142 && sides[1] <= 2880)
+        #expect(sides[1] <= sides[0] * 4)
     }
 
     @Test func theLastPaperIsRemembered() throws {
@@ -51,6 +81,8 @@ import Testing
         settings.newPaper.isLandscape = true
         settings.newPaper.pattern = .dots
         #expect(AppSettings(store).newPaper == settings.newPaper)
+        settings.newPaper.customWidth = .nan
+        #expect(AppSettings(store).newPaper.customWidth == settings.newPaper.settled.customWidth)
         store.set(Data([1]), forKey: "newPaper")
         #expect(AppSettings(store).newPaper == PaperChoice())
     }

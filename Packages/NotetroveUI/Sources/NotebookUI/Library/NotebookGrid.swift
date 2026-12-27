@@ -54,13 +54,15 @@ struct NotebookGrid: View {
         .alert("New Folder", isPresented: $isAddingFolder) {
             TextField("Name", text: $newFolder)
             Button("Cancel", role: .cancel) {}
-            Button("Add") { perform("The folder can’t be added.") { try await library.addFolder(newFolder) } }
+            Button("Add") { perform("The folder could not be added.") { try await library.addFolder(newFolder) } }
         }
         .alert("Rename Notebook", isPresented: $renamed.isPresent(), presenting: renamed) { reference in
             TextField("Name", text: $newTitle)
             Button("Cancel", role: .cancel) {}
             Button("Rename") {
-                perform("“\(reference.title)” can’t be renamed.") { try await library.rename(reference, to: newTitle) }
+                perform("“\(reference.title)” could not be renamed.") {
+                    try await library.rename(reference, to: newTitle)
+                }
             }
         }
         .confirmationDialog(
@@ -70,7 +72,7 @@ struct NotebookGrid: View {
             presenting: deleted
         ) { reference in
             Button("Delete Notebook", role: .destructive) {
-                perform("“\(reference.title)” can’t be deleted.") { try await library.delete(reference) }
+                perform("“\(reference.title)” could not be deleted.") { try await library.delete(reference) }
             }
         } message: { _ in
             Text("You can get it back from Recently Deleted in the Files app for 30 days.")
@@ -114,7 +116,9 @@ struct NotebookGrid: View {
         Menu("Move to", systemImage: "folder") {
             ForEach([""] + library.folders, id: \.self) { folder in
                 Button(folder.isEmpty ? library.placeName : folder) {
-                    perform("“\(reference.title)” can’t be moved.") { try await library.move(reference, to: folder) }
+                    perform("“\(reference.title)” could not be moved.") {
+                        try await library.move(reference, to: folder)
+                    }
                 }
                 .disabled(folder == reference.folder)
             }
@@ -140,8 +144,6 @@ private struct EmptyFolderView: View {
     var body: some View {
         ContentUnavailableView {
             Label(isWholeLibrary ? "No Notebooks Yet" : "No Notebooks in This Folder", systemImage: "book.closed")
-        } description: {
-            Text(isWholeLibrary ? "Notebooks are ordinary files. You will also find them in the Files app." : "")
         } actions: {
             Button("New Notebook", action: addNotebook)
                 .buttonStyle(.borderedProminent)

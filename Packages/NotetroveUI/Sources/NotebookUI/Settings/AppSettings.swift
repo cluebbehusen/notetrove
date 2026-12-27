@@ -30,11 +30,16 @@ final class AppSettings {
     var newPaper: PaperChoice {
         didSet {
             do {
-                store.set(try JSONEncoder().encode(newPaper), forKey: "newPaper")
+                store.set(try JSONEncoder().encode(newPaper.settled), forKey: "newPaper")
             } catch {
                 assertionFailure("paper can always be encoded")
             }
         }
+    }
+
+    /// The tutorial opens by itself only once.
+    var hasSeenTutorial: Bool {
+        didSet { store.set(hasSeenTutorial, forKey: "hasSeenTutorial") }
     }
 
     /// A notebook can ask for light paper, whatever the setting.
@@ -50,6 +55,7 @@ final class AppSettings {
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
         railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
         palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc
+        hasSeenTutorial = store.bool(forKey: "hasSeenTutorial")
         newPaper = store.data(forKey: "newPaper").flatMap(Self.paper) ?? PaperChoice()
     }
 

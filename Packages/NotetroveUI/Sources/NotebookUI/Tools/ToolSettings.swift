@@ -113,7 +113,7 @@ private struct EraserSettings: View {
         @Bindable var tools = tools
         Picker("Erase", selection: $tools.eraser) {
             Text("Whole Strokes").tag(ToolModel.Eraser.wholeStrokes)
-            Text("Only What It Touches").tag(ToolModel.Eraser.partial)
+            Text("Parts").tag(ToolModel.Eraser.partial)
         }
         .pickerStyle(.inline)
         .labelsHidden()

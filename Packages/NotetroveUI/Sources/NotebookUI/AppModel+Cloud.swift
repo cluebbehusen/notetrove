@@ -7,9 +7,7 @@ extension AppModel {
         guard session == nil, !isBusy else { return }
         isBusy = true
         await changeIfOutdated()
-        if await folder.canOfferCloud() {
-            isOfferingCloud = true
-        }
+        isOfferingCloud = await folder.canOfferCloud()
         isBusy = false
         await finishMoving()
     }
@@ -31,8 +29,8 @@ extension AppModel {
         guard let place = await folder.useCloud() else {
             folder.isMovingToCloud = false
             failure = Failure(
-                title: "iCloud Drive can’t be reached.",
-                message: "Your notebooks stay where they are. Try again later."
+                title: "iCloud Drive is not available.",
+                message: "Please try again later."
             )
             return
         }
@@ -88,8 +86,8 @@ extension AppModel {
         if let reason = device.failure { left.append(reason) }
         guard !left.isEmpty else { return }
         failure = Failure(
-            title: "Some notebooks are still on this iPad.",
-            message: left.joined(separator: "\n") + "\nNothing is lost. You can try again in the settings."
+            title: "Some notebooks could not be moved.",
+            message: left.joined(separator: "\n")
         )
     }
 
@@ -97,8 +95,8 @@ extension AppModel {
     private func stopMoving() async {
         move = nil
         failure = Failure(
-            title: "Some notebooks are still on this iPad.",
-            message: "Your iCloud account has changed. The notebooks that haven’t been moved stay where they are."
+            title: "Some notebooks could not be moved.",
+            message: "Your iCloud account has changed."
         )
         await changeIfOutdated()
         await library.refresh()

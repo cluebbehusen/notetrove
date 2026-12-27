@@ -70,9 +70,8 @@ final class LibraryFolder {
         case Self.cloudName:
             if let place = await cloudPlace() { return place }
             failure = AppModel.Failure(
-                title: "iCloud Drive can’t be reached.",
-                message:
-                    "Notetrove shows the notebooks on this iPad for now. Turn on iCloud Drive for Notetrove in the iPad’s settings to see the others again."
+                title: "iCloud Drive is not available.",
+                message: "Showing the notebooks on this iPad."
             )
             return devicePlace
         case nil:
@@ -172,9 +171,8 @@ final class LibraryFolder {
         } catch {
             // The choice stays stored, because the folder may be back the next time.
             failure = AppModel.Failure(
-                title: "Your library folder can’t be reached.",
-                message:
-                    "Notetrove shows the notebooks on this iPad for now. You can choose the folder again in the settings."
+                title: "Your library folder is not available.",
+                message: "Showing the notebooks on this iPad."
             )
             return devicePlace
         }

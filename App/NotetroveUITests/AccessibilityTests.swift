@@ -10,8 +10,11 @@ final class AccessibilityTests: XCTestCase {
     @MainActor
     func testEveryScreen() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-drawsWithFinger", "YES", "-currentLibrary", "On My iPad"]
+        app.launchArguments = ["-hasSeenTutorial", "NO", "-drawsWithFinger", "YES", "-currentLibrary", "On My iPad"]
         app.launch()
+        XCTAssertTrue(app.buttons["closeTutorial"].waitForExistence(timeout: 10))
+        try audit(app, "tutorial")
+        app.buttons["closeTutorial"].tap()
         XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
         try audit(app, "library")
 
