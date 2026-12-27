@@ -26,6 +26,5 @@ struct NewPageView: View {
                     }
                 }
         }
-        .presentationDetents([.medium, .large])
     }
 }

@@ -34,6 +34,7 @@ class EditorTestCase: XCTestCase {
         app.buttons["add"].firstMatch.tap()
         let name = app.textFields["notebookName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
         name.typeText(title)
         app.buttons["createNotebook"].tap()
         XCTAssertTrue(app.buttons["closeNotebook"].waitForExistence(timeout: 10))
