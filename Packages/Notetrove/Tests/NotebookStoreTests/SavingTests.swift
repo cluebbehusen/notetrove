@@ -126,6 +126,21 @@ private let time = "2026-12-26T12:00:00Z"
         #expect(try test.names(in: "private/notebook") == ["notebook.json", "pages/\(first).json.gz"])
     }
 
+    /// Without the mark, nobody would know that the library lacks something. So nothing is saved without it.
+    @Test func aSaveNeedsTheMarkThatSomethingIsUnsent() async throws {
+        let copy = try test.privateCopy(of: notebook(1))
+        let folder = test.url.appending(path: "private").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { chmod(folder, 0o700) }
+        await #expect(throws: StoreError.self) {
+            try await copy.edit { $0.write(left, on: first, by: "a") }
+        }
+        chmod(folder, 0o700)
+        #expect(try await copy.ready(first).strokes.isEmpty)
+        try await copy.edit { $0.write(left, on: first, by: "a") }
+        #expect(await copy.hasUnsentChanges)
+    }
+
     @Test func historyThatCannotBeWrittenDoesNotStopASave() async throws {
         let copy = try test.privateCopy(of: notebook(1))
         try test.put([1], "private/history")

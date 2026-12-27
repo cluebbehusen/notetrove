@@ -93,6 +93,32 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await location.items(in: "Physics").count == 1)
     }
 
+    @Test func aNotebookThatCannotBeWrittenIsNotCreated() async throws {
+        var broken = notebook(1)
+        broken.pages[.numbered(1)]?.setSize(width: .infinity, height: 1)
+        await #expect(throws: StoreError.self) { try await library.create(broken, as: mechanics) }
+        #expect(await !location.exists(mechanics))
+        #expect(try await library.unsentNotebooks().isEmpty)
+    }
+
+    /// Something is missing, and it must not look like an empty notebook.
+    @Test func aPreviewSaysWhatIsMissing() async throws {
+        let folder = try test.putNotebook(notebook(1), "Library/\(mechanics.path)")
+        try FileManager.default.removeItem(at: folder.url.appending(path: "pages/\(PageID.numbered(1)).json.gz"))
+        #expect(try await library.preview(of: mechanics).firstPage == .missing)
+        try FileManager.default.removeItem(at: folder.url.appending(path: "notebook.json"))
+        await #expect(throws: FileError.notFound("notebook.json")) { try await library.preview(of: mechanics) }
+        await #expect(throws: (any Error).self) { try await library.openNotebook(mechanics) }
+    }
+
+    @Test func anOpenNotebookKnowsWhereItIs() async throws {
+        let opened = try await createMechanics()
+        #expect(try await library.place(of: opened) == mechanics)
+        let moved = NotebookReference(title: "Statics", folder: "Physics")
+        try await library.rename(mechanics, to: moved)
+        #expect(try await library.place(of: opened) == moved)
+    }
+
     @Test func aNotebookIsOpenOnlyOnce() async throws {
         let one = try await createMechanics()
         let two = try await library.openNotebook(mechanics)

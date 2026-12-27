@@ -12,7 +12,6 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 - `swift format` decides the formatting: `swift format format -i -r App Packages`.
 - Compiler and lint warnings are errors. If a lint rule has to be turned off for a line, say why next to it.
 - `NotebookFormat` contains no Apple frameworks except Foundation and CryptoKit, and its tests also run on Linux.
-- New dependencies need a discussion in an issue first.
 
 ## Notebook format
 
@@ -20,9 +19,8 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 
 ## Tests
 
-- A bug fix starts with a test that fails without the fix.
-- `NotebookFormat` needs full line and region coverage. `./check` lists the places that never ran. Coverage can't tell whether a comparison such as `count > 0` was tested with both results, so check that yourself.
-- `./check` builds the UI tests in `App/NotetroveUITests` and doesn't run them, because they take several minutes. Run them in Xcode after a change to the user interface, on an iPad mini and on a 13-inch iPad.
+- `NotebookFormat` and `NotebookGeometry` need full line and region coverage, and `NotebookStore` needs 90%. `./check` lists the places that never ran. Coverage can't tell whether a comparison such as `count > 0` was tested with both results, so check that yourself.
+- `./check` builds the UI tests in `App/NotetroveUITests` and doesn't run them, because they take several minutes. Run them in Xcode.
 - Remove code that can't be reached instead of excluding it from coverage.
 
 ## Pull requests
