@@ -15,9 +15,8 @@ import Testing
     @Test(arguments: PaperChoice.Format.allCases) func everyFormatCanBeChosen(_ format: PaperChoice.Format) {
         var paper = PaperChoice()
         paper.format = format
-        #expect(paper.size.isAllowed)
+        #expect(paper.size.width > 0)
         paper.isLandscape = true
-        #expect(paper.size.isAllowed)
         #expect(paper.size.width > paper.size.height || format == .custom)
     }
 
@@ -35,11 +34,28 @@ import Testing
         #expect((paper.customWidth / PaperUnit.centimeters.points).rounded() == 10)
     }
 
-    @Test(arguments: [PaperUnit.inches, .centimeters]) func theNamedLimitsAreAllowed(_ unit: PaperUnit) {
-        for side in [unit.sides.lowerBound, unit.sides.upperBound] {
-            let length = (Double(side) * unit.points).rounded()
-            #expect(PaperSize(width: length, height: length).isAllowed)
-        }
+    @Test(arguments: [PaperUnit.inches, .centimeters]) func aLengthThatIsNotAllowedBecomesTheNearest(_ unit: PaperUnit)
+    {
+        var paper = PaperChoice()
+        paper.format = .custom
+        paper.setWidth(1000, in: unit)
+        paper.setHeight(1000, in: unit)
+        #expect(paper.customWidth == unit.sides.upperBound * unit.points)
+        #expect(paper.customHeight == unit.sides.upperBound * unit.points)
+        paper.setHeight(-3, in: unit)
+        #expect(paper.customHeight == unit.sides.lowerBound * unit.points)
+    }
+
+    @Test func theOtherSideFollowsIfThePageWouldBeTooLong() {
+        var paper = PaperChoice()
+        paper.setWidth(10, in: .inches)
+        paper.setHeight(10, in: .inches)
+        paper.setWidth(2, in: .inches)
+        #expect(paper.customHeight == 8 * 72)
+        paper.setHeight(40, in: .inches)
+        #expect(paper.customWidth == 10 * 72)
+        paper.setHeight(20, in: .inches)
+        #expect(paper.customWidth == 10 * 72)
     }
 
     @Test func theLastPaperIsRemembered() throws {

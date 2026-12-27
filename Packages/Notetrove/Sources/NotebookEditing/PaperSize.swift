@@ -25,17 +25,4 @@ public struct PaperSize: Hashable, Sendable {
         let regions: Set<Locale.Region> = [.unitedStates, .canada, .mexico, .philippines, .chile, .colombia]
         return locale.region.map(regions.contains) ?? false ? .letter : .a4
     }
-
-    // MARK: Custom sizes
-
-    /// From 5 centimeters to 40 inches.
-    private static let sides = 141.0...2880.0
-    /// Pages are equally wide on the screen, whatever their size. How much memory one takes depends on its shape.
-    private static let greatestRatio = 4.0
-
-    /// Whether someone can choose this size. Pages from elsewhere can have any size that the format allows.
-    public var isAllowed: Bool {
-        Self.sides.contains(width) && Self.sides.contains(height)
-            && max(width, height) <= Self.greatestRatio * min(width, height)
-    }
 }

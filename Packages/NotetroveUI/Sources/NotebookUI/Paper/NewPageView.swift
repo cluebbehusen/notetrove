@@ -21,7 +21,6 @@ struct NewPageView: View {
                             dismiss()
                             add(paper)
                         }
-                        .disabled(!paper.size.isAllowed)
                         .accessibilityIdentifier("addOtherPage")
                     }
                 }

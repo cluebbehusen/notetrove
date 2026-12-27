@@ -36,7 +36,6 @@ struct NewNotebookView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create", action: finish)
-                        .disabled(!request.paper.size.isAllowed)
                         .accessibilityIdentifier("createNotebook")
                 }
             }
@@ -44,7 +43,6 @@ struct NewNotebookView: View {
     }
 
     private func finish() {
-        guard request.paper.size.isAllowed else { return }
         dismiss()
         create(request)
     }

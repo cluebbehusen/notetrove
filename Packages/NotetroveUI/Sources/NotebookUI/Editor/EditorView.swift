@@ -226,26 +226,23 @@ private struct EditorNotice: View {
 
     private var text: String? {
         if editor.hasLostStroke {
-            return "The last stroke couldn’t be added to the page. Please write it again."
+            return "The last stroke could not be added."
         }
         if let error = session.saveError {
-            return "The last changes aren’t saved. " + Wording.explanation(of: error)
+            return "The last changes are not saved. " + Wording.explanation(of: error)
         }
-        if let problem = unsaved.first {
-            return "A page can’t be saved. " + Wording.explanation(of: problem.reason)
-        }
+        if !unsaved.isEmpty { return "A page could not be saved." }
         switch session.exchangeError {
-        case .sharedNotebookIsGone, .differentNotebook: return Wording.explanation(of: session.exchangeError)
+        case .sharedNotebookIsGone, .differentNotebook: return "This notebook was moved or deleted in the library."
         case .unreadablePageList(let error):
-            return "Changes stay on this iPad for now. The notebook in the library can’t be read. "
-                + Wording.explanation(of: error)
+            return "This notebook cannot be synced. " + Wording.explanation(of: error)
         default: break
         }
         let copies = session.notes.count { if case .keptBoth = $0 { true } else { false } }
         if copies > 0 {
             return copies == 1
-                ? "A page was changed on two devices. Both versions are here, one after the other."
-                : "\(copies) pages were changed on two devices. Both versions of each are here."
+                ? "A page was changed on two devices. Both versions were kept."
+                : "\(copies) pages were changed on two devices. Both versions were kept."
         }
         let hasCombined = session.notes.contains { if case .combined = $0 { true } else { false } }
         return hasCombined ? "Writing from another device was added." : nil

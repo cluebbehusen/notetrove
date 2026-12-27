@@ -24,30 +24,20 @@ struct SettingsView: View {
                         Text("Bottom").tag(RailEdge.bottom)
                     }
                 }
-                Section {
+                Section("Apple Pencil") {
                     Picker("Palette", selection: $settings.palette) {
                         Text("Arc").tag(PaletteLayout.Shape.arc)
                         Text("Box").tag(PaletteLayout.Shape.box)
                     }
-                } header: {
-                    Text("Apple Pencil")
-                } footer: {
-                    Text(
-                        "A squeeze of Apple Pencil Pro opens the palette at its tip. What squeeze and double-tap do is chosen in the iPad’s settings under Apple Pencil."
-                    )
                 }
                 Section {
                     Picker("Paper", selection: $settings.paper) {
                         Text("Match System").tag(AppSettings.Paper.matchSystem)
                         Text("Always Light").tag(AppSettings.Paper.alwaysLight)
                     }
-                } footer: {
-                    Text("Colors are always stored for light paper, and exported that way.")
                 }
                 Section {
                     Toggle("Draw with a Finger", isOn: $settings.drawsWithFinger)
-                } footer: {
-                    Text("When this is off, only Apple Pencil writes, and fingers scroll.")
                 }
             }
             .navigationTitle("Settings")
@@ -63,7 +53,7 @@ struct SettingsView: View {
                 case .success(let url): Task { await app.moveLibrary(to: url) }
                 case .failure(let error):
                     app.failure = AppModel.Failure(
-                        title: "This folder can’t be used.",
+                        title: "This folder cannot be used.",
                         message: Wording.explanation(of: error)
                     )
                 }
@@ -72,7 +62,7 @@ struct SettingsView: View {
     }
 
     private var library: some View {
-        Section {
+        Section("Library") {
             LabeledContent("Location", value: app.library.placeName)
             if app.library.place.kind != .cloud, app.folder.cloud.isAvailable {
                 Button("Use iCloud Drive") {
@@ -86,10 +76,6 @@ struct SettingsView: View {
                 Button("Use This iPad") { Task { await app.useDevice() } }
             }
             Button("Choose Another Folder…") { isChoosingFolder = true }
-        } header: {
-            Text("Library")
-        } footer: {
-            Text(explanation)
         }
         .task(id: app.library.place.url) { notebooksOnDevice = await app.folder.notebooksOnDevice() }
         .confirmationDialog(
@@ -100,7 +86,7 @@ struct SettingsView: View {
             Button("Move to iCloud Drive") { useCloud(movingNotebooks: true) }
             Button("Leave on This iPad") { useCloud(movingNotebooks: false) }
         } message: {
-            Text("The app shows one place at a time. Notebooks that you leave stay on this iPad.")
+            Text("Notebooks that you leave on this iPad will be hidden.")
         }
     }
 
@@ -109,17 +95,6 @@ struct SettingsView: View {
         case nil: "Notebooks"
         case 1?: "1 Notebook"
         case let count?: "\(count) Notebooks"
-        }
-    }
-
-    private var explanation: String {
-        switch app.library.place.kind {
-        case .cloud: "Your notebooks are ordinary files in the folder Notetrove in iCloud Drive."
-        case .device where !app.folder.cloud.isAvailable:
-            "Your notebooks are ordinary files on this iPad. To keep them in iCloud Drive, turn it on for Notetrove in the iPad’s settings."
-        case .device:
-            "Your notebooks are ordinary files on this iPad. In iCloud Drive, your other devices have them too."
-        case .chosen: "Your notebooks are ordinary files in this folder."
         }
     }
 

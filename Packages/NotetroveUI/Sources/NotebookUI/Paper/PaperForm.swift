@@ -28,21 +28,14 @@ struct PaperForm: View {
             }
             .accessibilityIdentifier("paperSize")
             if paper.format == .custom {
-                side("Width", $paper.customWidth)
-                side("Height", $paper.customHeight)
+                side("Width", paper.customWidth) { paper.setWidth($0, in: unit) }
+                side("Height", paper.customHeight) { paper.setHeight($0, in: unit) }
             } else {
                 Picker("Orientation", selection: $paper.isLandscape) {
                     Text("Portrait").tag(false)
                     Text("Landscape").tag(true)
                 }
                 .pickerStyle(.segmented)
-            }
-        } footer: {
-            if paper.format == .custom {
-                Text(
-                    "Each side can be \(unit.sides.lowerBound) to \(unit.sides.upperBound) \(unit.name) long, and the long side at most four times the short one."
-                )
-                .foregroundStyle(paper.size.isAllowed ? Theme.quietText : Theme.margin)
             }
         }
     }
@@ -61,15 +54,16 @@ struct PaperForm: View {
         )
     }
 
-    private func side(_ name: LocalizedStringKey, _ points: Binding<Double>) -> some View {
+    private func side(
+        _ name: LocalizedStringKey,
+        _ points: Double,
+        set: @escaping (Double) -> Void
+    ) -> some View {
         LabeledContent(name) {
             HStack(spacing: 6) {
                 TextField(
                     name,
-                    value: Binding(
-                        get: { points.wrappedValue / unit.points },
-                        set: { points.wrappedValue = $0 * unit.points }
-                    ),
+                    value: Binding(get: { points / unit.points }, set: { set($0) }),
                     format: .number.precision(.fractionLength(0...2))
                 )
                 .keyboardType(.decimalPad)
@@ -126,14 +120,12 @@ private struct PatternButton: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .task(id: Request(size: size, isDark: colorScheme == .dark)) {
-            guard size.isAllowed else { return }
             image = await Self.draw(pattern, size, isDark: colorScheme == .dark)
         }
     }
 
     /// The shape of the page, as large as the box allows.
     private var shape: CGSize {
-        guard size.isAllowed else { return Self.box }
         let scale = min(Self.box.width / size.width, Self.box.height / size.height)
         return CGSize(width: size.width * scale, height: size.height * scale)
     }

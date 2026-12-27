@@ -15,6 +15,7 @@ final class AppModel {
     var openRevision: Int? { library.entries.first { $0.reference == reference }?.revision }
     var failure: Failure?
     let settings = AppSettings()
+    var isShowingTutorial = false
     let tools = ToolModel()
 
     /// Whether to ask if the notebooks on this iPad should be moved to iCloud Drive.
@@ -53,6 +54,7 @@ final class AppModel {
         self.folder = folder
         library = LibraryModel(place)
         failure = folder.failure
+        isShowingTutorial = !settings.hasSeenTutorial
     }
 
     func open(_ reference: NotebookReference) async {
@@ -60,7 +62,7 @@ final class AppModel {
         isBusy = true
         defer { isBusy = false }
         await closing[reference]?.value
-        await attempt("“\(reference.title)” can’t be opened.") {
+        await attempt("“\(reference.title)” cannot be opened.") {
             let notebook = try await library.library.openNotebook(reference)
             session = await NotebookSession(notebook, in: library.library)
             self.reference = reference
@@ -71,7 +73,7 @@ final class AppModel {
         guard session == nil, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        await attempt("The notebook can’t be created.") {
+        await attempt("The notebook could not be created.") {
             let reference = library.freeReference(title: request.title, folder: request.folder)
             let notebook = Notebook.new(
                 size: request.paper.size,
@@ -93,8 +95,8 @@ final class AppModel {
         defer { isClosing = false }
         guard await session.finishWriting() else {
             failure = Failure(
-                title: "“\(reference.title)” isn’t saved yet.",
-                message: "The last changes are still open. " + Wording.explanation(of: session.saveError)
+                title: "“\(reference.title)” is not saved yet.",
+                message: Wording.explanation(of: session.saveError)
             )
             return
         }
@@ -119,7 +121,7 @@ final class AppModel {
             library = LibraryModel(try folder.choose(url))
             warnAboutUnsent(in: old)
         } catch {
-            failure = Failure(title: "This folder can’t be used.", message: Wording.explanation(of: error))
+            failure = Failure(title: "This folder cannot be used.", message: Wording.explanation(of: error))
         }
     }
 
@@ -138,8 +140,8 @@ final class AppModel {
             await old.refresh()
             guard !old.unsent.isEmpty else { return }
             failure = Failure(
-                title: "Some changes in “\(old.placeName)” haven’t been sent.",
-                message: "They stay on this iPad, and are sent when you choose this folder again."
+                title: "Some changes in “\(old.placeName)” are not synced yet.",
+                message: "They will sync when you choose this folder again."
             )
         }
     }

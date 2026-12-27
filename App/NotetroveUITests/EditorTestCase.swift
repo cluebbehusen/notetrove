@@ -23,7 +23,11 @@ class EditorTestCase: XCTestCase {
         let app = XCUIApplication()
         // The simulator has no Pencil. A test before can have moved the library or chosen other paper.
         app.launchArguments =
-            ["-drawsWithFinger", "YES", "-currentLibrary", "On My iPad", "-newPaper", "usual"] + settings
+            [
+                "-hasSeenTutorial", "YES", "-drawsWithFinger", "YES", "-currentLibrary", "On My iPad", "-newPaper",
+                "usual",
+            ]
+            + settings
         app.launch()
         return app
     }

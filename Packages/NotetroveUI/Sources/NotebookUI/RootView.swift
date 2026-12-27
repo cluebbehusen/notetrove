@@ -46,16 +46,19 @@ private struct MainView: View {
         }
         .animation(Theme.opening, value: app.session == nil)
         .tint(Theme.accent)
+        .sheet(isPresented: $app.isShowingTutorial, onDismiss: { app.settings.hasSeenTutorial = true }) {
+            TutorialView()
+        }
         .alert(app.failure?.title ?? "", isPresented: hasFailure, presenting: app.failure) { _ in
             Button("OK", role: .cancel) {}
         } message: { failure in
             Text(failure.message)
         }
-        .alert("Keep your notebooks in iCloud Drive?", isPresented: $app.isOfferingCloud) {
+        .alert("Keep your notebooks in iCloud Drive?", isPresented: isOfferingCloud) {
             Button("Move to iCloud Drive") { Task { await app.useCloud(movingNotebooks: true) } }
             Button("Keep on This iPad", role: .cancel) { app.keepOnDevice() }
         } message: {
-            Text("They are only on this iPad now. In iCloud Drive, your other devices have them too.")
+            Text("They will sync with your other devices.")
         }
         .task { await app.finishMoving() }
         .task {
@@ -72,8 +75,13 @@ private struct MainView: View {
         }
     }
 
+    /// Nothing else can appear before someone has closed the tutorial.
+    private var isOfferingCloud: Binding<Bool> {
+        Binding(get: { app.isOfferingCloud && app.settings.hasSeenTutorial }, set: { app.isOfferingCloud = $0 })
+    }
+
     private var hasFailure: Binding<Bool> {
-        Binding(get: { app.failure != nil }, set: { if !$0 { app.failure = nil } })
+        Binding(get: { app.failure != nil && app.settings.hasSeenTutorial }, set: { if !$0 { app.failure = nil } })
     }
 
     /// The system gives the app a few more seconds to save.

@@ -37,6 +37,11 @@ final class AppSettings {
         }
     }
 
+    /// The tutorial opens by itself only once.
+    var hasSeenTutorial: Bool {
+        didSet { store.set(hasSeenTutorial, forKey: "hasSeenTutorial") }
+    }
+
     /// A notebook can ask for light paper, whatever the setting.
     func showsDarkPaper(for pageList: PageList?, isDark: Bool) -> Bool {
         isDark && paper == .matchSystem && pageList?.isAlwaysLight != true
@@ -50,6 +55,7 @@ final class AppSettings {
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
         railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
         palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc
+        hasSeenTutorial = store.bool(forKey: "hasSeenTutorial")
         newPaper = store.data(forKey: "newPaper").flatMap(Self.paper) ?? PaperChoice()
     }
 

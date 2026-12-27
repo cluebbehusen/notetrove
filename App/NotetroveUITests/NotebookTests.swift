@@ -89,7 +89,7 @@ final class NotebookTests: EditorTestCase {
         app.terminate()
 
         app = XCUIApplication()
-        app.launchArguments = ["-usesLocalFolderAsCloud", "YES"]
+        app.launchArguments = ["-hasSeenTutorial", "YES", "-usesLocalFolderAsCloud", "YES"]
         app.launch()
         let offer = app.buttons["Move to iCloud Drive"].firstMatch
         if !offer.waitForExistence(timeout: 5) {
@@ -106,6 +106,20 @@ final class NotebookTests: EditorTestCase {
         showSettings(in: app)
         XCTAssertTrue(app.staticTexts["iCloud Drive"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move '")).firstMatch.exists)
+    }
+
+    @MainActor
+    func testTutorialOpensOnceAndCanBeOpenedAgain() {
+        let app = launch(["-hasSeenTutorial", "NO"])
+        let close = app.buttons["closeTutorial"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        showSettings(in: app)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["tutorial"].firstMatch.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
     }
 
     @MainActor

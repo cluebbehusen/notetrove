@@ -42,6 +42,24 @@ nonisolated struct PaperChoice: Codable, Hashable {
         }
         return isLandscape ? size.turned : size
     }
+
+    // MARK: Custom sizes
+
+    /// Every page is drawn as one image, and all are equally wide on the screen. How much memory one takes depends on its
+    /// shape.
+    private static let greatestRatio = 4.0
+
+    /// Takes the nearest length that is allowed. The height follows if the page would be too long or too wide.
+    mutating func setWidth(_ length: Double, in unit: PaperUnit) {
+        customWidth = unit.nearest(length)
+        customHeight = min(max(customHeight, customWidth / Self.greatestRatio), customWidth * Self.greatestRatio)
+    }
+
+    /// The same for the height, and the width follows.
+    mutating func setHeight(_ length: Double, in unit: PaperUnit) {
+        customHeight = unit.nearest(length)
+        customWidth = min(max(customWidth, customHeight / Self.greatestRatio), customHeight * Self.greatestRatio)
+    }
 }
 
 /// Inches or centimeters, whatever is usual in the region.
@@ -49,11 +67,15 @@ nonisolated struct PaperUnit {
     let name: String
     /// How many points it has.
     let points: Double
-    /// The shortest and the longest side that can be entered.
-    let sides: ClosedRange<Int>
+    let sides: ClosedRange<Double>
 
     static let inches = PaperUnit(name: "in", points: 72, sides: 2...40)
     static let centimeters = PaperUnit(name: "cm", points: 72 / 2.54, sides: 5...100)
+
+    /// The nearest length that a side can have, in points.
+    func nearest(_ length: Double) -> Double {
+        min(max(length, sides.lowerBound), sides.upperBound) * points
+    }
 
     static func usual(in locale: Locale) -> PaperUnit {
         locale.measurementSystem == .us ? .inches : .centimeters
