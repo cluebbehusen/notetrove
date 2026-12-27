@@ -83,6 +83,54 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try await location.files(of: mechanics).strokeIDs.count == 1)
     }
 
+    /// Someone opens a notebook for the first time in a long while, just when the cleanup exchanges it.
+    @Test(arguments: [true, false])
+    func writingDuringTheCleanupIsStillSent(closesAgain: Bool) async throws {
+        let copies = PrivateCopies(url: test.url.appending(path: "Private"))
+        let opened = try await createMechanics()
+        let page = test.url.appending(path: "Library/\(mechanics.path)/pages/\(first).json.gz")
+        let old = try Data(contentsOf: page)
+        try await write(left, in: opened)
+        try await exchange(opened, mechanics)
+        await library.close(opened)
+        // The library has lost something, so the cleanup has to write there.
+        try old.write(to: page)
+        var record = try #require(try copies.records().first).record
+        record.lastOpened = .distantPast
+        try copies.write(record, in: opened.folder)
+
+        let interruption = Interruption()
+        let again = Library(
+            FailingLocation(location: location, interruption: interruption),
+            privateCopies: test.url.appending(path: "Private")
+        )
+        interruption.set {
+            let notebook = try await again.openNotebook(mechanics)
+            try await write(right, in: notebook)
+            if closesAgain { await again.close(notebook) }
+        }
+        try await again.cleanUp()
+        #expect(try await again.unsentNotebooks() == [mechanics])
+        let notebook = try await again.openNotebook(mechanics)
+        _ = try await again.exchange(notebook)
+        #expect(try await location.files(of: mechanics).strokeIDs.count == 2)
+    }
+
+    /// The page was damaged in the library after everything had been sent.
+    @Test func cleaningUpKeepsTheLastReadableVersionOfAPage() async throws {
+        let copies = PrivateCopies(url: test.url.appending(path: "Private"))
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        try await exchange(opened, mechanics)
+        await library.close(opened)
+        try test.put([], "Library/\(mechanics.path)/pages/\(first).json.gz")
+        var record = try #require(try copies.records().first).record
+        record.lastOpened = .distantPast
+        try copies.write(record, in: opened.folder)
+        try await library.cleanUp()
+        #expect(try await PrivateCopy(at: opened.folder).ready(first).strokes.count == 1)
+    }
+
     @Test func cleaningUpRemovesTheCopyOfADeletedNotebook() async throws {
         let copies = PrivateCopies(url: test.url.appending(path: "Private"))
         let opened = try await createMechanics()

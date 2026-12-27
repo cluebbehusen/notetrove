@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 @testable import NotebookStore
 
@@ -11,11 +12,14 @@ struct FailingLocation: Location {
     let location: FolderLocation
     var failing: Operation?
     var afterAdding: @Sendable () throws -> Void = {}
+    /// What happens before the next change of a notebook.
+    var interruption = Interruption()
     private let failure = FileError.failed(name: "test", code: EIO)
 
     func files(of notebook: NotebookReference) -> any NotebookFiles {
         let files = location.files(of: notebook)
-        return failing == .exchange ? UnchangeableFiles(files: files, failure: failure) : files
+        guard failing == .exchange else { return InterruptedFiles(files: files, interruption: interruption) }
+        return UnchangeableFiles(files: files, failure: failure)
     }
 
     func copy(_ notebook: NotebookReference, to url: URL) async throws(FileError) {
@@ -47,6 +51,40 @@ struct FailingLocation: Location {
     var changes: AsyncStream<NotebookReference?> { location.changes }
     func resume() { location.resume() }
     func pause() { location.pause() }
+}
+
+/// Runs once.
+final class Interruption: Sendable {
+    private let action = Mutex<(@Sendable () async throws -> Void)?>(nil)
+
+    func set(_ action: @escaping @Sendable () async throws -> Void) {
+        self.action.withLock { $0 = action }
+    }
+
+    fileprivate func run() async throws {
+        let action = action.withLock { action in
+            defer { action = nil }
+            return action
+        }
+        try await action?()
+    }
+}
+
+private struct InterruptedFiles: NotebookFiles {
+    let files: any NotebookFiles
+    let interruption: Interruption
+
+    func list() async throws(FileError) -> [FileEntry] { try await files.list() }
+    func read(_ entry: FileEntry) async throws(FileError) -> [UInt8] { try await files.read(entry) }
+    func copy(_ entry: FileEntry, to url: URL) async throws(FileError) { try await files.copy(entry, to: url) }
+    func apply(_ changes: [FileChange]) async throws(FileError) {
+        do {
+            try await interruption.run()
+        } catch {
+            throw .failed(name: "interruption", code: EIO)
+        }
+        try await files.apply(changes)
+    }
 }
 
 private struct UnchangeableFiles: NotebookFiles {

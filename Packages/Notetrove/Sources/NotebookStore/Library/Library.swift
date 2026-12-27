@@ -20,8 +20,9 @@ public struct NotebookPreview: Sendable {
 public actor Library {
     public nonisolated let location: any Location
     let copies: PrivateCopies
-    /// Open notebooks by the folder of their private copy, so that each is open only once.
-    var open: [URL: OpenNotebook] = [:]
+    /// Open notebooks by the folder of their private copy. Everyone who opens the same one shares it, because two objects
+    /// for one copy wouldn't notice what the other saves.
+    private var open: [URL: (notebook: OpenNotebook, users: Int)] = [:]
 
     /// `folder` is where this device keeps its private copies.
     public init(_ location: any Location, privateCopies folder: URL) {
@@ -37,7 +38,10 @@ public actor Library {
             try PageHistory(ofCopyIn: folder).removeOldVersions(now: now)
         }
         for (folder, record) in try copies.unused(now: now) where open[folder] == nil {
-            if try await isInLibrary(folder, record), open[folder] == nil, !copies.hasUnsentChanges(in: folder) {
+            let isInLibrary = await isInLibrary(folder, record)
+            // Someone can have opened the notebook in the meantime.
+            guard isInLibrary, open[folder] == nil else { continue }
+            if try copies.unused(now: now).contains(where: { $0.folder == folder }) {
                 try copies.remove(folder)
             }
         }
@@ -47,15 +51,12 @@ public actor Library {
     ///
     /// A sync service can have brought back an old version of the notebook since it was used last, and then this is the
     /// only place with the latest edits. An exchange sends them again.
-    private func isInLibrary(_ folder: URL, _ record: PrivateCopyRecord) async throws -> Bool {
-        let notebook = OpenNotebook(
-            copy: try PrivateCopy(at: folder),
-            device: try copies.device(in: folder),
-            folder: folder
-        )
+    private func isInLibrary(_ folder: URL, _ record: PrivateCopyRecord) async -> Bool {
         do {
-            _ = try await exchange(notebook)
-            return true
+            let notebook = try await share(folder)
+            defer { close(notebook) }
+            // What the library has damaged may only be readable here.
+            return try await exchange(notebook).problems.isEmpty
         } catch StoreError.sharedNotebookIsGone {
             // Someone has deleted it. If the whole library is out of reach, it may still be there.
             return await canBeListed(record.place.folder)
@@ -98,18 +99,26 @@ public actor Library {
     /// The shared notebook doesn't have to be available or readable if there is a private copy.
     public func openNotebook(_ reference: NotebookReference) async throws -> OpenNotebook {
         let files = location.files(of: reference)
-        let records = try copies.records()
         let id: NotebookID
         do {
             id = try await self.id(of: files)
         } catch {
-            guard let (folder, record) = records.first(where: { $0.record.place == reference }) else { throw error }
+            guard let (folder, record) = try copies.records().first(where: { $0.record.place == reference }) else {
+                throw error
+            }
             return try await openCopy(folder, record)
         }
+        // The cleanup can have removed a copy while the notebook was read.
+        let records = try copies.records()
         for (folder, record) in records where record.place == reference && record.wasRenamed(to: id) {
             let notebook = try await openCopy(folder, record)
-            try await adopt(id, by: notebook)
-            return notebook
+            do {
+                try await adopt(id, by: notebook)
+                return notebook
+            } catch {
+                close(notebook)
+                throw error
+            }
         }
         for (folder, record) in records where record.notebook == id.description {
             if record.place == reference {
@@ -162,14 +171,14 @@ public actor Library {
         guard let folder = try copies.records().first(where: { $0.record.place == reference })?.folder else {
             return try await sharedPreview(of: reference)
         }
-        if open[folder] == nil, !copies.hasUnsentChanges(in: folder) {
+        if !copies.hasUnsentChanges(in: folder) {
             do {
                 return try await sharedPreview(of: reference)
             } catch {
                 // The private copy can still be shown, for example without a connection.
             }
         }
-        let copy = try open[folder]?.copy ?? PrivateCopy(at: folder)
+        let copy = try open[folder]?.notebook.copy ?? PrivateCopy(at: folder)
         let list = await copy.pageList
         guard let first = list.pages.first else { return NotebookPreview(pageList: list, firstPage: nil) }
         return NotebookPreview(pageList: list, firstPage: await copy.page(first))
@@ -209,6 +218,7 @@ public actor Library {
         if let copy, copies.hasUnsentChanges(in: copy.folder) {
             // The person can still get it back from the trash, and then it has to be complete.
             let notebook = try await openCopy(copy.folder, copy.record)
+            defer { close(notebook) }
             _ = try await exchange(notebook)
             guard !copies.hasUnsentChanges(in: copy.folder) else { throw StoreError.changesNotSent }
         }
@@ -228,16 +238,21 @@ public actor Library {
         try copies.write(record, in: notebook.folder)
     }
 
-    /// The next time, the notebook is opened from its files again.
+    /// To be called once by everyone who has opened the notebook. After the last one, it is read from its files again.
     public func close(_ notebook: OpenNotebook) {
-        open[notebook.folder] = nil
+        guard let users = open[notebook.folder]?.users else { return }
+        if users > 1 {
+            open[notebook.folder]?.users = users - 1
+        } else {
+            open[notebook.folder] = nil
+        }
     }
 
     /// The device has to continue under a new id after a conflict copy was made again.
     public func renewDevice(of notebook: OpenNotebook) throws -> OpenNotebook {
         let device = try copies.renewDevice(in: notebook.folder)
         let renewed = OpenNotebook(copy: notebook.copy, device: device, folder: notebook.folder)
-        open[notebook.folder] = renewed
+        open[notebook.folder]?.notebook = renewed
         return renewed
     }
 
@@ -255,13 +270,20 @@ public actor Library {
         var record = record
         record.lastOpened = Date()
         try copies.write(record, in: folder)
-        if let notebook = open[folder] { return notebook }
+        return try await share(folder)
+    }
+
+    private func share(_ folder: URL) async throws -> OpenNotebook {
+        if let (notebook, users) = open[folder] {
+            open[folder]?.users = users + 1
+            return notebook
+        }
         let notebook = OpenNotebook(
             copy: try PrivateCopy(at: folder),
             device: try copies.device(in: folder),
             folder: folder
         )
-        open[folder] = notebook
+        open[folder] = (notebook, 1)
         do {
             try await notebook.copy.recover()
             return notebook
@@ -271,7 +293,7 @@ public actor Library {
             do {
                 return try renewDevice(of: notebook)
             } catch {
-                open[folder] = nil
+                close(notebook)
                 throw error
             }
         }

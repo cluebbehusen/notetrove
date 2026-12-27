@@ -123,10 +123,46 @@ private let right = stroke(11, x: 300, y: 100)
         let one = try await createMechanics()
         let two = try await library.openNotebook(mechanics)
         #expect(one.copy === two.copy)
+        // It stays open for the other one.
         await library.close(two)
         let three = try await library.openNotebook(mechanics)
-        #expect(three.copy !== two.copy)
-        #expect(three.device == two.device)
+        #expect(three.copy === one.copy)
+        await library.close(three)
+        await library.close(one)
+        let four = try await library.openNotebook(mechanics)
+        #expect(four.copy !== one.copy)
+        #expect(four.device == one.device)
+    }
+
+    /// Otherwise it would count as open for good.
+    @Test func aNotebookThatCannotBeOpenedIsClosedAgain() async throws {
+        let one = try await createMechanics()
+        await library.close(one)
+        // Another device has given it the id of a duplicate, and this one can't take that over.
+        let list = await one.copy.pageList
+        let renamed = list.duplicated(as: list.id.forDuplicate(named: mechanics.path), by: "a")
+        try test.put(try DocumentFile.write(renamed), "Library/\(mechanics.path)/notebook.json")
+        let folder = one.folder.appending(path: "notebook").path
+        chmod(folder, 0o500)
+        defer { chmod(folder, 0o700) }
+        await #expect(throws: (any Error).self) { try await library.openNotebook(mechanics) }
+        chmod(folder, 0o700)
+
+        let two = try await library.openNotebook(mechanics)
+        await library.close(two)
+        #expect(try await library.openNotebook(mechanics).copy !== two.copy)
+    }
+
+    /// The private copy of an open notebook can be older than the library.
+    @Test func previewsOfOpenNotebooksShowWhatOthersWrote() async throws {
+        let opened = try await createMechanics()
+        try await exchange(opened, mechanics)
+        let theirs = try await otherLibrary.openNotebook(mechanics)
+        try await write(left, in: theirs)
+        try await exchange(theirs, mechanics)
+        let preview = try await library.preview(of: mechanics)
+        guard case .ready(let page)? = preview.firstPage else { throw CocoaError(.fileReadUnknown) }
+        #expect(page.strokes.count == 1)
     }
 
     @Test func openingANotebookTwiceAtTheSameTimeMakesOneCopy() async throws {
