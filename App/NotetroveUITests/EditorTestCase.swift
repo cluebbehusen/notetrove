@@ -46,16 +46,21 @@ class EditorTestCase: XCTestCase {
         return title
     }
 
-    /// The sidebar with the button is hidden on a small iPad.
     @MainActor
     func showSettings(in app: XCUIApplication) {
+        showSidebar(in: app)
+        app.buttons["settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// The sidebar is hidden on a small iPad.
+    @MainActor
+    func showSidebar(in app: XCUIApplication) {
         let settings = app.buttons["settings"].firstMatch
         if !settings.waitForExistence(timeout: 3) || !settings.isHittable {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForExistence(timeout: 5))
     }
 
     @MainActor

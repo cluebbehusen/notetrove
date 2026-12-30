@@ -69,5 +69,7 @@ public enum FileError: Error, Hashable {
     case notDownloaded(String)
     case tooLarge(String)
     case diskFull
+    /// The folder can't be deleted, because nobody could get back what is in it.
+    case notEmpty
     case failed(name: String, code: Int32)
 }

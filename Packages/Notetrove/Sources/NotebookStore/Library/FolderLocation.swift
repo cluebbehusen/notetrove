@@ -5,9 +5,16 @@ public struct FolderLocation: Location {
     private let root: URL
     private let presenter: FolderPresenter
     private let coordination: FileCoordination
+    private let trash: @Sendable (URL) throws -> Void
 
     public init(_ root: URL) {
+        self.init(root) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    }
+
+    /// `trash` lets tests use a folder of their own.
+    init(_ root: URL, trash: @escaping @Sendable (URL) throws -> Void) {
         self.root = root.standardizedFileURL
+        self.trash = trash
         presenter = FolderPresenter(root)
         coordination = FileCoordination(presenter: presenter)
     }
@@ -104,26 +111,50 @@ public struct FolderLocation: Location {
     }
 
     public func move(_ notebook: NotebookReference, to target: NotebookReference) async throws(FileError) {
-        let target = url(target.path)
-        try await coordination.write(url(notebook.path), options: .forMoving) { source in
+        try await move(notebook.path, to: target.path)
+    }
+
+    public func moveFolder(_ path: String, to target: String) async throws(FileError) {
+        try await move(path, to: target)
+    }
+
+    private func move(_ path: String, to target: String) async throws(FileError) {
+        let target = url(target)
+        try await coordination.write(url(path), options: .forMoving) { source in
             try FileManager.default.moveItem(at: source, to: target)
         }
     }
 
     public func remove(_ notebook: NotebookReference) async throws(FileError) {
         let url = url(notebook.path)
+        guard try await !moveToTrash(url) else { return }
+        try await coordination.write(url, options: .forDeleting) { url in
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    public func removeFolder(_ path: String) async throws(FileError) {
+        let url = url(path)
+        guard try await !moveToTrash(url) else { return }
+        let isEmpty = try await coordination.write(url, options: .forDeleting) { url in
+            guard try FileManager.default.contentsOfDirectory(atPath: url.path).isEmpty else { return false }
+            try FileManager.default.removeItem(at: url)
+            return true
+        }
+        guard isEmpty else { throw .notEmpty }
+    }
+
+    /// Returns `false` if this place has no trash.
+    private func moveToTrash(_ url: URL) async throws(FileError) -> Bool {
         // The trash asks for access to the notebook by itself. It would wait forever for access that was given before.
-        let isInTrash = try await coordination.withoutAccess(to: url) {
+        let trash = trash
+        return try await coordination.withoutAccess(to: url) {
             do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                try trash(url)
                 return true
             } catch CocoaError.featureUnsupported {
                 return false
             }
-        }
-        guard !isInTrash else { return }
-        try await coordination.write(url, options: .forDeleting) { url in
-            try FileManager.default.removeItem(at: url)
         }
     }
 

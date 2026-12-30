@@ -20,7 +20,7 @@ private let right = stroke(11, x: 300, y: 100)
         (test, location, library) = try Self.setUp()
         let root = test.url.appending(path: "Cloud")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        cloud = FolderLocation(root)
+        cloud = test.location(at: root)
     }
 
     private var privateCloud: URL { test.url.appending(path: "Private Cloud") }

@@ -147,13 +147,13 @@ final class LibraryModel {
         }
     }
 
-    /// A name that isn't taken, with a number after it if necessary.
+    /// Makes a name out of what someone has typed. It isn't taken, and has a number after it if necessary.
     func freeReference(title: String, folder: String) -> NotebookReference {
-        let name = title.trimmingCharacters(in: .whitespacesAndNewlines).replacing("/", with: "-").replacing(
-            ":",
-            with: "-"
-        )
-        let base = name.isEmpty ? "Notebook" : name
+        let name = FolderPath.fileName(title)
+        return freeReference(named: name.isEmpty ? "Notebook" : name, in: folder)
+    }
+
+    private func freeReference(named base: String, in folder: String) -> NotebookReference {
         let taken = Set(entries.map { $0.reference.path.lowercased() })
         let names = [base] + (2...1000).map { "\(base) \($0)" }
         let references = names.map { NotebookReference(title: $0, folder: folder) }
@@ -167,19 +167,12 @@ final class LibraryModel {
     }
 
     func move(_ reference: NotebookReference, to folder: String) async throws {
-        try await library.rename(reference, to: freeReference(title: reference.title, folder: folder))
+        try await library.rename(reference, to: freeReference(named: reference.title, in: folder))
         await refresh()
     }
 
     func delete(_ reference: NotebookReference) async throws {
         try await library.remove(reference)
-        await refresh()
-    }
-
-    func addFolder(_ name: String) async throws {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines).replacing("/", with: "-")
-        guard !name.isEmpty else { return }
-        try await location.addFolder(name)
         await refresh()
     }
 }

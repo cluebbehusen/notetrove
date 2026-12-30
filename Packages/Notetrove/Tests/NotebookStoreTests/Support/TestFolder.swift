@@ -12,6 +12,21 @@ final class TestFolder: Sendable {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
+    var trash: URL { url.appending(path: "Trash") }
+
+    /// A location that never puts anything into the Trash of the person who runs the tests.
+    func location(at root: URL) -> FolderLocation {
+        let trash = trash
+        return FolderLocation(root) { item in
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            var target = trash.appending(path: item.lastPathComponent)
+            if FileManager.default.fileExists(atPath: target.path) {
+                target = trash.appending(path: "\(UUID().uuidString) \(item.lastPathComponent)")
+            }
+            try FileManager.default.moveItem(at: item, to: target)
+        }
+    }
+
     deinit {
         do {
             try FileManager.default.removeItem(at: url)
