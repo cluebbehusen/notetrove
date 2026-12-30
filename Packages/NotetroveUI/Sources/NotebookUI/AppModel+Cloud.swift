@@ -95,11 +95,16 @@ extension AppModel {
 
     /// Someone can have other files in the folder, and then it stays.
     private func removeEmptyLibrary(_ name: String, on device: LibraryModel) async {
-        guard await folder.filesOnDevice(in: name) == 0 else { return }
         do {
+            guard let files = await folder.filesOnDevice(in: name) else { throw FileError.changed(name) }
+            guard files == 0 else { throw FileError.notEmpty }
             try await device.library.removeFolder(name)
         } catch {
-            // It is empty, and someone can still delete it.
+            let isInUse = error as? FileError == .notEmpty
+            failure = Failure(
+                title: "“\(name)” is still on this iPad, too.",
+                message: isInUse ? "It contains other files." : Wording.explanation(of: error)
+            )
         }
     }
 

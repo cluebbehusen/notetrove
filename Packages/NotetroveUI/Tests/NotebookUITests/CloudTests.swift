@@ -201,7 +201,7 @@ import Testing
         try Data([1]).write(to: notes.appending(path: name))
         let app = await start()
         await app.moveLibraryToCloud()
-        #expect(app.failure == nil)
+        #expect(app.failure?.message == "It contains other files.")
         #expect(app.library.folders == ["Notebooks/Physics", "Notebooks/Physics/Labs"])
         #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove"])
         #expect(FileManager.default.fileExists(atPath: notes.appending(path: name).path))
