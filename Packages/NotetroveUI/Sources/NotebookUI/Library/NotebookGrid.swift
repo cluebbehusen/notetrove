@@ -5,10 +5,10 @@ import SwiftUI
 struct NotebookGrid: View {
     let app: AppModel
     let section: LibraryModel.Section
+    /// Asks for the name of a folder that is added in this one.
+    let addFolder: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isAddingNotebook = false
-    @State private var isAddingFolder = false
-    @State private var newFolder = ""
     @State private var renamed: NotebookReference?
     @State private var newTitle = ""
     @State private var deleted: NotebookReference?
@@ -51,18 +51,13 @@ struct NotebookGrid: View {
                 Task { await app.create(request) }
             }
         }
-        .alert("New Folder", isPresented: $isAddingFolder) {
-            TextField("Name", text: $newFolder)
-            Button("Cancel", role: .cancel) {}
-            Button("Add") { perform("The folder could not be added.") { try await library.addFolder(newFolder) } }
-        }
         .alert("Rename Notebook", isPresented: $renamed.isPresent(), presenting: renamed) { reference in
             TextField("Name", text: $newTitle)
             Button("Cancel", role: .cancel) {}
             Button("Rename") {
-                perform("“\(reference.title)” could not be renamed.") {
-                    try await library.rename(reference, to: newTitle)
-                }
+                // Another dialog can open before this is done.
+                let title = newTitle
+                perform("“\(reference.title)” could not be renamed.") { try await $0.rename(reference, to: title) }
             }
         }
         .confirmationDialog(
@@ -72,7 +67,7 @@ struct NotebookGrid: View {
             presenting: deleted
         ) { reference in
             Button("Delete Notebook", role: .destructive) {
-                perform("“\(reference.title)” could not be deleted.") { try await library.delete(reference) }
+                perform("“\(reference.title)” could not be deleted.") { try await $0.delete(reference) }
             }
         } message: { _ in
             Text("You can get it back from Recently Deleted in the Files app for 30 days.")
@@ -83,7 +78,7 @@ struct NotebookGrid: View {
         switch section {
         case .recents: "Recents"
         case .folder(""): library.placeName
-        case .folder(let folder): folder.split(separator: "/").last.map(String.init) ?? folder
+        case .folder(let folder): FolderPath.name(of: folder)
         }
     }
 
@@ -96,10 +91,7 @@ struct NotebookGrid: View {
         ToolbarItem(placement: .primaryAction) {
             Menu("Add", systemImage: "plus") {
                 Button("New Notebook", systemImage: "book.closed") { isAddingNotebook = true }
-                Button("New Folder", systemImage: "folder.badge.plus") {
-                    newFolder = ""
-                    isAddingFolder = true
-                }
+                Button("New Folder", systemImage: "folder.badge.plus") { addFolder(folder) }
             } primaryAction: {
                 isAddingNotebook = true
             }
@@ -117,7 +109,7 @@ struct NotebookGrid: View {
             ForEach([""] + library.folders, id: \.self) { folder in
                 Button(folder.isEmpty ? library.placeName : folder) {
                     perform("“\(reference.title)” could not be moved.") {
-                        try await library.move(reference, to: folder)
+                        try await $0.move(reference, to: folder)
                     }
                 }
                 .disabled(folder == reference.folder)
@@ -126,14 +118,8 @@ struct NotebookGrid: View {
         Button("Delete", systemImage: "trash", role: .destructive) { deleted = reference }
     }
 
-    private func perform(_ title: String, _ action: @escaping () async throws -> Void) {
-        Task {
-            do {
-                try await action()
-            } catch {
-                app.failure = AppModel.Failure(title: title, message: Wording.explanation(of: error))
-            }
-        }
+    private func perform(_ title: String, _ action: @escaping (LibraryModel) async throws -> Void) {
+        Task { await app.change(title, action) }
     }
 }
 

@@ -5,6 +5,7 @@ struct LibraryView: View {
     let app: AppModel
     @State private var section: LibraryModel.Section? = .recents
     @State private var isShowingSettings = false
+    @State private var folderRequest: FolderRequest?
     @State private var columns = NavigationSplitViewVisibility.automatic
 
     private var library: LibraryModel { app.library }
@@ -15,7 +16,7 @@ struct LibraryView: View {
                 .navigationTitle("Notetrove")
                 .navigationBarTitleDisplayMode(.inline)
         } detail: {
-            NotebookGrid(app: app, section: section ?? .recents)
+            NotebookGrid(app: app, section: section ?? .recents) { folderRequest = .add(parent: $0) }
         }
         .navigationSplitViewStyle(.balanced)
         .onGeometryChange(for: Bool.self) {
@@ -23,8 +24,14 @@ struct LibraryView: View {
         } action: { isNarrow in
             columns = isNarrow ? .detailOnly : .all
         }
+        .folderAlerts($folderRequest, in: app, section: $section)
         .sheet(isPresented: $isShowingSettings) {
             SettingsView(app: app)
+        }
+        .onChange(of: ObjectIdentifier(library)) {
+            // The other library can have a folder with the same name.
+            section = .recents
+            folderRequest = nil
         }
         .task(id: ObjectIdentifier(library)) {
             await library.watch()
@@ -43,10 +50,13 @@ struct LibraryView: View {
                     .badge(library.entries(in: .folder("")).count)
                     .tag(LibraryModel.Section.folder(""))
                 ForEach(library.folders, id: \.self) { folder in
-                    Label(folder.split(separator: "/").last.map(String.init) ?? folder, systemImage: "folder")
+                    Label(FolderPath.name(of: folder), systemImage: "folder")
                         .badge(library.entries(in: .folder(folder)).count)
-                        .padding(.leading, CGFloat(folder.split(separator: "/").count - 1) * 16)
+                        .padding(.leading, CGFloat(FolderPath.depth(of: folder) - 1) * 16)
                         .tag(LibraryModel.Section.folder(folder))
+                        .contextMenu {
+                            FolderMenu(app: app, folder: folder, section: $section, request: $folderRequest)
+                        }
                 }
             }
         }
