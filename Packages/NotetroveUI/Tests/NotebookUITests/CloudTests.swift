@@ -58,11 +58,20 @@ import Testing
         cloud.isOn = false
         let app = await AppModel.start(library)
         for title in titles {
-            await app.create(NewNotebook(title: title, folder: "", paper: PaperChoice()))
+            await app.create(NewNotebook(title: title, folder: "Notebooks", paper: PaperChoice()))
             await app.close()
         }
         await app.pause()
         cloud.isOn = true
+    }
+
+    private let one = NotebookReference(title: "One", folder: "Notebooks")
+
+    /// As when the library is on the screen.
+    private func start() async -> AppModel {
+        let app = await AppModel.start(library)
+        await app.library.refresh()
+        return app
     }
 
     private func names(in place: String) throws -> [String] {
@@ -121,11 +130,8 @@ import Testing
         await createOnDevice("One")
         let app = await AppModel.start(library)
         #expect(app.library.place.kind == .device)
-        #expect(app.isOfferingCloud)
-        app.keepOnDevice()
         let next = await AppModel.start(library)
         #expect(next.library.place.kind == .device)
-        #expect(!next.isOfferingCloud)
     }
 
     @Test func theAppFollowsWhenTheCloudIsTurnedOffAndOn() async {
@@ -140,68 +146,104 @@ import Testing
         #expect(app.library.place.kind == .cloud)
     }
 
-    @Test func aFailedAttemptToUseTheCloudChangesNothing() async {
+    @Test func withoutTheCloudNothingCanBeMovedThere() async {
         await createOnDevice("One")
         cloud.isOn = false
-        let app = await AppModel.start(library)
-        await app.useCloud(movingNotebooks: true)
+        let app = await start()
+        #expect(!app.canMoveToCloud)
+        await app.moveLibraryToCloud()
+        #expect(app.library.place.kind == .device)
+        await app.show(LibraryChoice(place: .cloud, name: "Notebooks"))
         #expect(app.library.place.kind == .device)
         #expect(app.failure != nil)
-        #expect(!library.isMovingToCloud)
+        #expect(library.movingToCloud == nil)
+    }
+
+    /// The iPad was only shown because iCloud Drive was turned off, until someone has decided for it.
+    @Test func aLibraryThatSomeoneHasPickedStays() async throws {
+        await createOnDevice("One")
+        let app = await start()
+        await app.moveLibraryToCloud()
+        cloud.isOn = false
+        await app.resume()
+        #expect(app.library.place.kind == .device)
+        await app.show(LibraryChoice(place: .device, name: "Notebooks"))
+        cloud.isOn = true
+        await app.resume()
+        #expect(app.library.place.kind == .device)
     }
 
     // MARK: Moving
 
     @Test func movesAllNotebooks() async throws {
         await createOnDevice("One", "Two")
-        let app = await AppModel.start(library)
-        await app.useCloud(movingNotebooks: true)
+        let app = await start()
+        await app.moveLibraryToCloud()
         #expect(app.failure == nil)
         #expect(app.move == nil)
         #expect(app.library.place.kind == .cloud)
         #expect(app.library.entries.count == 2)
-        #expect(try names(in: "Cloud") == ["One.notetrove", "Two.notetrove"])
-        #expect(try names(in: "iPad").isEmpty)
+        #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove", "Two.notetrove"])
+        #expect(try names(in: "iPad/Notebooks").isEmpty)
         #expect(await library.notebooksOnDevice() == 0)
-        await app.open(NotebookReference(title: "One"))
+        await app.open(one)
         #expect(app.session != nil)
     }
 
-    @Test func notebooksThatAreLeftStayOnTheIPad() async throws {
+    /// An empty folder is part of how someone has organized the library.
+    @Test(arguments: ["paper.pdf", ".hidden"]) func movesFoldersAndLeavesOtherFiles(_ name: String) async throws {
         await createOnDevice("One")
-        let app = await AppModel.start(library)
-        await app.useCloud(movingNotebooks: false)
-        #expect(app.library.place.kind == .cloud)
-        #expect(try names(in: "iPad") == ["One.notetrove"])
-        #expect(await library.notebooksOnDevice() == 1)
-        await app.useCloud(movingNotebooks: true)
-        #expect(try names(in: "Cloud") == ["One.notetrove"])
+        let notes = folder.appending(path: "iPad/Notebooks")
+        try FileManager.default.createDirectory(
+            at: notes.appending(path: "Physics/Labs"),
+            withIntermediateDirectories: true
+        )
+        try Data([1]).write(to: notes.appending(path: name))
+        let app = await start()
+        await app.moveLibraryToCloud()
+        #expect(app.failure?.message == "It contains other files.")
+        #expect(app.library.folders == ["Notebooks/Physics", "Notebooks/Physics/Labs"])
+        #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove"])
+        #expect(FileManager.default.fileExists(atPath: notes.appending(path: name).path))
+    }
+
+    @Test func otherLibrariesStayOnTheIPad() async throws {
+        await createOnDevice("One")
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "iPad/Private"),
+            withIntermediateDirectories: true
+        )
+        let app = await start()
+        await app.moveLibraryToCloud()
+        #expect(app.shownLibrary == LibraryChoice(place: .cloud, name: "Notebooks"))
+        #expect(app.libraries(in: .device) == [LibraryChoice(place: .device, name: "Private")])
+        #expect(app.libraries(in: .cloud) == [app.shownLibrary])
     }
 
     @Test func aNotebookThatCannotBeMovedIsNamedAndStays() async throws {
         await createOnDevice("Good", "Damaged")
-        try Data().write(to: folder.appending(path: "iPad/Damaged.notetrove/notebook.json"))
+        try Data().write(to: folder.appending(path: "iPad/Notebooks/Damaged.notetrove/notebook.json"))
         try FileManager.default.removeItem(at: folder.appending(path: "Private"))
-        let app = await AppModel.start(library)
-        await app.useCloud(movingNotebooks: true)
+        let app = await start()
+        await app.moveLibraryToCloud()
         #expect(try #require(app.failure).message.contains("Damaged"))
-        #expect(try names(in: "Cloud") == ["Good.notetrove"])
-        #expect(try names(in: "iPad") == ["Damaged.notetrove"])
+        #expect(try names(in: "Cloud/Notebooks") == ["Good.notetrove"])
+        #expect(try names(in: "iPad/Notebooks") == ["Damaged.notetrove"])
     }
 
     /// The notebook would be moved away under the hands of someone who writes in it.
     @Test func nothingOpensWhileNotebooksAreMoved() async throws {
         await createOnDevice("One", "Two")
-        let app = await AppModel.start(library)
-        async let moving: Void = app.useCloud(movingNotebooks: true)
-        await Task.yield()
-        await app.open(NotebookReference(title: "One"))
+        let app = await start()
+        async let moving: Void = app.moveLibraryToCloud()
+        while !app.isBusy, app.library.place.kind == .device { await Task.yield() }
+        await app.open(one)
         #expect(app.session == nil)
         await moving
-        #expect(try names(in: "Cloud").count == 2)
-        await app.open(NotebookReference(title: "One"))
+        #expect(try names(in: "Cloud/Notebooks").count == 2)
+        await app.open(one)
         #expect(app.session != nil)
-        await app.useCloud(movingNotebooks: true)
+        await app.moveLibraryToCloud()
         #expect(app.library.entries.count == 2)
     }
 
@@ -209,15 +251,15 @@ import Testing
     @Test func goesOnAfterAnInterruption() async throws {
         await createOnDevice("One", "Two")
         let interrupted = library
-        _ = await interrupted.useCloud()
-        interrupted.isMovingToCloud = true
+        interrupted.use(try #require(await interrupted.place(.cloud)))
+        interrupted.movingToCloud = "Notebooks"
 
         let app = await AppModel.start(library)
         #expect(app.library.place.kind == .cloud)
         await app.finishMoving()
-        #expect(try names(in: "Cloud").count == 2)
-        #expect(try names(in: "iPad").isEmpty)
-        #expect(!library.isMovingToCloud)
+        #expect(try names(in: "Cloud/Notebooks").count == 2)
+        #expect(try names(in: "iPad/Notebooks").isEmpty)
+        #expect(library.movingToCloud == nil)
         await app.finishMoving()
         #expect(app.move == nil)
     }
@@ -226,27 +268,43 @@ import Testing
     @Test func goesOnWhenTheCloudIsBack() async throws {
         await createOnDevice("One")
         let interrupted = library
-        _ = await interrupted.useCloud()
-        interrupted.isMovingToCloud = true
+        interrupted.use(try #require(await interrupted.place(.cloud)))
+        interrupted.movingToCloud = "Notebooks"
         cloud.isOn = false
         let app = await AppModel.start(library)
         #expect(app.library.place.kind == .device)
         cloud.isOn = true
         await app.resume()
         #expect(app.library.place.kind == .cloud)
-        #expect(try names(in: "Cloud") == ["One.notetrove"])
+        #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove"])
+    }
+
+    @Test func goesOnWhenSomeoneChangesToTheCloud() async throws {
+        await createOnDevice("One")
+        let interrupted = library
+        interrupted.movingToCloud = "Notebooks"
+        interrupted.use(interrupted.devicePlace)
+        try FileManager.default.createDirectory(
+            at: folder.appending(path: "Cloud/School"),
+            withIntermediateDirectories: true
+        )
+        let app = await start()
+        #expect(app.library.place.kind == .device)
+        await app.show(LibraryChoice(place: .cloud, name: "School"))
+        #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove"])
+        #expect(library.movingToCloud == nil)
     }
 
     /// The last exchange of the closed notebook and moving would work on the same private copy.
     @Test func movingWaitsForTheNotebookThatIsClosing() async throws {
         await createOnDevice("One")
         let interrupted = library
-        _ = await interrupted.useCloud()
-        interrupted.isMovingToCloud = true
+        interrupted.use(try #require(await interrupted.place(.cloud)))
+        interrupted.movingToCloud = "Notebooks"
         cloud.isOn = false
         let app = await AppModel.start(library)
         app.failure = nil
-        await app.open(NotebookReference(title: "One"))
+        await app.open(one)
         cloud.isOn = true
         var order: [String] = []
         withObservationTracking {
@@ -262,30 +320,30 @@ import Testing
         await app.close()
         #expect(order == ["close", "move"])
         #expect(app.library.place.kind == .cloud)
-        #expect(try names(in: "Cloud") == ["One.notetrove"])
-        #expect(try names(in: "iPad").isEmpty)
+        #expect(try names(in: "Cloud/Notebooks") == ["One.notetrove"])
+        #expect(try names(in: "iPad/Notebooks").isEmpty)
         #expect(app.failure == nil)
     }
 
     /// Someone signs out, or in with another account, while notebooks are moved.
     @Test(arguments: [nil, Data([2])]) func movingStopsWhenTheAccountChanges(_ token: Data?) async throws {
         await createOnDevice("One", "Two")
-        let app = await AppModel.start(library)
+        let app = await start()
         let cloud = cloud
         withObservationTracking {
             _ = app.move
         } onChange: {
             cloud.token = token
         }
-        await app.useCloud(movingNotebooks: true)
-        #expect(try names(in: "iPad").count == 2)
+        await app.moveLibraryToCloud()
+        #expect(try names(in: "iPad/Notebooks").count == 2)
         #expect(app.library.place.kind == (token == nil ? .device : .cloud))
         #expect(app.move == nil)
         #expect(app.failure != nil)
 
         cloud.isOn = true
         await app.resume()
-        #expect(try names(in: "Cloud").count == 2)
+        #expect(try names(in: "Cloud/Notebooks").count == 2)
         #expect(app.library.place.kind == .cloud)
     }
 
@@ -293,13 +351,13 @@ import Testing
     @Test func doesNotGoOnWithAnotherAccount() async throws {
         await createOnDevice("One")
         let interrupted = library
-        _ = await interrupted.useCloud()
-        interrupted.isMovingToCloud = true
+        interrupted.use(try #require(await interrupted.place(.cloud)))
+        interrupted.movingToCloud = "Notebooks"
         cloud.token = Data([2])
         let app = await AppModel.start(library)
         await app.finishMoving()
-        #expect(try names(in: "iPad") == ["One.notetrove"])
-        #expect(try names(in: "Cloud").isEmpty)
+        #expect(try names(in: "iPad/Notebooks") == ["One.notetrove"])
+        #expect(try names(in: "Cloud/Notebooks").isEmpty)
     }
 
     /// The app must not wait forever for an answer.

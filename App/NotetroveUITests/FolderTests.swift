@@ -56,17 +56,4 @@ final class FolderTests: EditorTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         button.tap()
     }
-
-    @MainActor
-    private func enter(_ name: String, confirming button: String, in app: XCUIApplication) {
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        let field = alert.textFields.firstMatch
-        field.tap()
-        if let old = field.value as? String, old != "Name" {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
-        }
-        field.typeText(name)
-        alert.buttons[button].tap()
-    }
 }

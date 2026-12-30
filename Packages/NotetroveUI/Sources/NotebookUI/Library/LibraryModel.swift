@@ -2,7 +2,9 @@ import Foundation
 import NotebookStore
 import Observation
 
-/// The notebooks and folders of a library, as they are on disk.
+/// A library, and everything else in the same place, as it is on disk.
+///
+/// There is one object for each place, because two for the same private copies wouldn't notice what the other saves.
 @Observable
 final class LibraryModel {
     struct Entry: Identifiable, Hashable {
@@ -15,57 +17,79 @@ final class LibraryModel {
 
     enum Section: Hashable {
         case recents
+        /// Everything in the library, also in its folders.
+        case all
         case folder(String)
+        /// Notebooks beside the libraries.
+        case loose
     }
 
     let library: Library
     let location: FolderLocation
     let place: LibraryFolder.Place
     let covers: CoverStore
-    private(set) var entries: [Entry] = []
-    private(set) var folders: [String] = []
+    /// The path of the library that is shown. It is empty if the place itself is the library.
+    var root: String
+    /// What is shown of it. `nil` if nothing is selected.
+    var section: Section? = .recents
+    /// Everything in this place, also in other libraries.
+    private(set) var allEntries: [Entry] = []
+    private(set) var allFolders: [String] = []
     /// `false` until the library has been read once, so that it doesn't look empty before.
     private(set) var isLoaded = false
     private(set) var failure: String?
     private(set) var unsent: Set<NotebookReference> = []
     private var revisions: [NotebookReference: Int] = [:]
     private var sharedRevision = 0
+    let memory: LibraryFolder
+    /// How often the place was read, and which of these times is shown.
+    private var (startedRead, shownRead) = (0, 0)
+    private var watches = 0
 
-    init(_ place: LibraryFolder.Place) {
+    /// The first library of someone who hasn't made one yet.
+    nonisolated static let firstName = "Notebooks"
+
+    init(_ place: LibraryFolder.Place, in memory: LibraryFolder) {
         self.place = place
+        self.memory = memory
+        root = place.holdsLibraries ? memory.shownLibrary(in: place) ?? Self.firstName : ""
         location = FolderLocation(place.url)
         library = Library(location, privateCopies: place.privateCopies)
         covers = CoverStore(library)
     }
 
-    var placeName: String {
-        switch place.kind {
-        case .cloud: "iCloud Drive"
-        case .device: "On This iPad"
-        case .chosen: place.url.lastPathComponent
-        }
-    }
+    var name: String { root.isEmpty ? place.url.lastPathComponent : root }
+
+    var entries: [Entry] { allEntries.filter { $0.reference.isInside(root) } }
+    var folders: [String] { allFolders.filter { $0 != root && FolderPath.isSame($0, orInside: root) } }
 
     func entries(in section: Section) -> [Entry] {
         switch section {
         case .recents: entries.sorted { $0.modified > $1.modified }
-        case .folder(let folder):
-            entries.filter { $0.reference.folder == folder }
-                .sorted { $0.reference.title.localizedStandardCompare($1.reference.title) == .orderedAscending }
+        case .all: Self.byTitle(entries)
+        case .folder(let folder): Self.byTitle(allEntries.filter { $0.reference.folder == folder })
+        case .loose: place.holdsLibraries ? Self.byTitle(allEntries.filter { $0.reference.folder.isEmpty }) : []
         }
+    }
+
+    private static func byTitle(_ entries: [Entry]) -> [Entry] {
+        entries.sorted { $0.reference.title.localizedStandardCompare($1.reference.title) == .orderedAscending }
     }
 
     /// Reads the library, and again whenever others change something in it.
     func watch() async {
+        watches += 1
+        let watch = watches
+        // The app can have changed to another place. If it is already back here, the next one goes on.
+        defer { if watch == watches { location.pause() } }
         do {
             try await library.cleanUp()
         } catch {
             failure = Wording.explanation(of: error)
         }
         await sendUnsent()
+        guard !Task.isCancelled else { return }
         location.resume()
-        // The app can have changed to another library.
-        defer { location.pause() }
         await refresh()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.followFolder() }
@@ -95,7 +119,15 @@ final class LibraryModel {
         }
     }
 
+    /// To be called after the app has changed something. What was read before would show the old state again.
+    func refreshAfterChange() async {
+        shownRead = startedRead
+        await refresh()
+    }
+
     func refresh() async {
+        startedRead += 1
+        let read = startedRead
         do {
             var entries: [Entry] = []
             var folders: [String] = []
@@ -112,11 +144,17 @@ final class LibraryModel {
                     }
                 }
             }
-            self.entries = entries
-            self.folders = folders.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            guard read > shownRead else { return }
+            shownRead = read
+            allEntries = entries
+            allFolders = folders.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            settle()
+            if !isLoaded, self.entries.isEmpty, !self.entries(in: .loose).isEmpty { section = .loose }
             unsent = Set(try await library.unsentNotebooks())
+            guard read == shownRead else { return }
             failure = nil
         } catch {
+            guard read >= shownRead else { return }
             failure = Wording.explanation(of: error)
         }
         isLoaded = true
@@ -154,7 +192,7 @@ final class LibraryModel {
     }
 
     private func freeReference(named base: String, in folder: String) -> NotebookReference {
-        let taken = Set(entries.map { $0.reference.path.lowercased() })
+        let taken = Set(allEntries.map { $0.reference.path.lowercased() })
         let names = [base] + (2...1000).map { "\(base) \($0)" }
         let references = names.map { NotebookReference(title: $0, folder: folder) }
         return references.first { !taken.contains($0.path.lowercased()) } ?? references[0]
@@ -163,16 +201,17 @@ final class LibraryModel {
     func rename(_ reference: NotebookReference, to title: String) async throws {
         guard title != reference.title else { return }
         try await library.rename(reference, to: freeReference(title: title, folder: reference.folder))
-        await refresh()
+        await refreshAfterChange()
     }
 
     func move(_ reference: NotebookReference, to folder: String) async throws {
+        if FolderPath.isSame(folder, orInside: root) { try await addMissingLibrary(of: folder) }
         try await library.rename(reference, to: freeReference(named: reference.title, in: folder))
-        await refresh()
+        await refreshAfterChange()
     }
 
     func delete(_ reference: NotebookReference) async throws {
         try await library.remove(reference)
-        await refresh()
+        await refreshAfterChange()
     }
 }

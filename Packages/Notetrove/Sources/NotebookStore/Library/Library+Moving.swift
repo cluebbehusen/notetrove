@@ -7,13 +7,20 @@ extension Library {
     /// The original goes to the trash at the very end. If something fails before, it stays where it is, and moving it
     /// again goes on from there. The notebook must not be open.
     @discardableResult
-    public func move(_ reference: NotebookReference, to other: Library) async throws -> NotebookReference {
+    public func move(
+        _ reference: NotebookReference,
+        to other: Library,
+        in folder: String? = nil
+    ) async throws -> NotebookReference {
         let notebook = try await openNotebook(reference)
         defer { close(notebook) }
         let files = location.files(of: reference)
         let (original, damaged) = try await takeIn(files, notebook)
 
-        let (target, isThere) = try await other.place(for: reference, await notebook.copy.pageList.id)
+        let (target, isThere) = try await other.place(
+            for: NotebookReference(title: reference.title, folder: folder ?? reference.folder),
+            await notebook.copy.pageList.id
+        )
         if !isThere {
             try await copy(reference, to: other, as: target)
         }
@@ -107,7 +114,8 @@ extension Library {
         throw FileError.changed(reference.path)
     }
 
-    private func addFolders(_ path: String) async throws {
+    /// Adds a folder and the ones around it, as far as they are missing.
+    public func addFolders(_ path: String) async throws {
         var parent = ""
         for name in path.split(separator: "/") {
             let folder = parent.isEmpty ? String(name) : "\(parent)/\(name)"

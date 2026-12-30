@@ -12,14 +12,16 @@ final class AppModel {
     private(set) var session: NotebookSession?
     var openTitle: String { reference?.title ?? "" }
     /// Another number whenever others have reported a change in the open notebook.
-    var openRevision: Int? { library.entries.first { $0.reference == reference }?.revision }
+    var openRevision: Int? { library.allEntries.first { $0.reference == reference }?.revision }
     var failure: Failure?
     let settings = AppSettings()
     var isShowingTutorial = false
+    /// One for each place that was in use. Two for the same place would work on the same private copies.
+    private var libraries: [LibraryModel] = []
     let tools = ToolModel()
 
-    /// Whether to ask if the notebooks on this iPad should be moved to iCloud Drive.
-    var isOfferingCloud = false
+    /// The libraries in the places that aren't shown.
+    var otherLibraries: [LibraryChoice] = []
     /// How far moving them has got, `nil` if nothing is moved.
     var move: Move?
 
@@ -45,14 +47,13 @@ final class AppModel {
 
     /// Finding iCloud Drive can take a few seconds the first time.
     static func start(_ folder: LibraryFolder = LibraryFolder()) async -> AppModel {
-        let app = AppModel(folder, at: await folder.current())
-        app.isOfferingCloud = await folder.canOfferCloud()
-        return app
+        AppModel(folder, at: await folder.current())
     }
 
     private init(_ folder: LibraryFolder, at place: LibraryFolder.Place) {
         self.folder = folder
-        library = LibraryModel(place)
+        library = LibraryModel(place, in: folder)
+        libraries = [library]
         failure = folder.failure
         isShowingTutorial = !settings.hasSeenTutorial
     }
@@ -61,6 +62,7 @@ final class AppModel {
         guard session == nil, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
+        library.keep()
         await closing[reference]?.value
         await attempt("“\(reference.title)” cannot be opened.") {
             let notebook = try await library.library.openNotebook(reference)
@@ -74,6 +76,7 @@ final class AppModel {
         isBusy = true
         defer { isBusy = false }
         await attempt("The notebook could not be created.") {
+            try await library.prepareLibrary(for: request.folder)
             let reference = library.freeReference(title: request.title, folder: request.folder)
             let notebook = Notebook.new(
                 size: request.paper.size,
@@ -111,49 +114,12 @@ final class AppModel {
         await library.refresh()
     }
 
-    func moveLibrary(to url: URL) async {
-        guard session == nil, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        await library.sendUnsent()
-        let old = library
-        do {
-            library = LibraryModel(try folder.choose(url))
-            warnAboutUnsent(in: old)
-        } catch {
-            failure = Failure(title: "This folder cannot be used.", message: Wording.explanation(of: error))
-        }
-    }
-
-    func useDevice() async {
-        guard session == nil, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        await library.sendUnsent()
-        let old = library
-        library = LibraryModel(folder.useDevice())
-        warnAboutUnsent(in: old)
-    }
-
-    func warnAboutUnsent(in old: LibraryModel) {
-        Task {
-            await old.refresh()
-            guard !old.unsent.isEmpty else { return }
-            failure = Failure(
-                title: "Some changes in “\(old.placeName)” are not synced yet.",
-                message: "They will sync when you choose this folder again."
-            )
-        }
-    }
-
     func pause() async {
         if let session, await session.finishWriting() {
             // Someone may continue on another device right away.
             await session.exchange()
         }
-        for task in closing.values {
-            await task.value
-        }
+        await finishClosing()
         library.location.pause()
     }
 
@@ -163,9 +129,26 @@ final class AppModel {
         // Nobody has reported what others have changed in the meantime.
         await session?.exchange()
         await library.refresh()
+        await findOtherLibraries()
     }
 
-    private func attempt(_ title: String, _ action: () async throws -> Void) async {
+    func library(at place: LibraryFolder.Place) -> LibraryModel {
+        if let known = libraries.first(where: { $0.place.kind == place.kind && $0.place.url == place.url }) {
+            return known
+        }
+        let new = LibraryModel(place, in: folder)
+        libraries.append(new)
+        return new
+    }
+
+    /// A notebook that still exchanges its last changes has to be finished before anything is moved.
+    func finishClosing() async {
+        for task in closing.values {
+            await task.value
+        }
+    }
+
+    func attempt(_ title: String, _ action: () async throws -> Void) async {
         do {
             try await action()
         } catch {

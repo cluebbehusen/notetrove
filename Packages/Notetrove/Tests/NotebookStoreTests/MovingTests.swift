@@ -100,6 +100,20 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(try PrivateCopies(url: test.url.appending(path: "Private")).records().isEmpty)
     }
 
+    @Test func canGoToAnotherFolder() async throws {
+        let opened = try await createMechanics()
+        try await write(left, in: opened)
+        await library.close(opened)
+        let other = target()
+        let moved = try await library.move(mechanics, to: other, in: "School/Year 1")
+        #expect(moved == NotebookReference(title: "Mechanics", folder: "School/Year 1"))
+        #expect(try await cloud.files(of: moved).strokeIDs.count == 1)
+        #expect(try await notebooks(in: location).isEmpty)
+        let top = try await other.move(moved, to: library, in: "")
+        #expect(top == NotebookReference(title: "Mechanics"))
+        #expect(try await location.files(of: top).strokeIDs.count == 1)
+    }
+
     @Test func anotherNotebookWithTheSameNameIsNotTouched() async throws {
         await library.close(try await createMechanics())
         try await cloud.addFolder("Physics")

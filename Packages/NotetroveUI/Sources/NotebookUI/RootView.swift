@@ -54,12 +54,6 @@ private struct MainView: View {
         } message: { failure in
             Text(failure.message)
         }
-        .alert("Keep your notebooks in iCloud Drive?", isPresented: isOfferingCloud) {
-            Button("Move to iCloud Drive") { Task { await app.useCloud(movingNotebooks: true) } }
-            Button("Keep on This iPad", role: .cancel) { app.keepOnDevice() }
-        } message: {
-            Text("They will sync with your other devices.")
-        }
         .task { await app.finishMoving() }
         .task {
             for await _ in NotificationCenter.default.notifications(named: .NSUbiquityIdentityDidChange) {
@@ -76,10 +70,6 @@ private struct MainView: View {
     }
 
     /// Nothing else can appear before someone has closed the tutorial.
-    private var isOfferingCloud: Binding<Bool> {
-        Binding(get: { app.isOfferingCloud && app.settings.hasSeenTutorial }, set: { app.isOfferingCloud = $0 })
-    }
-
     private var hasFailure: Binding<Bool> {
         Binding(get: { app.failure != nil && app.settings.hasSeenTutorial }, set: { if !$0 { app.failure = nil } })
     }

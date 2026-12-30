@@ -9,6 +9,8 @@ struct NotebookGrid: View {
     let addFolder: (String) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isAddingNotebook = false
+    /// Whether the library already had a folder when someone began to add a notebook.
+    @State private var isInExistingLibrary = false
     @State private var renamed: NotebookReference?
     @State private var newTitle = ""
     @State private var deleted: NotebookReference?
@@ -43,10 +45,33 @@ struct NotebookGrid: View {
         }
         .background(Theme.desk)
         .navigationTitle(title)
-        .toolbar { toolbar }
-        .refreshable { await library.refresh() }
+        .toolbar {
+            // Nothing new should be outside of a library.
+            if section != .loose { toolbar }
+        }
+        .refreshable {
+            await library.refresh()
+            await app.findOtherLibraries()
+        }
+        .onChange(of: isAddingNotebook) {
+            guard isAddingNotebook else { return }
+            isInExistingLibrary = library.isAdded
+            library.keep()
+        }
+        .onChange(of: library.root) {
+            // Another device has renamed or deleted the library in which the notebook should be.
+            if isInExistingLibrary { isAddingNotebook = false }
+        }
+        .onChange(of: ObjectIdentifier(library)) {
+            // What these are about is in the other place.
+            isAddingNotebook = false
+            (renamed, deleted) = (nil, nil)
+        }
         .sheet(isPresented: $isAddingNotebook) {
             NewNotebookView(folder: folder, paper: app.settings.newPaper) { request in
+                var request = request
+                // The first libraries can have arrived in the meantime, and then it goes into the one that is shown.
+                request.folder = folder
                 app.settings.newPaper = request.paper
                 Task { await app.create(request) }
             }
@@ -77,14 +102,15 @@ struct NotebookGrid: View {
     private var title: String {
         switch section {
         case .recents: "Recents"
-        case .folder(""): library.placeName
+        case .all: "All Notebooks"
         case .folder(let folder): FolderPath.name(of: folder)
+        case .loose: "Not in a Library"
         }
     }
 
     /// Where a new notebook goes.
     private var folder: String {
-        if case .folder(let folder) = section { folder } else { "" }
+        if case .folder(let folder) = section { folder } else { library.root }
     }
 
     private var toolbar: some ToolbarContent {
@@ -106,13 +132,23 @@ struct NotebookGrid: View {
             renamed = reference
         }
         Menu("Move to", systemImage: "folder") {
-            ForEach([""] + library.folders, id: \.self) { folder in
-                Button(folder.isEmpty ? library.placeName : folder) {
+            ForEach([library.root] + library.folders, id: \.self) { folder in
+                Button(library.label(for: folder)) {
                     perform("“\(reference.title)” could not be moved.") {
                         try await $0.move(reference, to: folder)
                     }
                 }
                 .disabled(folder == reference.folder)
+            }
+            ForEach(LibrarySwitcher.places, id: \.self) { place in
+                let choices = app.libraries(in: place).filter { $0 != app.shownLibrary }
+                if !choices.isEmpty {
+                    Section(place?.title ?? "Other Folders") {
+                        ForEach(choices, id: \.self) { choice in
+                            Button(choice.name) { Task { await app.move(reference, to: choice) } }
+                        }
+                    }
+                }
             }
         }
         Button("Delete", systemImage: "trash", role: .destructive) { deleted = reference }
