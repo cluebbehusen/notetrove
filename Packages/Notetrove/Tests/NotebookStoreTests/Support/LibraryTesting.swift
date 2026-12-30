@@ -16,7 +16,7 @@ extension LibraryTesting {
         let test = try TestFolder()
         let root = test.url.appending(path: "Library")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let location = FolderLocation(root)
+        let location = test.location(at: root)
         return (test, location, Library(location, privateCopies: test.url.appending(path: "Private")))
     }
 

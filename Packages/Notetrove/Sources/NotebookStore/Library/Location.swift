@@ -22,6 +22,11 @@ public struct NotebookReference: Hashable, Sendable, Codable {
     public var folder: String {
         path.split(separator: "/").dropLast().joined(separator: "/")
     }
+
+    /// Whether it is somewhere in a folder, also in one of the folders in there.
+    public func isInside(_ folder: String) -> Bool {
+        folder.isEmpty || path.hasPrefix(folder + "/")
+    }
 }
 
 public enum LibraryItem: Hashable, Sendable {
@@ -44,6 +49,10 @@ public protocol Location: Sendable {
     func move(_ notebook: NotebookReference, to target: NotebookReference) async throws(FileError)
     /// Puts the notebook where the person can still get it back, if there is such a place.
     func remove(_ notebook: NotebookReference) async throws(FileError)
+    /// Renames or moves a folder with everything in it. Fails if there is something at the target already.
+    func moveFolder(_ path: String, to target: String) async throws(FileError)
+    /// The same as for a notebook, with everything in the folder. Without a trash, only an empty folder is deleted.
+    func removeFolder(_ path: String) async throws(FileError)
 
     /// Notebooks or folders that others may have changed. `nil` stands for anything.
     var changes: AsyncStream<NotebookReference?> { get }

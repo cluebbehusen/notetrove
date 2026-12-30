@@ -49,6 +49,10 @@ struct FailingLocation: Location {
         try await location.move(notebook, to: target)
     }
     var changes: AsyncStream<NotebookReference?> { location.changes }
+    func moveFolder(_ path: String, to target: String) async throws(FileError) {
+        try await location.moveFolder(path, to: target)
+    }
+    func removeFolder(_ path: String) async throws(FileError) { try await location.removeFolder(path) }
     func resume() { location.resume() }
     func pause() { location.pause() }
 }

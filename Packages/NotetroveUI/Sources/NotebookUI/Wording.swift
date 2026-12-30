@@ -33,6 +33,7 @@ nonisolated enum Wording {
         case .notDownloaded: "It is still downloading."
         case .tooLarge: "It is too large."
         case .diskFull: "This iPad is full."
+        case .notEmpty: "Please empty it first."
         case .changed, .failed: unknown
         }
     }

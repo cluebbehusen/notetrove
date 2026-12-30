@@ -65,10 +65,13 @@ public actor Library {
         }
     }
 
+    /// Also `true` if the folder itself was deleted, as long as the library can be read.
     private func canBeListed(_ folder: String) async -> Bool {
         do {
             _ = try await location.items(in: folder)
             return true
+        } catch .notFound where !folder.isEmpty {
+            return await canBeListed(folder.split(separator: "/").dropLast().joined(separator: "/"))
         } catch {
             return false
         }
@@ -212,20 +215,54 @@ public actor Library {
         }
     }
 
-    /// Deletes a notebook. The private copy goes too, so that a new notebook with this name doesn't get its edits.
+    /// Deletes a notebook. Nothing is deleted if edits can't be sent before.
     public func remove(_ reference: NotebookReference) async throws {
-        let copy = try copies.records().first { $0.record.place == reference }
-        if let copy, copies.hasUnsentChanges(in: copy.folder) {
-            // The person can still get it back from the trash, and then it has to be complete.
-            let notebook = try await openCopy(copy.folder, copy.record)
-            defer { close(notebook) }
-            _ = try await exchange(notebook)
-            guard !copies.hasUnsentChanges(in: copy.folder) else { throw StoreError.changesNotSent }
+        try await remove(copies.records().filter { $0.record.place == reference }) {
+            try await location.remove(reference)
         }
-        try await location.remove(reference)
-        if let folder = copy?.folder {
+    }
+
+    /// Deletes something together with the private copies of the notebooks in it.
+    ///
+    /// The person can still get everything back from the trash, and then it has to be complete. If a page is damaged there,
+    /// the private copy can have the only readable version, so it stays until the cleanup.
+    func remove(_ known: [(folder: URL, record: PrivateCopyRecord)], _ delete: () async throws -> Void) async throws {
+        var unneeded: [URL] = []
+        for (folder, record) in known where await isAtPlace(record) {
+            let isComplete = await isInLibrary(folder, record)
+            try await sendChanges(in: folder, record)
+            if isComplete {
+                unneeded.append(folder)
+            } else if var record = try copies.records().first(where: { $0.folder == folder })?.record {
+                // The cleanup counts from now on.
+                record.lastOpened = Date()
+                try copies.write(record, in: folder)
+            }
+        }
+        try await delete()
+        for folder in unneeded {
             open[folder] = nil
             try copies.remove(folder)
+        }
+    }
+
+    private func sendChanges(in folder: URL, _ record: PrivateCopyRecord) async throws {
+        guard copies.hasUnsentChanges(in: folder) else { return }
+        let notebook = try await openCopy(folder, record)
+        defer { close(notebook) }
+        _ = try await exchange(notebook)
+        guard !copies.hasUnsentChanges(in: folder) else { throw StoreError.changesNotSent }
+    }
+
+    /// Whether the notebook of a private copy is still where it was. Another one can have its name now.
+    private func isAtPlace(_ record: PrivateCopyRecord) async -> Bool {
+        guard await location.exists(record.place) else { return false }
+        do {
+            let id = try await id(of: location.files(of: record.place))
+            return id.description == record.notebook || record.wasRenamed(to: id)
+        } catch {
+            // It can't be read at the moment, so it has to be taken for the same one.
+            return true
         }
     }
 
