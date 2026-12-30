@@ -55,11 +55,10 @@ import Testing
         _ = try await library.addFolder("Physics", in: "")
         _ = try await library.addFolder("Labs", in: "Physics")
         await createNotebook("Pendulum", in: "Physics/Labs")
-        var section: LibraryModel.Section? = .folder("Physics/Labs")
+        library.section = .folder("Physics/Labs")
 
-        let new = await app.renameFolder("Physics", to: "Science")
-        section.follow("Physics", to: new)
-        #expect(section == .folder("Science/Labs"))
+        #expect(await app.renameFolder("Physics", to: "Science") == "Science")
+        #expect(library.section == .folder("Science/Labs"))
         #expect(library.notebookCount(in: "Science") == 1)
         #expect(library.entries(in: .folder("Science/Labs")).map(\.reference.title) == ["Pendulum"])
         #expect(try await library.renameFolder("Science", to: "science") == "science")
@@ -70,9 +69,9 @@ import Testing
         _ = try await library.addFolder("Physics", in: "")
         #expect(try await library.renameFolder("Physics", to: "Physics") == "Physics")
         #expect(try await library.renameFolder("Physics", to: "/") == "-")
-        var section: LibraryModel.Section? = .recents
-        section.follow("Physics", to: "Science")
-        #expect(section == .recents)
+        library.section = .recents
+        #expect(await app.renameFolder("-", to: "Science") == "Science")
+        #expect(library.section == .recents)
     }
 
     /// A temporary folder has no trash. A UI test deletes a folder in a place that has one.
@@ -83,7 +82,9 @@ import Testing
         #expect(await !app.deleteFolder("Physics"))
         #expect(app.failure?.message == "Please empty it first.")
         #expect(library.notebookCount(in: "Physics") == 1)
+        library.section = .folder("Empty")
         #expect(await app.deleteFolder("Empty"))
+        #expect(library.section == .all)
         #expect(library.folders == ["Physics"])
     }
 

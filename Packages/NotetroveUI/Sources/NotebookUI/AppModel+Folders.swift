@@ -1,11 +1,13 @@
 /// Changing what is in the library. What doesn't work is reported in `failure`.
 extension AppModel {
     /// Returns the path of the new folder.
+    @discardableResult
     func addFolder(_ name: String, in parent: String) async -> String? {
         await change("The folder could not be added.") { try await $0.addFolder(name, in: parent) } ?? nil
     }
 
     /// Returns the new path, or `nil` if the folder still has the old one.
+    @discardableResult
     func renameFolder(_ path: String, to name: String) async -> String? {
         await change("“\(FolderPath.name(of: path))” could not be renamed.") {
             try await $0.renameFolder(path, to: name)
@@ -13,6 +15,7 @@ extension AppModel {
     }
 
     /// Returns the new path, or `nil` if the folder still has the old one.
+    @discardableResult
     func moveFolder(_ path: String, to parent: String) async -> String? {
         await change("“\(FolderPath.name(of: path))” could not be moved.") {
             try await $0.moveFolder(path, to: parent)
@@ -20,6 +23,7 @@ extension AppModel {
     }
 
     /// Returns whether the folder is gone.
+    @discardableResult
     func deleteFolder(_ path: String) async -> Bool {
         await change("“\(FolderPath.name(of: path))” could not be deleted.") {
             try await $0.deleteFolder(path)
@@ -34,9 +38,7 @@ extension AppModel {
         guard session == nil, !isBusy else { return nil }
         isBusy = true
         defer { isBusy = false }
-        for task in closing.values {
-            await task.value
-        }
+        await finishClosing()
         do {
             return try await action(library)
         } catch {

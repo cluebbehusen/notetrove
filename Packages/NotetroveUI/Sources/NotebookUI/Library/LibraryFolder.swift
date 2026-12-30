@@ -1,13 +1,16 @@
 import Foundation
 import NotebookStore
 
-/// Remembers which folder holds the library.
+/// Remembers in which place the library is, and which one was shown there.
+///
+/// A place holds libraries, and each of its folders is one. A folder that someone has chosen is a single library.
 final class LibraryFolder {
     private static let currentKey = "currentLibrary"
     private static let librariesKey = "libraries"
-    private static let movingKey = "movesNotebooksToCloud"
+    private static let movingKey = "libraryMovingToCloud"
+    private static let shownKey = "shownLibraries"
     private static let longestSearch = Duration.seconds(10)
-    /// The names of the two libraries that the app has by itself, for the choice and for their private copies.
+    /// The names of the two places that the app has by itself, for the choice and for their private copies.
     private static let cloudName = "iCloud Drive"
     private static let deviceName = "On My iPad"
 
@@ -18,15 +21,29 @@ final class LibraryFolder {
         let name: String
     }
 
-    enum Kind {
-        case cloud, device, chosen
+    enum Kind: Hashable {
+        case cloud, device
+        /// Has the name of the folder with its private copies.
+        case chosen(String)
+
+        var isChosen: Bool { if case .chosen = self { true } else { false } }
+    }
+
+    private struct Move: Codable {
+        let account: Data
+        let library: String
     }
 
     struct Place {
         let url: URL
         let kind: Kind
-        /// Private copies belong to a library. The same notebook can be in two of them.
+        /// Private copies belong to a place. The same notebook can be in two of them.
         let privateCopies: URL
+
+        /// The app remembers the place under this name.
+        var name: String { privateCopies.lastPathComponent }
+        /// Whether each folder in it is a library.
+        var holdsLibraries: Bool { !kind.isChosen }
     }
 
     let cloud: CloudFolder
@@ -34,7 +51,8 @@ final class LibraryFolder {
     /// The folder of the app itself, which the Files app shows under On My iPad.
     private let deviceFolder: URL
     private let privateCopies: URL
-    private var accessed: URL?
+    /// The chosen folders that the app may use at the moment. Several can be in use while notebooks are moved.
+    private var accessed: [Kind: URL] = [:]
     private(set) var failure: AppModel.Failure?
 
     init(
@@ -93,32 +111,95 @@ final class LibraryFolder {
         }
     }
 
-    /// Whether someone has asked to move the notebooks on this iPad, and not all of them have been tried yet. The app can
-    /// have been ended in the middle. With another iCloud account, it doesn't go on by itself.
-    var isMovingToCloud: Bool {
-        get { store.data(forKey: Self.movingKey).map { $0 == cloud.account() } ?? false }
-        set { store.set(newValue ? cloud.account() : nil, forKey: Self.movingKey) }
+    /// The library on this iPad that someone has asked to move, until every notebook in it has been tried. The app can have
+    /// been ended in the middle. With another iCloud account, it doesn't go on by itself.
+    var movingToCloud: String? {
+        get {
+            guard let move: Move = stored(Self.movingKey), move.account == cloud.account() else { return nil }
+            return move.library
+        }
+        set {
+            guard let newValue, let account = cloud.account() else { return store.removeObject(forKey: Self.movingKey) }
+            save(Move(account: account, library: newValue), as: Self.movingKey)
+        }
     }
 
-    /// Whether nobody has decided yet, although there are notebooks that could be in iCloud Drive.
-    func canOfferCloud() async -> Bool {
-        guard store.string(forKey: Self.currentKey) == nil, cloud.isAvailable else { return false }
-        return await notebooksOnDevice() ?? 0 > 0
+    // MARK: Libraries in a place
+
+    /// The library that someone has used last in a place. It may be gone.
+    func shownLibrary(in place: Place) -> String? {
+        let shown: [String: String]? = stored(Self.shownKey)
+        return shown?[place.name]
+    }
+
+    func remember(_ library: String, in place: Place) {
+        var shown: [String: String] = stored(Self.shownKey) ?? [:]
+        shown[place.name] = library
+        save(shown, as: Self.shownKey)
+    }
+
+    /// The names of the libraries in a place, `nil` if it can't be read at the moment.
+    func libraries(in kind: Kind) async -> [String]? {
+        guard let place = await place(kind) else { return nil }
+        do {
+            let items = try await FolderLocation(place.url).items(in: "")
+            let names = items.compactMap { if case .folder(let path) = $0 { path } else { nil } }
+            // Notebooks outside of a library could not be reached otherwise.
+            return names.isEmpty && !items.isEmpty ? [LibraryModel.firstName] : names
+        } catch {
+            return nil
+        }
+    }
+
+    /// The folders that someone has opened at some time and that can still be found.
+    var chosenFolders: [(kind: Kind, name: String)] {
+        libraries.compactMap { library in
+            do {
+                return (.chosen(library.name), try Self.resolve(library.bookmark).lastPathComponent)
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    /// `nil` if the place can't be found at the moment.
+    func place(_ kind: Kind) async -> Place? {
+        switch kind {
+        case .cloud: return await cloudPlace()
+        case .device: return devicePlace
+        case .chosen(let name):
+            do {
+                return try open(name)
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    /// Counts hidden files, too. `nil` if a folder can't be read, because there could be files in it.
+    func filesOnDevice(in library: String) async -> Int? {
+        await Self.count(in: deviceFolder.appending(path: library), options: []) { !$0.hasDirectoryPath }
     }
 
     /// `nil` if a folder can't be read, because there could be notebooks in it.
     func notebooksOnDevice() async -> Int? {
-        await Self.countNotebooks(in: deviceFolder)
+        // The trash is a hidden folder.
+        await Self.count(in: deviceFolder, options: .skipsHiddenFiles) {
+            $0.pathExtension == NotebookReference.fileExtension
+        }
     }
 
     @concurrent
-    private static func countNotebooks(in folder: URL) async -> Int? {
+    private static func count(
+        in folder: URL,
+        options: FileManager.DirectoryEnumerationOptions,
+        _ isCounted: @Sendable (URL) -> Bool
+    ) async -> Int? {
         var isComplete = true
-        // The trash is a hidden folder.
         let files = FileManager.default.enumerator(
             at: folder,
             includingPropertiesForKeys: nil,
-            options: .skipsHiddenFiles
+            options: options
         ) { _, _ in
             isComplete = false
             return false
@@ -126,7 +207,7 @@ final class LibraryFolder {
         guard let files else { return nil }
         var count = 0
         while let url = files.nextObject() as? URL {
-            guard url.pathExtension == NotebookReference.fileExtension else { continue }
+            guard isCounted(url) else { continue }
             count += 1
             files.skipDescendants()
         }
@@ -135,39 +216,22 @@ final class LibraryFolder {
 
     // MARK: Choosing
 
-    /// `nil` if iCloud Drive can't be reached.
-    func useCloud() async -> Place? {
-        guard let place = await cloudPlace() else { return nil }
-        stopAccessing()
-        store.set(Self.cloudName, forKey: Self.currentKey)
-        return place
-    }
-
-    func useDevice() -> Place {
-        stopAccessing()
-        store.set(Self.deviceName, forKey: Self.currentKey)
-        return devicePlace
+    /// Shows this place from now on, also after a new start.
+    func use(_ place: Place) {
+        store.set(place.name, forKey: Self.currentKey)
     }
 
     func choose(_ url: URL) throws -> Place {
         let place = try access(url, name: knownName(of: url) ?? UUID().uuidString)
-        try remember(place)
+        use(place)
         return place
-    }
-
-    private func stopAccessing() {
-        accessed?.stopAccessingSecurityScopedResource()
-        accessed = nil
     }
 
     // MARK: Chosen folders
 
     private func chosenPlace(_ name: String) -> Place {
         do {
-            guard let known = libraries.first(where: { $0.name == name }) else { throw CocoaError(.fileNoSuchFile) }
-            let place = try access(Self.resolve(known.bookmark), name: name)
-            try remember(place)
-            return place
+            return try open(name)
         } catch {
             // The choice stays stored, because the folder may be back the next time.
             failure = AppModel.Failure(
@@ -178,28 +242,28 @@ final class LibraryFolder {
         }
     }
 
-    private func access(_ url: URL, name: String) throws -> Place {
-        guard url.startAccessingSecurityScopedResource() else { throw CocoaError(.fileReadNoPermission) }
-        accessed?.stopAccessingSecurityScopedResource()
-        accessed = url
-        return place(url, .chosen, name: name)
+    /// Finds a folder that was chosen before.
+    private func open(_ name: String) throws -> Place {
+        guard let known = libraries.first(where: { $0.name == name }) else { throw CocoaError(.fileNoSuchFile) }
+        return try access(Self.resolve(known.bookmark), name: name)
     }
 
-    private var libraries: [KnownLibrary] {
-        guard let data = store.data(forKey: Self.librariesKey) else { return [] }
-        do {
-            return try JSONDecoder().decode([KnownLibrary].self, from: data)
-        } catch {
-            return []
-        }
+    private func access(_ url: URL, name: String) throws -> Place {
+        let place = place(url, .chosen(name), name: name)
+        guard accessed[place.kind] != url else { return place }
+        guard url.startAccessingSecurityScopedResource() else { throw CocoaError(.fileReadNoPermission) }
+        accessed[place.kind]?.stopAccessingSecurityScopedResource()
+        accessed[place.kind] = url
+        try remember(place)
+        return place
     }
+
+    private var libraries: [KnownLibrary] { stored(Self.librariesKey) ?? [] }
 
     private func remember(_ place: Place) throws {
-        let name = place.privateCopies.lastPathComponent
-        let new = KnownLibrary(bookmark: try place.url.bookmarkData(), name: name)
-        let others = libraries.filter { $0.name != name }
-        store.set(try JSONEncoder().encode(others + [new]), forKey: Self.librariesKey)
-        store.set(name, forKey: Self.currentKey)
+        let new = KnownLibrary(bookmark: try place.url.bookmarkData(), name: place.name)
+        let others = libraries.filter { $0.name != place.name }
+        save(others + [new], as: Self.librariesKey)
     }
 
     private func knownName(of url: URL) -> String? {
@@ -217,5 +281,24 @@ final class LibraryFolder {
     private static func resolve(_ bookmark: Data) throws -> URL {
         var isStale = false
         return try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
+    }
+
+    // MARK: Storing
+
+    private func stored<Value: Decodable>(_ key: String) -> Value? {
+        guard let data = store.data(forKey: key) else { return nil }
+        do {
+            return try JSONDecoder().decode(Value.self, from: data)
+        } catch {
+            return nil
+        }
+    }
+
+    private func save(_ value: some Encodable, as key: String) {
+        do {
+            store.set(try JSONEncoder().encode(value), forKey: key)
+        } catch {
+            assertionFailure("texts and data can always be written: \(error)")
+        }
     }
 }

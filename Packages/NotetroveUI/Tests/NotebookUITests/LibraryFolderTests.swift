@@ -32,11 +32,11 @@ import Testing
     @Test func theAppFolderIsUsedUntilAnotherIsChosen() async throws {
         #expect(await library.current().kind == .device)
         let chosen = try library.choose(folder.appending(path: "Notes"))
-        #expect(chosen.kind == .chosen)
+        #expect(chosen.kind.isChosen)
         let next = await library.current()
-        #expect(next.kind == .chosen)
+        #expect(next.kind.isChosen)
         #expect(next.privateCopies == chosen.privateCopies)
-        #expect(library.useDevice().kind == .device)
+        library.use(library.devicePlace)
         #expect(await library.current().kind == .device)
     }
 
@@ -48,7 +48,7 @@ import Testing
         let renamed = await library.current()
         #expect(renamed.url.lastPathComponent == "Writing")
         #expect(renamed.privateCopies == chosen.privateCopies)
-        _ = library.useDevice()
+        library.use(library.devicePlace)
         #expect(try library.choose(renamed.url).privateCopies == chosen.privateCopies)
     }
 
@@ -69,7 +69,7 @@ import Testing
         let folders = library
         let one = try folders.choose(folder.appending(path: "Notes"))
         let two = try folders.choose(other)
-        #expect(Set([one.privateCopies, two.privateCopies, folders.useDevice().privateCopies]).count == 3)
+        #expect(Set([one.privateCopies, two.privateCopies, folders.devicePlace.privateCopies]).count == 3)
     }
 
     @Test func aLibraryThatIsGoneIsReportedAndNotForgotten() async throws {
@@ -79,6 +79,6 @@ import Testing
         #expect(await folders.current().kind == .device)
         #expect(folders.failure != nil)
         try FileManager.default.createDirectory(at: folder.appending(path: "Notes"), withIntermediateDirectories: true)
-        #expect(await library.current().kind == .chosen)
+        #expect(await library.current().kind.isChosen)
     }
 }

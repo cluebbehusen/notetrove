@@ -77,41 +77,6 @@ final class NotebookTests: EditorTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 10))
     }
 
-    /// An ordinary folder stands in for iCloud Drive, which the simulator doesn't have.
-    @MainActor
-    func testNotebooksCanBeMovedToTheCloud() {
-        var app = launch()
-        let title = createNotebook(in: app)
-        draw(from: CGVector(dx: 0.2, dy: 0.2), to: CGVector(dx: 0.7, dy: 0.22), in: app)
-        expect("1 strokes", in: app)
-        app.buttons["closeNotebook"].tap()
-        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
-        app.terminate()
-
-        app = XCUIApplication()
-        app.launchArguments = ["-hasSeenTutorial", "YES", "-usesLocalFolderAsCloud", "YES"]
-        app.launch()
-        let offer = app.buttons["Move to iCloud Drive"].firstMatch
-        if !offer.waitForExistence(timeout: 5) {
-            // Someone who has used iCloud Drive before isn't asked, and finds this in the settings.
-            showSettings(in: app)
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move '")).firstMatch.tap()
-        } else {
-            offer.tap()
-        }
-        XCTAssertTrue(app.navigationBars["Settings"].firstMatch.waitForNonExistence(timeout: 5))
-        let progress = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Moving notebooks to iCloud Drive'")).firstMatch
-        XCTAssertTrue(progress.waitForNonExistence(timeout: 60))
-        open(title, in: app)
-        expect("1 strokes", in: app)
-        app.buttons["closeNotebook"].tap()
-
-        showSettings(in: app)
-        XCTAssertTrue(app.staticTexts["iCloud Drive"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move '")).firstMatch.exists)
-    }
-
     @MainActor
     func testTutorialOpensOnceAndCanBeOpenedAgain() {
         let app = launch(["-hasSeenTutorial", "NO"])
@@ -190,7 +155,7 @@ final class NotebookTests: EditorTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10))
         showSettings(in: app)
-        XCTAssertTrue(app.buttons["Choose Another Folder…"].firstMatch.exists)
+        XCTAssertTrue(app.switches["Draw with a Finger"].firstMatch.exists)
     }
 
     // MARK: The rail

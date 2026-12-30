@@ -63,6 +63,20 @@ class EditorTestCase: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
     }
 
+    /// Replaces what is in the text field of a dialog.
+    @MainActor
+    func enter(_ name: String, confirming button: String, in app: XCUIApplication) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let field = alert.textFields.firstMatch
+        field.tap()
+        if let old = field.value as? String, old != "Name" {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        }
+        field.typeText(name)
+        alert.buttons[button].tap()
+    }
+
     @MainActor
     func open(_ title: String, in app: XCUIApplication) {
         let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
