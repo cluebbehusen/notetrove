@@ -18,7 +18,7 @@ public struct InkPicture: Sendable {
     }
 
     /// The highlighter glows on dark paper. At full strength, writing on it would be hard to read.
-    private static let darkHighlightOpacity = 0.3
+    public static let darkHighlightOpacity = 0.3
 
     private let layers: [Layer]
 

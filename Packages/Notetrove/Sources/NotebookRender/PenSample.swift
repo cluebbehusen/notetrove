@@ -16,6 +16,8 @@ public enum PenSample {
         scale: CGFloat,
         isDark: Bool
     ) -> CGImage? {
+        // While someone moves a slider, most samples are out of date before it is their turn.
+        guard !Task.isCancelled else { return nil }
         let area = CGRect(origin: .zero, size: size)
         let stroke = PKStroke(
             ink: PKInk(ink.pencilKitType, color: color.platformColor),

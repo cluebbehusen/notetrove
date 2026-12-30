@@ -14,14 +14,15 @@ struct PenSymbol: View {
         let isDark: Bool
     }
 
+    private static let buttonSize = CGSize(width: 32, height: 26)
     private static let mostKnown = 200
     /// The palette opens at once, so what it shows can't be drawn only then.
     private static var known: [Sample: CGImage] = [:]
 
     let preset: Preset
     let isDark: Bool
-    var size = CGSize(width: 32, height: 26)
-    var zoom = 1.0
+    /// Where the pen is set up, the stroke is larger and looks exactly as on a page.
+    var previewSize: CGSize?
     @State private var image: CGImage?
     @Environment(\.displayScale) private var displayScale
 
@@ -30,17 +31,28 @@ struct PenSymbol: View {
             // The last image stays until the new one is there.
             if let image = Self.known[sample] ?? image {
                 Image(decorative: image, scale: displayScale)
+                    .resizable()
+                    .opacity(opacity)
             }
         }
         .frame(width: size.width, height: size.height)
         .task(id: sample) { await draw(sample) }
     }
 
+    private var size: CGSize { previewSize ?? Self.buttonSize }
+
+    /// A button stays bright, so that the color can be recognized.
+    private var opacity: Double {
+        previewSize != nil && isDark && preset.isHighlighter ? InkPicture.darkHighlightOpacity : 1
+    }
+
     private var sample: Sample {
-        Sample(
+        let width = preset.width * (previewSize == nil ? 1 : 2)
+        return Sample(
             ink: preset.inkType,
             color: preset.color,
-            width: min(preset.width * zoom, size.height * 0.8),
+            // In steps that nobody can see, so that moving a slider doesn't fill the memory.
+            width: min((width * 10).rounded() / 10, size.height * 0.8),
             size: size,
             scale: displayScale,
             isDark: isDark
@@ -61,9 +73,10 @@ struct PenSymbol: View {
             isDark: sample.isDark
         )
         guard let new, !Task.isCancelled else { return }
+        image = new
+        guard previewSize == nil else { return }
         if Self.known.count >= Self.mostKnown { Self.known = [:] }
         Self.known[sample] = new
-        image = new
     }
 
     /// Dark paper changes dark ink to light, and a swatch has to look like the ink.

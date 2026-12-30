@@ -31,7 +31,7 @@ private struct PenSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PenSymbol(preset: preset, isDark: colorScheme == .dark, size: CGSize(width: 260, height: 76), zoom: 2)
+            PenSymbol(preset: preset, isDark: colorScheme == .dark, previewSize: CGSize(width: 260, height: 76))
                 .frame(maxWidth: .infinity)
                 .background(Theme.paper, in: .rect(cornerRadius: 10))
                 .accessibilityHidden(true)
