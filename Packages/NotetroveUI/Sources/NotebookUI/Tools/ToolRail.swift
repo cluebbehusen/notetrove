@@ -1,6 +1,3 @@
-import NotebookFormat
-import NotebookRender
-import PencilKit
 import SwiftUI
 
 /// The side of the screen that the tools are on.
@@ -38,7 +35,7 @@ struct ToolRail: View {
         layout {
             ForEach(tools.presets) { preset in
                 button(for: .pen(preset.id)) {
-                    PresetSymbol(preset: preset, isDark: isDark)
+                    PenSymbol(preset: preset, isDark: isDark)
                 }
                 .accessibilityLabel(PenNames.name(of: preset))
             }
@@ -76,15 +73,6 @@ struct ToolRail: View {
             symbol()
                 .frame(width: 44, height: 44)
                 .background { if isActive { ActiveToolMark() } }
-                .overlay(alignment: settingsMark.alignment) {
-                    if isActive, tool != .lasso {
-                        // Says that a second tap opens the settings.
-                        Image(systemName: settingsMark.symbol)
-                            .font(.system(size: 6))
-                            .foregroundStyle(Theme.accent)
-                            .offset(settingsMark.offset)
-                    }
-                }
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -93,14 +81,6 @@ struct ToolRail: View {
             ToolSettings(tools: tools, tool: tool)
                 // The symbols of the rail have a fixed size, and text doesn't.
                 .font(.body)
-        }
-    }
-
-    private var settingsMark: (symbol: String, alignment: Alignment, offset: CGSize) {
-        switch edge {
-        case .left: ("arrowtriangle.right.fill", .trailing, CGSize(width: 3, height: 0))
-        case .right: ("arrowtriangle.left.fill", .leading, CGSize(width: -3, height: 0))
-        case .bottom: ("arrowtriangle.up.fill", .top, CGSize(width: 0, height: -3))
         }
     }
 
@@ -114,46 +94,5 @@ struct ToolRail: View {
 
     private func isOpen(_ tool: Tool) -> Binding<Bool> {
         Binding(get: { openSettings == tool }, set: { if !$0 { openSettings = nil } })
-    }
-}
-
-/// A short stroke in the color and width of a pen.
-struct PresetSymbol: View {
-    let preset: Preset
-    let isDark: Bool
-
-    var body: some View {
-        if preset.isHighlighter {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(color)
-                .frame(width: 22, height: 9)
-        } else {
-            Wave()
-                .stroke(color, style: StrokeStyle(lineWidth: min(max(preset.width * 0.9, 1.4), 6), lineCap: .round))
-                .frame(width: 22, height: 9)
-        }
-    }
-
-    private var color: Color {
-        Self.color(preset.color, isDark: isDark)
-    }
-
-    /// Dark paper changes dark ink to light, and a swatch has to look like the ink.
-    static func color(_ rgba: UInt32, isDark: Bool) -> Color {
-        let stored = PageColor(rgba: rgba).platformColor
-        return Color(uiColor: isDark ? PKInkingTool.convertColor(stored, from: .light, to: .dark) : stored)
-    }
-
-    private struct Wave: Shape {
-        nonisolated func path(in rect: CGRect) -> Path {
-            Path { path in
-                path.move(to: CGPoint(x: rect.minX, y: rect.midY + rect.height * 0.2))
-                path.addCurve(
-                    to: CGPoint(x: rect.maxX, y: rect.midY - rect.height * 0.2),
-                    control1: CGPoint(x: rect.minX + rect.width * 0.35, y: rect.minY - rect.height * 0.7),
-                    control2: CGPoint(x: rect.minX + rect.width * 0.6, y: rect.maxY + rect.height * 0.7)
-                )
-            }
-        }
     }
 }

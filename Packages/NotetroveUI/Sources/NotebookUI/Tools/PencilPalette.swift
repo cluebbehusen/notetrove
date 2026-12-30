@@ -29,7 +29,7 @@ struct PencilPalette: View {
                 item(index, PenNames.name(of: preset), isActive: tools.preset == preset) {
                     choose(.pen(preset.id))
                 } symbol: {
-                    PresetSymbol(preset: preset, isDark: isDark)
+                    PenSymbol(preset: preset, isDark: isDark)
                 }
             }
             item(tools.presets.count, "Eraser", isActive: tools.tool == .eraser) {

@@ -31,19 +31,18 @@ private struct PenSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PresetSymbol(preset: preset, isDark: colorScheme == .dark)
-                .scaleEffect(4)
-                .frame(maxWidth: .infinity, minHeight: 76)
+            PenSymbol(preset: preset, isDark: colorScheme == .dark, size: CGSize(width: 260, height: 76), zoom: 2)
+                .frame(maxWidth: .infinity)
                 .background(Theme.paper, in: .rect(cornerRadius: 10))
                 .accessibilityHidden(true)
-            Picker("Ink", selection: $preset.ink) {
+            Picker("Ink", selection: ink) {
                 ForEach([Ink.pen, .fountain, .pencil, .marker], id: \.rawValue) { ink in
-                    Text(PenNames.name(of: ink)).tag(ink.rawValue)
+                    Text(PenNames.name(of: ink)).tag(ink)
                 }
             }
             .pickerStyle(.segmented)
             LabeledContent("Width") {
-                Slider(value: $preset.width, in: widths)
+                Slider(value: $preset.width, in: preset.widths)
                     .frame(maxWidth: 220)
                     .accessibilityValue("\(preset.width.formatted(.number.precision(.fractionLength(1)))) points")
             }
@@ -61,17 +60,10 @@ private struct PenSettings: View {
         }
         .padding(20)
         .frame(width: 320)
-        .onChange(of: preset.ink) { _, ink in
-            // A pen as wide as a marker is of no use, and the other way around.
-            preset.width = min(max(preset.width, widths.lowerBound), widths.upperBound)
-            if ink == Ink.marker.rawValue, !Self.highlightColors.contains(preset.color) {
-                preset.color = Self.highlightColors[0]
-            }
-        }
     }
 
-    private var widths: ClosedRange<Double> {
-        preset.isHighlighter ? 8...28 : 1...8
+    private var ink: Binding<Ink> {
+        Binding(get: { preset.inkType }, set: { preset.use($0) })
     }
 
     private var customColor: Binding<Color> {
@@ -91,7 +83,7 @@ struct ColorButton: View {
     var body: some View {
         Button(action: select) {
             Circle()
-                .fill(PresetSymbol.color(color, isDark: isDark))
+                .fill(PenSymbol.color(color, isDark: isDark))
                 .frame(width: 26, height: 26)
                 .padding(5)
                 .overlay {
