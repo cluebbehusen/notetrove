@@ -6,11 +6,18 @@ import PencilKit
 
 /// A pen as someone has set it up.
 struct Preset: Codable, Hashable, Identifiable {
+    private struct Style: Codable, Hashable {
+        let color: UInt32
+        let width: Double
+    }
+
     var id = UUID()
-    var ink: String
+    private(set) var ink: String
     var color: UInt32
     /// The width of the mark at average pressure, in points of the page.
     var width: Double
+    /// What the other inks were set to when this pen had them last.
+    private var otherStyles: [String: Style]?
 
     var isHighlighter: Bool { ink == Ink.marker.rawValue }
 
@@ -21,6 +28,32 @@ struct Preset: Codable, Hashable, Identifiable {
     }
 
     var inkType: Ink { Ink(rawValue: ink) ?? .pen }
+
+    /// Changes to another ink, with the color and the width that it had the last time.
+    mutating func use(_ new: Ink) {
+        guard new != inkType else { return }
+        let style = otherStyles?[new.rawValue] ?? firstStyle(for: new)
+        otherStyles = (otherStyles ?? [:]).merging([ink: Style(color: color, width: width)]) { $1 }
+        ink = new.rawValue
+        color = style.color
+        width = style.width
+    }
+
+    /// A pen keeps its color when it gets a new ink. Only highlighters have colors of their own.
+    private func firstStyle(for new: Ink) -> Style {
+        let usual = Self.usual.first { $0.inkType == new } ?? Self.usual[0]
+        return Style(color: isHighlighter || new == .marker ? usual.color : color, width: usual.width)
+    }
+
+    /// What can be chosen. PencilKit doesn't draw a pencil or a fountain pen any thinner.
+    var widths: ClosedRange<Double> {
+        switch inkType {
+        case .marker: 8...28
+        case .pencil: 2.4...10
+        case .fountain: 1.5...10
+        default: 1...8
+        }
+    }
 
     var pencilKitTool: PKInkingTool {
         PKInkingTool(inkType.pencilKitType, color: PageColor(rgba: color).platformColor, width: width)

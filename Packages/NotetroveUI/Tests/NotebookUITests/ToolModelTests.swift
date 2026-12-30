@@ -1,5 +1,6 @@
 import Foundation
 import NotebookFormat
+import PencilKit
 import Testing
 
 @testable import NotebookUI
@@ -21,12 +22,55 @@ import Testing
         let tools = ToolModel(store)
         #expect(tools.preset == tools.presets[0])
         tools.presets[1].width = 5
-        tools.presets[1].ink = Ink.pencil.rawValue
+        tools.presets[1].use(.pencil)
         tools.eraser = .partial
         let next = ToolModel(store)
         #expect(next.presets == tools.presets)
         #expect(next.presets[1].inkType == .pencil)
         #expect(next.eraser == .partial)
+    }
+
+    @Test func everyInkKeepsItsColorAndWidth() {
+        var pen = Preset(.pen, 0x2C62_B8FF, width: 3)
+        pen.use(.marker)
+        #expect(pen.color == 0xFFD5_4AFF)
+        #expect(pen.width == 16)
+        pen.color = 0x7CC9_F5FF
+        pen.width = 20
+        pen.use(.pen)
+        #expect(pen.color == 0x2C62_B8FF)
+        #expect(pen.width == 3)
+        pen.use(.marker)
+        #expect(pen.color == 0x7CC9_F5FF)
+        #expect(pen.width == 20)
+    }
+
+    @Test func aNewInkTakesOverTheColorOfAPen() {
+        var pen = Preset(.pen, 0xC23B_2CFF, width: 8)
+        pen.use(.pencil)
+        #expect(pen.color == 0xC23B_2CFF)
+        #expect(pen.width == 3)
+        var highlighter = Preset(.marker, 0xFFD5_4AFF, width: 16)
+        highlighter.use(.fountain)
+        #expect(highlighter.color == 0x1C22_30FF)
+    }
+
+    @Test(arguments: [Ink.pen, .fountain, .pencil, .marker])
+    func everyWidthThatCanBeChosenIsDrawn(_ ink: Ink) {
+        let widths = Preset(ink, 0, width: 1).widths
+        for width in [widths.lowerBound, widths.upperBound] {
+            #expect(abs(Preset(ink, 0, width: width).pencilKitTool.width - width) < 0.01)
+        }
+    }
+
+    @Test func penSettingsFromAnEarlierVersionAreKept() throws {
+        let id = UUID()
+        let stored = #"[{"id":"\#(id)","ink":"pencil","color":255,"width":4}]"#
+        store.set(Data(stored.utf8), forKey: "presets")
+        let pen = try #require(ToolModel(store).presets.first)
+        #expect(pen.id == id)
+        #expect(pen.inkType == .pencil)
+        #expect(pen.width == 4)
     }
 
     @Test(arguments: [Data(), Data("[]".utf8), Data("{}".utf8)])
