@@ -284,6 +284,8 @@ import Testing
         await exchange
         #expect(try two.ids().isEmpty)
         two.isPenDown = false
+        // On a busy computer, the pen can be down before the exchange has begun, and then the next one brings the page.
+        await two.exchange()
         while try two.ids().isEmpty {
             try await Task.sleep(for: .milliseconds(5))
         }
