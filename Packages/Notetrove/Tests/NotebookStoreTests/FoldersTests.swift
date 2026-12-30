@@ -171,10 +171,17 @@ private let left = stroke(10, x: 100, y: 100)
         #expect(try await library.copies.records().isEmpty)
     }
 
-    @Test func aMovedFolderIsNotReportedAsAFailure() async throws {
-        await library.close(try await createMechanics())
-        try test.put([1], "Private/Damaged/record.json")
-        try await library.moveFolder("Physics", to: "Science")
-        #expect(await location.exists(NotebookReference(title: "Mechanics", folder: "Science")))
+    /// The iPad can be full.
+    @Test func aFolderGoesBackIfAPrivateCopyCannotFollow() async throws {
+        let notebook = try await createMechanics()
+        try await location.addFolder("Physics/Labs")
+        let pendulum = NotebookReference(title: "Pendulum", folder: "Physics/Labs")
+        let other = try await library.create(TestSupport.notebook(3), as: pendulum)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: other.folder.path)
+        defer { chmod(other.folder.path, 0o700) }
+        await #expect(throws: (any Error).self) { try await library.moveFolder("Physics", to: "Science") }
+        #expect(try await location.items(in: "") == [.folder(path: "Physics")])
+        #expect(try await library.place(of: notebook) == mechanics)
+        #expect(try await library.place(of: other) == pendulum)
     }
 }

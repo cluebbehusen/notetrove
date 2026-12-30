@@ -1,6 +1,9 @@
 extension Library {
     /// Renames or moves a folder. The private copies of the notebooks in it follow.
+    ///
+    /// If one of them can't, the folder goes back. Edits that haven't been sent would be left behind otherwise.
     public func moveFolder(_ path: String, to target: String) async throws {
+        let known = try copies.records().filter { $0.record.place.isInside(path) }
         try await location.moveFolder(path, to: target)
         do {
             for (folder, var record) in try copies.records() where record.place.isInside(path) {
@@ -8,7 +11,11 @@ extension Library {
                 try copies.write(record, in: folder)
             }
         } catch {
-            // The folder has moved, so this isn't a failure. Opening a notebook finds its private copy by the id.
+            try await location.moveFolder(target, to: path)
+            for (folder, record) in known {
+                try copies.write(record, in: folder)
+            }
+            throw error
         }
     }
 
