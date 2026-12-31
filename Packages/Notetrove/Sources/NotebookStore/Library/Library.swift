@@ -12,7 +12,7 @@ public struct OpenNotebook: Sendable {
 /// What the library shows of a notebook without opening it.
 public struct NotebookPreview: Sendable {
     public let pageList: PageList
-    /// `nil` if the notebook has no pages.
+    /// `nil` if the notebook has no pages, or if the page isn't needed.
     public let firstPage: PageState?
 }
 
@@ -170,31 +170,42 @@ public actor Library {
     /// Reads the beginning of a notebook.
     ///
     /// Edits that haven't been sent are only in the private copy. Without any, the library is at least as new.
-    public func preview(of reference: NotebookReference) async throws -> NotebookPreview {
+    /// `needsPage` can say that the page list is enough.
+    public func preview(
+        of reference: NotebookReference,
+        needsPage: @Sendable (PageList) -> Bool = { _ in true }
+    ) async throws -> NotebookPreview {
         guard let folder = try copies.records().first(where: { $0.record.place == reference })?.folder else {
-            return try await sharedPreview(of: reference)
+            return try await sharedPreview(of: reference, needsPage)
         }
         if !copies.hasUnsentChanges(in: folder) {
             do {
-                return try await sharedPreview(of: reference)
+                return try await sharedPreview(of: reference, needsPage)
             } catch {
                 // The private copy can still be shown, for example without a connection.
             }
         }
         let copy = try open[folder]?.notebook.copy ?? PrivateCopy(at: folder)
         let list = await copy.pageList
-        guard let first = list.pages.first else { return NotebookPreview(pageList: list, firstPage: nil) }
+        guard needsPage(list), let first = list.pages.first else {
+            return NotebookPreview(pageList: list, firstPage: nil)
+        }
         return NotebookPreview(pageList: list, firstPage: await copy.page(first))
     }
 
-    private func sharedPreview(of reference: NotebookReference) async throws -> NotebookPreview {
+    private func sharedPreview(
+        of reference: NotebookReference,
+        _ needsPage: @Sendable (PageList) -> Bool
+    ) async throws -> NotebookPreview {
         let files = location.files(of: reference)
         let entries = try await files.list().filter { !$0.isConflictVersion }
         guard let entry = entries.first(where: { $0.name == "notebook.json" }) else {
             throw FileError.notFound("notebook.json")
         }
         let list = try DocumentFile.readPageList(try await files.read(entry))
-        guard let first = list.pages.first else { return NotebookPreview(pageList: list, firstPage: nil) }
+        guard needsPage(list), let first = list.pages.first else {
+            return NotebookPreview(pageList: list, firstPage: nil)
+        }
         let names = [true, false].map { FileName.path(of: first, isCompressed: $0) }
         guard let pageEntry = entries.first(where: { names.contains($0.name) }) else {
             return NotebookPreview(pageList: list, firstPage: .missing)
