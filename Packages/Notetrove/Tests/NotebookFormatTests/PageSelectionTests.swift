@@ -3,7 +3,7 @@ import TestSupport
 import Testing
 
 @Suite struct PageSelectionTests {
-    private let page = Page(
+    private let source = Page(
         id: .numbered(1),
         width: 100,
         height: 100,
@@ -17,7 +17,9 @@ import Testing
                 "strokes": [stroke(1, x: 0, y: 0), stroke(2, x: 0, y: 0)],
             ],
         ]
-    ).contents
+    )
+
+    private var page: PageContents { source.contents }
 
     private func parts(of contents: PageContents) -> ([ItemID], [UInt32]) {
         let strokes = contents.items.flatMap { item -> [UInt32] in
@@ -31,7 +33,14 @@ import Testing
         #expect(parts(of: page.keeping(selection)) == ([.numbered(1), .numbered(3)], [1]))
         #expect(parts(of: page.removing(selection)) == ([.numbered(2), .numbered(3)], [2]))
         #expect(page.removing(PageSelection()) == page)
+        let both = PageSelection(strokes: [StrokeID(value: 1), StrokeID(value: 2)], items: [.numbered(1)])
+        #expect(both.subtracting(selection) == PageSelection(strokes: [StrokeID(value: 2)]))
         #expect(PageSelection().isEmpty && !selection.isEmpty && !PageSelection(items: [.numbered(1)]).isEmpty)
+    }
+
+    @Test func aPageKnowsItsItemsAndStrokes() {
+        #expect(source.itemIDs == [.numbered(1), .numbered(2), .numbered(3)])
+        #expect(source.strokeIDs.map(\.value) == [1, 2])
     }
 
     @Test func anItemCanBeReadOnItsOwn() {

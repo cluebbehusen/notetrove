@@ -7,7 +7,7 @@ This describes how the app works today. The files themselves are described in [F
 | Module | Contents | Runs on |
 |---|---|---|
 | `NotebookFormat` | Pages, page lists, reading and writing files, clocks, and merging | iPad, Mac, Linux |
-| `NotebookGeometry` | Outlines of shapes and connectors, touching strokes, and selecting them with a lasso | iPad, Mac, Linux |
+| `NotebookGeometry` | Outlines of shapes and connectors, recognizing drawn shapes, and what a pen touches or a lasso encloses | iPad, Mac, Linux |
 | `NotebookStore` | Libraries, private copies, saving, and the exchange with a shared folder | iPad, Mac |
 | `NotebookRender` | Conversion to and from PencilKit, and pages as images | iPad, Mac |
 | `NotebookEditing` | An open notebook: changes, undo, and when to save | iPad, Mac |
@@ -25,7 +25,15 @@ The first five are in `Packages/Notetrove` and are tested on a Mac without a sim
 4. One second after the last change, the changed pages are saved into the private copy.
 5. The private copy is then exchanged with the library: when a notebook is opened or closed, when someone leaves the app, when the library reports a change, and every twelve seconds while something is waiting.
 
-Selected strokes can move to another page. Both pages change in one step or not at all, and the page that gets the strokes is written first. If the app is stopped in between, they are on both pages.
+## Shapes
+
+A shape is an item on the page like an ink layer, and changes in the same way (`ItemChange`). New shapes go directly below the first ink layer, so writing is always on top of them.
+
+When the pen rests at the end of a stroke, `SketchController` asks `ShapeSketch` what was drawn. If it is a shape, PencilKit has to give up the stroke, and a preview follows the pen until it is lifted. Then the stroke and the shape are added in two steps, so undo leads back to the stroke. PencilKit doesn't hand out unfinished strokes. This one is made from the positions of the pen and has the same width everywhere.
+
+`SelectionController` knows what is selected. The pen reaches it through the lasso, and a finger through `PageGestures`. What lies completely inside of a selected shape moves with it. This is decided when the shape is selected, and nothing about it is stored.
+
+A selection can move to another page. Both pages change in one step or not at all, and the page that gets the strokes and shapes is written first. If the app is stopped in between, they are on both pages.
 
 ## Where the libraries are
 

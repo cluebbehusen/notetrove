@@ -5,9 +5,9 @@ import Testing
 
 @testable import NotebookEditing
 
-/// Moving strokes from one page to another.
+/// Moving a selection from one page to another.
 @MainActor
-@Suite struct InkTransferTests {
+@Suite struct PageTransferTests {
     private let setting: Setting
 
     init() throws {
@@ -30,9 +30,16 @@ import Testing
         from source: PageID,
         to target: PageID,
         in session: NotebookSession
-    ) throws -> InkTransfer {
+    ) throws -> PageTransfer {
         let pages = try [source, target].map { try #require(session.pages[$0]?.loaded) }
-        return try #require(InkTransfer(of: Set(ids.map(StrokeID.init)), from: pages[0], to: pages[1]) { $0 })
+        return try #require(
+            PageTransfer(
+                of: PageSelection(strokes: Set(ids.map(StrokeID.init))),
+                from: pages[0],
+                to: pages[1],
+                place: .identity
+            )
+        )
     }
 
     @Test func isOneStepOnBothPages() async throws {
@@ -41,7 +48,8 @@ import Testing
         #expect(session.perform(transfer.change))
         #expect(try session.ids(on: first) == [2])
         #expect(try session.ids(on: second) == [1, 3])
-        #expect(transfer.strokes == [StrokeID(value: 1), StrokeID(value: 3)])
+        let moved = PageSelection(strokes: [StrokeID(value: 1), StrokeID(value: 3)])
+        #expect(transfer.arrived(moved) == moved)
 
         #expect(await session.undo() == first)
         #expect(try session.ids(on: first) == [1, 2, 3])
@@ -95,7 +103,7 @@ import Testing
         let ids = try session.ids(on: first)
         #expect(ids.count == 1)
         #expect(ids != [1])
-        #expect(Set(ids.map(StrokeID.init)) == back.strokes)
+        #expect(Set(ids.map(StrokeID.init)) == back.arrived(PageSelection(strokes: [StrokeID(value: 1)])).strokes)
     }
 
     /// Between two pages that exchange strokes, neither can be saved first without a gap. So there is no time for that.
@@ -138,15 +146,84 @@ import Testing
         page.items.insert(.object(group), at: 0)
         let target = LoadedPage(page)
         #expect(target.isEditable)
-        let transfer = try #require(InkTransfer(of: [StrokeID(value: 1)], from: source, to: target) { $0 })
-        #expect(!transfer.strokes.contains(StrokeID(value: 1)))
+        let one = PageSelection(strokes: [StrokeID(value: 1)])
+        let transfer = try #require(PageTransfer(of: one, from: source, to: target, place: .identity))
+        #expect(transfer.arrived(PageSelection(strokes: [StrokeID(value: 1)])).strokes != [StrokeID(value: 1)])
     }
 
     @Test func thereHasToBeSomethingToMove() async throws {
         let (session, first, second) = try await session()
         let pages = [first, second].compactMap { session.pages[$0]?.loaded }
-        #expect(InkTransfer(of: [StrokeID(value: 99)], from: pages[0], to: pages[1]) { $0 } == nil)
-        #expect(InkTransfer(of: [StrokeID(value: 1)], from: pages[0], to: pages[0]) { $0 } == nil)
+        func transfer(_ stroke: UInt32, to target: LoadedPage) -> PageTransfer? {
+            let selection = PageSelection(strokes: [StrokeID(value: stroke)])
+            return PageTransfer(of: selection, from: pages[0], to: target, place: .identity)
+        }
+        #expect(transfer(99, to: pages[1]) == nil)
+        #expect(transfer(1, to: pages[0]) == nil)
+        #expect(transfer(1, to: pages[1]) != nil)
+    }
+
+    @Test func shapesMoveToo() async throws {
+        let (session, first, second) = try await session(strokes: 1...1)
+        let box = shape(x: 90, y: 90, width: 60, height: 60)
+        #expect(session.add([box], to: first))
+        let pages = try [first, second].map { try #require(session.pages[$0]?.loaded) }
+        let selection = PageSelection(strokes: [StrokeID(value: 1)], items: [box.id])
+        let place = PageTransform(a: 0.5, b: 0, c: 0, d: 0.5, e: 10, f: 20)
+        let transfer = try #require(PageTransfer(of: selection, from: pages[0], to: pages[1], place: place))
+        #expect(transfer.arrived(selection) == selection)
+        #expect(session.perform(transfer.change))
+        #expect(session.shapes(on: first).isEmpty)
+        #expect(session.shapes(on: second).map(\.frame) == [PageRect(x: 55, y: 65, width: 30, height: 30)])
+        #expect(try session.ids(on: second) == [1])
+        #expect(await session.undo() == first)
+        #expect(session.shapes(on: first) == [box])
+        #expect(session.shapes(on: second).isEmpty)
+
+        // The other page can have a shape with this id, for example after it was copied in a file manager.
+        #expect(session.add([box], to: second))
+        let full = try #require(session.pages[second]?.loaded)
+        let again = try #require(PageTransfer(of: selection, from: pages[0], to: full, place: .identity))
+        let new = again.arrived(selection).items
+        #expect(new.isDisjoint(with: [box.id]) && new.count == 1)
+        #expect(again.arrived(PageSelection(strokes: selection.strokes)).items.isEmpty)
+    }
+
+    /// Other software can have grouped a copy of the shape there, or covered all ink with a filled one.
+    @Test func arrivesOnUnusualPages() async throws {
+        let (session, first, second) = try await session(strokes: 1...1)
+        let box = shape(x: 90, y: 90, width: 60, height: 60)
+        session.add([box], to: first)
+        let source = try #require(session.pages[first]?.loaded)
+        let group: JSONObject = [
+            "type": .string("group"), "id": .string(ItemID().description), "items": JSONValue([.object(box.fields)]),
+        ]
+        let cover = shape(x: 0, y: 0, width: 600, height: 700)
+        let items = source.page.items.suffix(2) + [.object(group), .object(cover.fields)]
+        let target = LoadedPage(
+            Page(
+                id: second,
+                width: 612,
+                height: 792,
+                items: items.map { item in
+                    guard var layer = item.object, layer["type"] == .string("ink") else { return item }
+                    layer["strokes"] = JSONValue([])
+                    return .object(layer)
+                }
+            )
+        )
+        let selection = PageSelection(strokes: [StrokeID(value: 1)], items: [box.id])
+        let transfer = try #require(PageTransfer(of: selection, from: source, to: target, place: .identity))
+        #expect(transfer.arrived(selection).items != [box.id])
+        guard case .contents(let changes) = transfer.change else { return }
+        var result = target
+        for change in changes[second, default: []] { try result.apply(change) }
+        #expect(result.contents == result.page.contents && result.isEditable)
+        guard case .ink(let layer)? = result.contents.items.last else {
+            Issue.record("the writing is covered")
+            return
+        }
+        #expect(layer.strokes.map(\.id) == [StrokeID(value: 1)])
     }
 
     @Test func arrivesOnAnotherDevice() async throws {
@@ -164,12 +241,12 @@ import Testing
 @Suite struct SavingOrderTests {
     private let pages = (0..<3).map { _ in PageID() }
 
-    private func change(removed: Int = 0, inserted: Int = 0) throws -> [InkChange] {
+    private func change(removed: Int = 0, inserted: Int = 0) throws -> [ContentChange] {
         let placed = try (0..<max(removed, inserted)).map {
-            InkChange.Placed(index: $0, stroke: try stroke(UInt32($0 + 1)))
+            Placed(index: $0, element: try stroke(UInt32($0 + 1)))
         }
         return [
-            InkChange(layer: 0, removed: Array(placed.prefix(removed)), inserted: Array(placed.prefix(inserted)))
+            .ink(InkChange(layer: 0, removed: Array(placed.prefix(removed)), inserted: Array(placed.prefix(inserted))))
         ]
     }
 

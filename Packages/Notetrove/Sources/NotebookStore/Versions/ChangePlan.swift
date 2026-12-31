@@ -149,19 +149,19 @@ struct ChangePlan {
 /// The new version of a page that has lost something.
 private struct Reduction {
     private let change: FileChange
-    private let lost: Set<StrokeID>
-    private let gained: Set<StrokeID>
+    private let lost: Set<PagePart>
+    private let gained: Set<PagePart>
 
     init(_ change: FileChange, from before: Page, to after: Page) {
         self.change = change
-        let (old, new) = (Set(before.strokeIDs), Set(after.strokeIDs))
+        let (old, new) = (before.parts, after.parts)
         lost = old.subtracting(new)
         gained = new.subtracting(old)
     }
 
-    /// A page comes after those that have got its strokes. If pages have exchanged strokes, one of them has to be first.
+    /// A page comes after those that have got something from it. If pages have exchanged parts, one has to be first.
     static func inWritingOrder(_ reductions: [Reduction]) -> [FileChange] {
-        // A stroke can have got another id on its way. Then its new page can only be told by having gained something.
+        // A part can have got another id on its way. Then its new page can only be told by having gained something.
         var waiting = reductions.filter { !$0.gained.isEmpty } + reductions.filter(\.gained.isEmpty)
         var changes: [FileChange] = []
         while !waiting.isEmpty {
@@ -172,10 +172,20 @@ private struct Reduction {
     }
 }
 
+/// Something that can move from one page to another.
+private enum PagePart: Hashable {
+    case stroke(StrokeID)
+    case item(ItemID)
+}
+
 extension Page {
+    fileprivate var parts: Set<PagePart> {
+        Set(strokeIDs.map(PagePart.stroke) + itemIDs.map(PagePart.item))
+    }
+
     /// Whether everything on another version of the page is still here. What is missing may have moved to another page.
     fileprivate func keepsContents(of before: Page) -> Bool {
         items.count >= before.items.count && erasedStrokes.isSubset(of: before.erasedStrokes)
-            && Set(strokeIDs).isSuperset(of: before.strokeIDs)
+            && parts.isSuperset(of: before.parts)
     }
 }

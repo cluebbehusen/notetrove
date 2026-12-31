@@ -22,6 +22,7 @@ struct SettingsView: View {
                         Text("Arc").tag(PaletteLayout.Shape.arc)
                         Text("Box").tag(PaletteLayout.Shape.box)
                     }
+                    Toggle("Hold to Make Shapes", isOn: $settings.holdsToMakeShapes)
                 }
                 Section {
                     Picker("Paper", selection: $settings.paper) {

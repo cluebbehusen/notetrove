@@ -1,6 +1,7 @@
 import NotebookEditing
 import NotebookFormat
 import NotebookGeometry
+import NotebookRender
 import SwiftUI
 import UIKit
 
@@ -17,8 +18,9 @@ final class HoverController: NSObject {
     private let pointer = UIHoverGestureRecognizer()
     /// Where the tip is, among all pages. `nil` while nothing hovers.
     private var tip: CGPoint?
-    /// The strokes that are marked, in the order of the page.
+    /// What is marked, in the order of the page.
     private(set) var strokes: [Stroke] = []
+    private(set) var shapes: [PageShape] = []
 
     init(_ pages: PagesController) {
         self.pages = pages
@@ -28,7 +30,7 @@ final class HoverController: NSObject {
         pages.content.layer.addSublayer(mark)
         for (recognizer, type) in [(pencil, UITouch.TouchType.pencil), (pointer, .indirectPointer)] {
             recognizer.allowedTouchTypes = [type.rawValue as NSNumber]
-            recognizer.delegate = pages
+            recognizer.delegate = pages.gestures
             recognizer.addTarget(self, action: #selector(hover))
             pages.scrollView.addGestureRecognizer(recognizer)
         }
@@ -44,39 +46,46 @@ final class HoverController: NSObject {
     func show(at point: CGPoint) {
         guard !pages.session.isPenDown, pages.editor.palette == nil else { return hide() }
         tip = point
-        var found: (page: PageView, strokes: [Stroke])?
+        var found: (page: PageView, strokes: [Stroke], shapes: [PageShape])?
         if pages.tools.tool == .eraser {
             found = pages.eraser.preview(at: point)
         } else {
             pages.eraser.hidePreview()
         }
         if pages.tools.tool == .lasso {
-            found = pages.lasso.preview(at: point)
+            switch pages.lasso.preview(at: point) {
+            case (let page, .stroke(let stroke))?: found = (page, [stroke], [])
+            case (let page, .shape(let shape))?: found = (page, [], [shape])
+            case nil: break
+            }
         }
-        guard let found, !found.strokes.isEmpty else { return showMark(on: [], of: nil) }
-        showMark(on: found.strokes, of: found.page)
+        guard let found else { return hideMark() }
+        showMark(on: found.strokes, found.shapes, of: found.page)
     }
 
     /// The page or the tool can change under a tip that doesn't move.
     func refresh() {
         guard let tip else { return }
-        showMark(on: [], of: nil)
+        hideMark()
         show(at: tip)
     }
 
     func hide() {
         tip = nil
         pages.eraser.hidePreview()
-        showMark(on: [], of: nil)
+        hideMark()
     }
 
-    private func showMark(on strokes: [Stroke], of page: PageView?) {
-        guard strokes != self.strokes else { return }
+    private func hideMark() {
+        strokes = []
+        shapes = []
+        mark.path = nil
+    }
+
+    private func showMark(on strokes: [Stroke], _ shapes: [PageShape], of page: PageView) {
+        guard strokes != self.strokes || shapes != self.shapes else { return }
         self.strokes = strokes
-        guard let page else {
-            mark.path = nil
-            return
-        }
+        self.shapes = shapes
         let color = pages.tools.tool == .eraser ? Theme.margin : Theme.accent
         mark.fillColor = UIColor(color).resolvedColor(with: pages.traitCollection).withAlphaComponent(0.25).cgColor
         let margin = Self.margin / pages.scrollView.zoomScale / page.placeScale
@@ -84,8 +93,10 @@ final class HoverController: NSObject {
         for stroke in strokes {
             path.addPath(Self.outline(of: pages.traces.trace(of: stroke, on: page.page), margin: margin))
         }
-        let origin = page.convert(CGPoint.zero, to: pages.content)
-        var place = CGAffineTransform(a: page.placeScale, b: 0, c: 0, d: page.placeScale, tx: origin.x, ty: origin.y)
+        for shape in shapes {
+            path.addPath(Self.band(along: shape.path, radius: (shape.stroke?.width ?? 0) / 2 + margin))
+        }
+        var place = page.placeInContent
         mark.path = path.copy(using: &place)
     }
 
@@ -100,6 +111,10 @@ final class HoverController: NSObject {
             last = line.end
         }
         let radius = trace.lines.reduce(0) { max($0, $1.radius) }
-        return path.copy(strokingWithWidth: 2 * (radius + margin), lineCap: .round, lineJoin: .round, miterLimit: 1)
+        return band(along: path, radius: radius + margin)
+    }
+
+    private static func band(along path: CGPath, radius: CGFloat) -> CGPath {
+        path.copy(strokingWithWidth: 2 * radius, lineCap: .round, lineJoin: .round, miterLimit: 1)
     }
 }

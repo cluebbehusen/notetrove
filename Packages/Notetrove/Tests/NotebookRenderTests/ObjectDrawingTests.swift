@@ -238,3 +238,21 @@ private func connector(_ changes: JSONObject = [:]) -> JSONValue {
         #expect(try box(of: connector()).minY > 95)
     }
 }
+
+@Suite struct ShapePathTests {
+    @Test func isWhereTheShapeIs() {
+        let frame = PageRect(x: 10, y: 20, width: 80, height: 40)
+        var shape = PageShape(kind: .rectangle(radius: 0), frame: frame, stroke: LineStyle(color: .black, width: 2))
+        #expect(shape.path.boundingBox == CGRect(x: 10, y: 20, width: 80, height: 40))
+        shape.rotation = 90
+        let turned = shape.path.boundingBox
+        #expect(abs(turned.minX - 30) < 0.001 && abs(turned.width - 40) < 0.001 && abs(turned.height - 80) < 0.001)
+    }
+
+    @Test func itsLineIsLightOnDarkPaper() throws {
+        let style = LineStyle(color: .black, width: 2)
+        let light = try #require(style.color(isDark: false).components)
+        let dark = try #require(style.color(isDark: true).components)
+        #expect(light[0] < 0.1 && dark[0] > 0.8)
+    }
+}

@@ -20,10 +20,8 @@ final class PagesController: UIViewController {
 
     let scrollView = PagesScrollView()
     let content = UIView()
-    private let penGesture = PenGesture()
-    /// The tool that the current movement began with. It can be changed on the way.
-    private var usedTool: Tool?
     let touches = TouchWatcher()
+    private(set) lazy var gestures = PageGestures(self)
     private(set) var pageViews: [PageID: PageView] = [:]
     /// The pages in the order in which they are laid out. The notebook can be ahead of it by an update.
     private var order: [PageID] = []
@@ -36,9 +34,11 @@ final class PagesController: UIViewController {
     /// The page of something that is being dragged. It stays, however far away it is.
     var heldPage: PageID?
 
-    private lazy var canvas = CanvasController(self)
+    private(set) lazy var canvas = CanvasController(self)
+    private(set) lazy var sketch = SketchController(self)
     private(set) lazy var eraser = EraserController(self)
     private(set) lazy var lasso = LassoController(self)
+    private(set) lazy var selection = SelectionController(self)
     private(set) lazy var hover = HoverController(self)
     let traces = StrokeTraces()
     private var pencil: PencilController?
@@ -68,9 +68,7 @@ final class PagesController: UIViewController {
         view.addSubview(scrollView)
         scrollView.addSubview(content)
         scrollView.addSubview(canvas.view)
-        penGesture.onPen = { [weak self] phase, positions in self?.pen(phase, positions) }
-        penGesture.delegate = self
-        scrollView.addGestureRecognizer(penGesture)
+        gestures.attach()
         touches.onTwoFingers = { [weak self] in self?.canvas.discardStroke() }
         touches.onTouch = { [weak self] in self?.editor.palette = nil }
         scrollView.addGestureRecognizer(touches)
@@ -78,7 +76,8 @@ final class PagesController: UIViewController {
         let pencil = PencilController(self)
         self.pencil = pencil
         editor.togglePalette = { [weak pencil] in pencil?.togglePalette() }
-        editor.selectionActions = { [weak self] in self?.lasso.perform($0) }
+        editor.selectionActions = { [weak self] in self?.selection.perform($0) }
+        session.finishStroke = { [weak self] in self?.sketch.finish() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -90,14 +89,15 @@ final class PagesController: UIViewController {
     /// Runs again whenever something changes that it has read.
     override func updateProperties() {
         super.updateProperties()
-        updateTools()
+        gestures.update()
+        canvas.view.overrideUserInterfaceStyle = isDark ? .dark : .light
         // Nothing moves under the pen. Lifting it runs this again.
         if !session.isPenDown {
             updateMargins()
             updateLayout()
         }
         updateVisiblePages()
-        lasso.refresh()
+        selection.refresh()
         hover.refresh()
     }
 
@@ -292,51 +292,6 @@ extension PagesController {
     }
 }
 
-// MARK: - Tools
-
-extension PagesController {
-    private func updateTools() {
-        let pencil = UITouch.TouchType.pencil.rawValue as NSNumber
-        let fingers = [UITouch.TouchType.direct, .indirectPointer].map { $0.rawValue as NSNumber }
-        canvas.use(tools.preset)
-        canvas.view.drawingPolicy = settings.drawsWithFinger ? .anyInput : .pencilOnly
-        canvas.view.overrideUserInterfaceStyle = isDark ? .dark : .light
-        penGesture.isEnabled = tools.preset == nil
-        penGesture.allowedTouchTypes = settings.drawsWithFinger ? [pencil] + fingers : [pencil]
-        scrollView.panGestureRecognizer.allowedTouchTypes = fingers
-        scrollView.panGestureRecognizer.minimumNumberOfTouches = settings.drawsWithFinger ? 2 : 1
-        if tools.tool != .lasso, usedTool == nil {
-            lasso.deselect()
-        }
-    }
-
-    /// Pages stay where they are while someone draws with the Pencil, even if a hand touches the screen.
-    func setDrawing(_ isDrawing: Bool, withPencil isPencil: Bool) {
-        let canScroll = !isDrawing || !isPencil
-        scrollView.isScrollEnabled = canScroll
-        scrollView.pinchGestureRecognizer?.isEnabled = canScroll
-    }
-
-    private func pen(_ phase: PenGesture.Phase, _ positions: [CGPoint]) {
-        let points = positions.map { content.convert($0, from: scrollView) }
-        if phase == .began {
-            usedTool = tools.tool
-            hover.hide()
-        }
-        if usedTool == .eraser {
-            eraser.pen(phase, points)
-        } else {
-            lasso.pen(phase, points)
-        }
-        let isDown = phase == .began || phase == .moved
-        if !isDown {
-            usedTool = nil
-        }
-        session.isPenDown = isDown
-        setDrawing(isDown, withPencil: penGesture.isPencil)
-    }
-}
-
 // MARK: - Scrolling
 
 extension PagesController: UIScrollViewDelegate {
@@ -352,14 +307,14 @@ extension PagesController: UIScrollViewDelegate {
         if editor.isScrolling != isScrolling {
             editor.isScrolling = isScrolling
         }
-        lasso.refresh()
+        selection.refresh()
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         updateInsets()
         canvas.place()
         hover.hide()
-        lasso.updateAppearance()
+        selection.updateAppearance()
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -381,18 +336,6 @@ extension PagesController: UIScrollViewDelegate {
     private func finishScrolling() {
         editor.isScrolling = false
         sharpen()
-        lasso.refresh()
-    }
-}
-
-// MARK: - Gestures
-
-extension PagesController: UIGestureRecognizerDelegate {
-    /// Two fingers scroll and zoom while a tool waits for one.
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool {
-        true
+        selection.refresh()
     }
 }

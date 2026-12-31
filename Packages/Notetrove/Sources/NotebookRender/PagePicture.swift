@@ -6,8 +6,10 @@ import NotebookGeometry
 public struct PagePicture: Sendable {
     private static let mostMarks = 100_000.0
 
+    /// The highlighter glows on dark paper. At full strength, writing on it would be hard to read.
+    public static let darkHighlightOpacity = 0.3
     public let size: CGSize
-    public let ink: InkPicture
+    private let ink: InkPicture
     private let background: Background
     /// What is on the paper, from bottom to top.
     private let parts: [Part]
@@ -22,15 +24,14 @@ public struct PagePicture: Sendable {
         case frame(CGRect)
     }
 
-    /// `old` is an earlier picture of the same page. What hasn't changed is taken from there. Strokes in `hidden` are
-    /// left out, because they are shown elsewhere for the moment.
-    public init(_ contents: PageContents, reusing old: PagePicture? = nil, hiding hidden: Set<StrokeID> = []) {
+    /// `old` is an earlier picture of the same page. What hasn't changed is taken from there.
+    public init(_ contents: PageContents, reusing old: PagePicture? = nil) {
         size = CGSize(width: contents.width, height: contents.height)
         background = contents.background
         var layers = 0
         let frame = Self.frame(of: contents.background, on: size).map(Part.frame)
         parts = [frame].compactMap(\.self) + Self.parts(of: contents.items, layers: &layers)
-        ink = InkPicture(contents, reusing: old?.ink, hiding: hidden)
+        ink = InkPicture(contents, reusing: old?.ink)
     }
 
     /// The place of a PDF or an image behind the page, which this version of the app can't draw either.
@@ -54,10 +55,30 @@ public struct PagePicture: Sendable {
         }
     }
 
+    /// Where some strokes, shapes, and connectors can be seen, or `nil` if none of them is here.
+    public func bounds(of selection: PageSelection) -> CGRect? {
+        let boxes = parts.compactMap { part -> CGRect? in
+            switch part {
+            case .shape(let shape, let box): selection.items.contains(shape.id) ? box : nil
+            case .connector(let connector, let box): selection.items.contains(connector.id) ? box : nil
+            case .ink, .frame: nil
+            }
+        }
+        let all = boxes + [ink.bounds(of: selection.strokes)].compactMap(\.self)
+        return all.dropFirst().reduce(all.first) { $0?.union($1) }
+    }
+
     /// The part of the page in `rect`. `scale` is the number of pixels for a point of the page.
     @InkRendering public func image(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
         Self.image(of: rect, scale: scale) { context in
             draw(rect, scale: scale, isDark: isDark, in: context)
+        }
+    }
+
+    /// The same without paper. For what is being moved over a page.
+    @InkRendering public func objectsImage(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
+        Self.image(of: rect, scale: scale) { context in
+            drawParts(rect, scale: scale, isDark: isDark, in: context)
         }
     }
 
@@ -88,6 +109,11 @@ public struct PagePicture: Sendable {
         context.saveGState()
         context.clip(to: visible)
         drawPaper(rect, isDark: isDark, in: context)
+        drawParts(rect, scale: scale, isDark: isDark, in: context)
+        context.restoreGState()
+    }
+
+    @InkRendering private func drawParts(_ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
         for part in parts {
             switch part {
             case .ink(let layer): ink.drawLayer(layer, rect, scale: scale, isDark: isDark, in: context)
@@ -99,7 +125,6 @@ public struct PagePicture: Sendable {
             case .frame(let frame): drawFrame(frame, isDark: isDark, in: context)
             }
         }
-        context.restoreGState()
     }
 
     // MARK: Paper

@@ -29,22 +29,23 @@ nonisolated struct PageDrawing: Sendable {
     /// The last picture of the page. What hasn't changed since is taken from it.
     var old: PagePicture?
     /// `nil` if the whole page has to be drawn.
-    let changed: Set<StrokeID>?
-    let hidden: Set<StrokeID>
+    let changed: PageSelection?
+    /// What is shown somewhere else.
+    let hidden: PageSelection
     let scale: CGFloat
     let isDark: Bool
     var detail: Detail?
 
     @InkRendering
     func result() -> Result {
-        let picture = PagePicture(contents, reusing: old, hiding: hidden)
+        let picture = PagePicture(contents.removing(hidden), reusing: old)
         var result = Result(picture: picture)
         guard let changed, let old else {
             result.whole = picture.image(of: CGRect(origin: .zero, size: picture.size), scale: scale, isDark: isDark)
             result.detail = detail.flatMap { patch($0.part, of: picture, scale: $0.scale) }
             return result
         }
-        let bounds = [old.ink.bounds(of: changed), picture.ink.bounds(of: changed)].compactMap(\.self)
+        let bounds = [old.bounds(of: changed), picture.bounds(of: changed)].compactMap(\.self)
         guard let first = bounds.first else { return result }
         let part = bounds.dropFirst().reduce(first) { $0.union($1) }
         result.patch = patch(part, of: picture, scale: scale)

@@ -2,8 +2,8 @@ public import NotebookFormat
 
 /// Something a person has done to a notebook, and can undo.
 public enum NotebookChange: Hashable, Sendable {
-    /// Changes in several layers that belong together. More than one page changes when something moves between them.
-    case ink([PageID: [InkChange]])
+    /// Changes of ink and items that belong together. More than one page changes when something moves between them.
+    case contents([PageID: [ContentChange]])
     case insertPage(Page, index: Int)
     case deletePage(PageID)
     case movePage(PageID, index: Int)
@@ -15,29 +15,36 @@ public enum NotebookChange: Hashable, Sendable {
     var changesPageList: Bool {
         switch self {
         case .insertPage, .deletePage, .movePage: true
-        case .ink, .paper, .cover: false
+        case .contents, .paper, .cover: false
         }
     }
 
     public static func ink(_ page: PageID, _ changes: [InkChange]) -> NotebookChange {
-        .ink([page: changes])
+        .contents([page: changes.map(ContentChange.ink)])
     }
 
     /// The pages that the change is about.
     var pages: Set<PageID> {
         switch self {
-        case .ink(let changes): Set(changes.keys)
+        case .contents(let changes): Set(changes.keys)
         case .deletePage(let page), .movePage(let page, _): [page]
         case .insertPage(let page, _): [page.id]
         case .paper, .cover: []
         }
     }
 
-    /// The page on which the change can be seen best: the one that gets the most strokes. `nil` for the settings of the
+    /// The page on which the change can be seen best: the one that gets the most strokes and items. `nil` for the settings of the
     /// notebook.
     var mainPage: PageID? {
-        guard case .ink(let changes) = self else { return pages.first }
-        let counts = changes.mapValues { $0.reduce(0) { $0 + $1.inserted.count } }
+        guard case .contents(let changes) = self else { return pages.first }
+        let counts = changes.mapValues { changes in
+            changes.reduce(0) { sum, change in
+                switch change {
+                case .ink(let change): sum + change.inserted.count
+                case .items(let change): sum + change.inserted.count
+                }
+            }
+        }
         return counts.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
     }
 }
@@ -60,15 +67,15 @@ struct ChangeHistory {
         canExtendLast = true
     }
 
-    /// Makes a change part of the step before it, if both are ink on the same pages.
+    /// Makes a change part of the step before it, if both change the contents of the same pages.
     mutating func extendLast(with inverse: NotebookChange) {
-        guard canExtendLast, case .ink(let changes) = inverse, case .ink(let earlier)? = undoSteps.last,
+        guard canExtendLast, case .contents(let changes) = inverse, case .contents(let earlier)? = undoSteps.last,
             changes.keys == earlier.keys
         else {
             record(inverse: inverse)
             return
         }
-        undoSteps[undoSteps.count - 1] = .ink(changes.merging(earlier) { $0 + $1 })
+        undoSteps[undoSteps.count - 1] = .contents(changes.merging(earlier) { $0 + $1 })
         redoSteps = []
     }
 

@@ -36,6 +36,24 @@ import Testing
         #expect(page.layers.count == 1)
     }
 
+    /// Other software can have put a filled shape above all ink.
+    @Test func newInkIsNeverCovered() throws {
+        let box = JSONValue.object(shape(x: 10, y: 10, width: 50, height: 50).fields)
+        var page = page(Self.ink(1), box)
+        for number in 1...2 {
+            let change = try #require(page.adding([try stroke(UInt32(number))], forHighlights: false))
+            try page.apply(change)
+        }
+        #expect(page.layers.map(\.strokes.count) == [0, 2])
+        #expect(page.contents.items.count == 3)
+        // A highlight goes to the only layer there is, as long as it can be seen there.
+        #expect(page.adding([try stroke(3)], forHighlights: true) == .ink(.adding(try stroke(3), to: page.layers[1])))
+        page = self.page(Self.ink(1), box)
+        try page.apply(try #require(page.adding([try stroke(1)], forHighlights: true)))
+        #expect(page.layer(forHighlights: true)?.isMultiplied == true)
+        #expect(self.page(Self.ink(1, isLocked: true)).adding([try stroke(1)], forHighlights: false) == nil)
+    }
+
     /// The new page would show the same page of the PDF otherwise.
     @Test func aPageAfterAPDFPageHasOnlyItsPaper() async throws {
         let session = try await Setting().session()

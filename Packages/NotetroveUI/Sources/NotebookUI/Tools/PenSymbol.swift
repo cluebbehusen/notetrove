@@ -43,7 +43,7 @@ struct PenSymbol: View {
 
     /// A button stays bright, so that the color can be recognized.
     private var opacity: Double {
-        previewSize != nil && isDark && preset.isHighlighter ? InkPicture.darkHighlightOpacity : 1
+        previewSize != nil && isDark && preset.isHighlighter ? PagePicture.darkHighlightOpacity : 1
     }
 
     private var sample: Sample {

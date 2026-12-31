@@ -55,7 +55,32 @@ public struct LoadedPage: Hashable, Sendable {
         }
         let strokes = try change.applied(to: layer.strokes)
         contents = contents.replacingStrokes(of: layer, with: strokes)
-        page.replaceStrokes(inLayer: layer.index, with: strokes, removed: Set(change.removed.map(\.stroke.id)))
+        page.replaceStrokes(inLayer: layer.index, with: strokes, removed: Set(change.removed.map(\.element.id)))
+        revision = Self.nextRevision()
+    }
+
+    /// Makes the change in both forms of the page.
+    mutating func apply(_ change: ContentChange) throws(OutdatedChangeError) {
+        switch change {
+        case .ink(let change): try apply(change)
+        case .items(let change): try apply(change)
+        }
+    }
+
+    private mutating func apply(_ change: ItemChange) throws(OutdatedChangeError) {
+        guard isEditable else { throw OutdatedChangeError() }
+        let items = try page.items.replacing(change.removed, with: change.inserted)
+        // Reading only the new items is much quicker than reading all strokes of the page again.
+        var parts = contents.items
+        for placed in change.removed.reversed() {
+            parts.remove(at: placed.index)
+        }
+        for placed in change.inserted {
+            guard let item = PageItem(placed.element) else { throw OutdatedChangeError() }
+            parts.insert(item, at: placed.index)
+        }
+        page.items = items
+        contents = contents.replacingItems(with: parts)
         revision = Self.nextRevision()
     }
 

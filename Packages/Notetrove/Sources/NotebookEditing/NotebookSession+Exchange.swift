@@ -73,6 +73,7 @@ extension NotebookSession {
                 break
             }
         }
+        if isPenDown { finishStroke?() }
         isPenDown = false
         await save()
         return !hasUnsavedChanges

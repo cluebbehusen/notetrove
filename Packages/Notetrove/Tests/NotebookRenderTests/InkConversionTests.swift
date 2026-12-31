@@ -188,3 +188,18 @@ extension PKStroke {
         )
     }
 }
+
+@Suite struct PlainStrokeTests {
+    @Test(arguments: [Ink.pen, .monoline, .pencil, .fountain]) func hasOneWidth(ink: Ink) throws {
+        let points = (0..<30).map { PagePoint(x: Double($0) * 5, y: 40) }
+        let id = StrokeID(value: 5)
+        let stroke = try #require(Stroke(along: points, ink: ink, color: .black, width: 3, id: id))
+        #expect(stroke.id == id && stroke.ink == ink)
+        #expect(Set(stroke.points.map(\.width)) == [3])
+        #expect(PKDrawing(strokes: [PKStroke(stroke)]).bounds.width > 140)
+    }
+
+    @Test func needsPoints() {
+        #expect(Stroke(along: [], ink: .pen, color: .black, width: 3, id: StrokeID(value: 5)) == nil)
+    }
+}

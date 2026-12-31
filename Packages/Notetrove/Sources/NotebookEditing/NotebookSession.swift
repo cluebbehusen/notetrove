@@ -21,6 +21,8 @@ public final class NotebookSession {
     public internal(set) var exchangeError: StoreError?
     /// Whether the library lacks something that is saved here.
     public internal(set) var isWaitingToSync = false
+    /// Called when a notebook closes although the pen is still down. What it has drawn so far has to become a change.
+    @ObservationIgnored public var finishStroke: (() -> Void)?
     /// Whether someone is drawing, or has just finished and the change isn't here yet. Pages aren't replaced then.
     public var isPenDown = false {
         didSet {
@@ -181,7 +183,7 @@ extension NotebookSession {
     private func apply(_ change: NotebookChange) -> NotebookChange? {
         let inverse: NotebookChange? =
             switch change {
-            case .ink(let changes): applyInk(changes)
+            case .contents(let changes): applyContents(changes)
             case .insertPage(let page, let index): insert(page, at: index)
             case .deletePage(let page): delete(page)
             case .movePage(let page, let index): move(page, to: index)
@@ -196,7 +198,7 @@ extension NotebookSession {
     }
 
     /// Changes all of the pages or none.
-    private func applyInk(_ changes: [PageID: [InkChange]]) -> NotebookChange? {
+    private func applyContents(_ changes: [PageID: [ContentChange]]) -> NotebookChange? {
         var changed: [PageID: LoadedPage] = [:]
         do {
             for (id, changes) in changes {
@@ -213,7 +215,7 @@ extension NotebookSession {
             pages[id] = .ready(page)
         }
         unsaved.add(changes)
-        return .ink(changes.mapValues { $0.reversed().map(\.inverse) })
+        return .contents(changes.mapValues { $0.reversed().map(\.inverse) })
     }
 
     private func insert(_ page: Page, at index: Int) -> NotebookChange? {

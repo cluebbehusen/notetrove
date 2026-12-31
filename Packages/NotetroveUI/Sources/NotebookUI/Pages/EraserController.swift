@@ -4,7 +4,7 @@ import NotebookGeometry
 import NotebookRender
 import UIKit
 
-/// Erases strokes, or parts of them, along the way of the pen.
+/// Erases along the way of the pen: whole strokes and shapes, or only the ink that it touches.
 final class EraserController {
     private unowned let pages: PagesController
     private let circle = CAShapeLayer()
@@ -44,19 +44,20 @@ final class EraserController {
         }
     }
 
-    /// The strokes that a touch at this point would remove completely. The circle shows how far the eraser reaches.
-    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke])? {
+    /// What a touch at this point would remove completely. The circle shows how far the eraser reaches.
+    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke], shapes: [PageShape])? {
         guard let target = pages.editablePage(at: point) else {
             hidePreview()
             return nil
         }
         showCircle(at: point)
         guard pages.tools.eraser == .wholeStrokes else { return nil }
-        let point = PagePoint(x: target.point.x, y: target.point.y)
+        let way = [PagePoint(target.point), PagePoint(target.point)]
         let radius = radius / target.view.placeScale
         let strokes = target.page.editableLayers.flatMap(\.strokes)
         return (
-            target.view, strokes.filter { isTouched($0, on: target.view.page, along: [point, point], radius: radius) }
+            target.view, strokes.filter { isTouched($0, on: target.view.page, along: way, radius: radius) },
+            shapes(on: target.page, along: way, radius: radius)
         )
     }
 
@@ -67,10 +68,7 @@ final class EraserController {
     private func move(_ points: [CGPoint]) {
         guard let page, let end = points.last else { return }
         showCircle(at: end)
-        var way = points.map { point in
-            let local = page.convert(point, from: pages.content)
-            return PagePoint(x: local.x, y: local.y)
-        }
+        var way = points.map { PagePoint(page.convert($0, from: pages.content)) }
         way.insert(last ?? way[0], at: 0)
         last = way.last
         erase(along: way, on: page)
@@ -79,7 +77,7 @@ final class EraserController {
     private func erase(along way: [PagePoint], on page: PageView) {
         guard let loaded = pages.session.pages[page.page]?.loaded, loaded.isEditable else { return }
         let radius = radius / page.placeScale
-        let changes = loaded.editableLayers.compactMap { layer -> InkChange? in
+        var changes = loaded.editableLayers.compactMap { layer -> ContentChange? in
             var replacements: [StrokeID: [Stroke]] = [:]
             for stroke in layer.strokes where isTouched(stroke, on: page.page, along: way, radius: radius) {
                 switch pages.tools.eraser {
@@ -89,12 +87,23 @@ final class EraserController {
                         InkEraser.remains(of: stroke, erasedAlong: way, radius: radius) { .random() }
                 }
             }
-            return .replacing(replacements, in: layer)
+            return InkChange.replacing(replacements, in: layer).map(ContentChange.ink)
+        }
+        if pages.tools.eraser == .wholeStrokes {
+            let touched = PageSelection(items: Set(shapes(on: loaded, along: way, radius: radius).map(\.id)))
+            changes += loaded.changes(of: touched, strokes: { [$0] }, shapes: { _ in [] })
         }
         guard !changes.isEmpty else { return }
-        if pages.session.perform(.ink(page.page, changes), joinsLast: hasErased) {
+        if pages.session.perform(.contents([page.page: changes]), joinsLast: hasErased) {
             hasErased = true
             pages.show(page.page)
+        }
+    }
+
+    private func shapes(on page: LoadedPage, along way: [PagePoint], radius: CGFloat) -> [PageShape] {
+        page.editableShapes.filter { shape in
+            let trace = ShapeTrace(shape)
+            return zip(way, way.dropFirst()).contains { trace.isTouched(from: $0, to: $1, radius: radius) }
         }
     }
 
