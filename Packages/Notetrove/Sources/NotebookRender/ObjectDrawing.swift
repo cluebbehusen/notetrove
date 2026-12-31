@@ -40,6 +40,11 @@ extension PageShape {
 }
 
 extension PageConnector {
+    /// The lengths of dashes and gaps, or nothing for a solid line.
+    public var dashes: [CGFloat] {
+        stroke.dashes(along: ConnectorOutline(self).line)
+    }
+
     func draw(isDark: Bool, in context: CGContext) {
         let outline = ConnectorOutline(self)
         context.saveGState()

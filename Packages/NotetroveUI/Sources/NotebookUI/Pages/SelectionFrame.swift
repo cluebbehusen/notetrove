@@ -17,6 +17,7 @@ final class SelectionFrame {
     private let handles = CAShapeLayer()
     /// The ones of a lasso.
     private var dashes: [NSNumber]?
+    private var color: UIColor?
 
     init(in layer: CALayer) {
         for shape in [line, handles] {
@@ -30,10 +31,16 @@ final class SelectionFrame {
     /// Lines keep their width on the screen, whatever the zoom.
     func update(zoom: CGFloat, traits: UITraitCollection) {
         let color = UIColor(Theme.accent).resolvedColor(with: traits)
+        self.color = color
         line.style(as: color, zoom: zoom)
         dashes = line.lineDashPattern
         handles.strokeColor = color.cgColor
         handles.lineWidth = 1.5 / zoom
+    }
+
+    private func showColor() {
+        line.strokeColor = color?.cgColor
+        line.fillColor = color?.withAlphaComponent(0.07).cgColor
     }
 
     func hide() {
@@ -46,6 +53,7 @@ final class SelectionFrame {
         let frame = bounds.insetBy(dx: -6, dy: -6).applying(page.placeInContent)
         line.path = CGPath(roundedRect: frame, cornerWidth: 6, cornerHeight: 6, transform: nil)
         line.lineDashPattern = dashes
+        showColor()
         line.position = distance
         handles.path = nil
     }
@@ -58,11 +66,39 @@ final class SelectionFrame {
         frame.closeSubpath()
         line.path = frame
         line.lineDashPattern = nil
+        showColor()
         line.position = distance
+        let centers = Self.handles(of: shape, scale: scale).map { CGPoint(shape.place(of: $0)).applying(place) }
+        showHandles(at: centers, zoom: zoom, movedBy: distance)
+    }
+
+    /// Only the ends of a connector can be held, and its line is marked.
+    func show(_ connector: PageConnector, on page: PageView, zoom: CGFloat, movedBy distance: CGPoint) {
+        var place = page.placeInContent
+        let width = connector.stroke.width + 8 / (zoom * page.placeScale)
+        let band = CGPath.make(connector.path)
+            .copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        line.path = band.copy(using: &place)
+        line.strokeColor = nil
+        line.fillColor = color?.withAlphaComponent(0.2).cgColor
+        line.position = distance
+        showHandles(at: connector.ends.map { CGPoint($0).applying(place) }, zoom: zoom, movedBy: distance)
+    }
+
+    /// Whether a point is near the start of a connector (`true`) or near its end (`false`).
+    static func isStart(of connector: PageConnector, at point: PagePoint, reach: CGFloat, scale: CGFloat) -> Bool? {
+        let distances = connector.ends.map { $0.distance(to: point) }
+        // The middle of a short line has to stay free, but not what can be seen of the handles.
+        let length = connector.ends[0].distance(to: connector.ends[1])
+        let reach = max(min(reach / scale, length / 3), handleRadius / scale)
+        guard min(distances[0], distances[1]) <= reach else { return nil }
+        return distances[0] < distances[1]
+    }
+
+    private func showHandles(at centers: [CGPoint], zoom: CGFloat, movedBy distance: CGPoint) {
         let dots = CGMutablePath()
         let radius = Self.handleRadius / zoom
-        for handle in Self.handles(of: shape, scale: scale) {
-            let center = CGPoint(shape.place(of: handle)).applying(place)
+        for center in centers {
             dots.addEllipse(in: CGRect(origin: center, size: .zero).insetBy(dx: -radius, dy: -radius))
         }
         handles.path = dots
@@ -72,7 +108,7 @@ final class SelectionFrame {
     /// The handle that is within reach of a point of the page.
     static func handle(of shape: PageShape, at point: PagePoint, reach: CGFloat, scale: CGFloat) -> ResizeHandle? {
         // The middle of a small shape stays free, or it couldn't be moved any more.
-        let most = ShapeTrace(shape).contains(point) ? min(shape.frame.width, shape.frame.height) / 4 : .infinity
+        let most = ItemTrace(shape).contains(point) ? min(shape.frame.width, shape.frame.height) / 4 : .infinity
         let reach = min(reach / scale, most)
         let outer = outer(shape, scale: scale)
         let near = handles(of: outer, scale: scale).map { ($0, outer.place(of: $0).distance(to: point)) }
@@ -108,5 +144,13 @@ extension CAShapeLayer {
         strokeColor = color.cgColor
         lineWidth = 1.5 / zoom
         lineDashPattern = [6 / zoom, 4 / zoom].map { $0 as NSNumber }
+    }
+}
+
+extension PageConnector {
+    /// Where the line begins and where it ends.
+    var ends: [PagePoint] {
+        let points = path.points
+        return [points[0], points[points.count - 1]]
     }
 }

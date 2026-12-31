@@ -78,7 +78,11 @@ nonisolated enum Wording {
     /// What is on a page, for people who can't see it.
     static func contents(of page: LoadedPage) -> String {
         let strokes = "\(page.layers.reduce(0) { $0 + $1.strokes.count }) strokes"
-        let shapes = page.contents.items.count { if case .shape = $0 { true } else { false } }
-        return shapes == 0 ? strokes : "\(strokes), \(shapes == 1 ? "1 shape" : "\(shapes) shapes")"
+        let shapes = page.contents.items.count { $0.shape != nil }
+        let lines = page.contents.items.count { $0.connector != nil }
+        let objects = [(shapes, "shape"), (lines, "line")].filter { $0.0 > 0 }.map { count, name in
+            count == 1 ? "1 \(name)" : "\(count) \(name)s"
+        }
+        return ([strokes] + objects).joined(separator: ", ")
     }
 }

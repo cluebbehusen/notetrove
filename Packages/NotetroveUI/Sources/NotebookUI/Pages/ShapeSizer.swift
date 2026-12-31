@@ -1,3 +1,4 @@
+import NotebookEditing
 import NotebookFormat
 import NotebookGeometry
 import NotebookRender
@@ -15,14 +16,14 @@ final class ShapeSizer {
     }
 
     private unowned let pages: PagesController
-    private let preview: ShapePreview
+    private let preview: ItemPreview
     private var drag: Drag?
     /// The shape in the size that it has now.
     private(set) var shape: PageShape?
 
     init(_ pages: PagesController) {
         self.pages = pages
-        preview = ShapePreview(in: pages.content.layer)
+        preview = ItemPreview(in: pages.content.layer)
     }
 
     var isSizing: Bool { drag != nil }
@@ -32,8 +33,9 @@ final class ShapeSizer {
         let pen = PagePoint(page.convert(point, from: pages.content))
         drag = Drag(original: shape, handle: handle, page: page, offset: shape.place(of: handle) - pen)
         self.shape = shape
-        preview.show(shape, on: page)
-        page.hide(PageSelection(items: [shape.id]))
+        let items = [.shape(shape)] + followers(of: shape, on: page)
+        preview.show(items, on: page)
+        page.hide(PageSelection(items: Set(items.map(\.id))))
     }
 
     func drag(to point: CGPoint) {
@@ -43,7 +45,12 @@ final class ShapeSizer {
         let goal = PagePoint(x: min(max(pen.x, 0), area.maxX), y: min(max(pen.y, 0), area.maxY)) + drag.offset
         let new = drag.original.resized(moving: drag.handle, to: goal)
         shape = new
-        preview.show(new, on: drag.page)
+        preview.show([.shape(new)] + followers(of: new, on: drag.page), on: drag.page)
+    }
+
+    private func followers(of shape: PageShape, on page: PageView) -> [PageItem] {
+        let loaded = pages.session.pages[page.page]?.loaded
+        return loaded?.followers(of: [shape], besides: PageSelection()).map(PageItem.connector) ?? []
     }
 
     func cancel() {

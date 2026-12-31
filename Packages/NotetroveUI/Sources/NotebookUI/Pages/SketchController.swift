@@ -4,9 +4,9 @@ import NotebookGeometry
 import NotebookRender
 import UIKit
 
-/// Makes a clean shape out of a rough one when the pen rests at its end.
+/// Makes a clean shape or a connector out of a rough one when the pen rests at its end.
 ///
-/// The pen can stay down to change the size. Undo brings back what was drawn.
+/// The pen can stay down to change the size, or where a line ends. Undo brings back what was drawn.
 final class SketchController {
     private static let rest = Duration.milliseconds(450)
     /// How far a resting pen can move, in points of the screen.
@@ -16,17 +16,21 @@ final class SketchController {
 
     private struct Held {
         let page: PageView
+        let preset: Preset
         /// As it was recognized.
-        let original: PageShape
-        var shape: PageShape
-        /// The stroke that the shape replaces.
-        let stroke: Stroke
-        /// The corner that the pen holds, and where the pen is while the shape has its first size. `nil` until it moves.
-        var grip: (corner: ResizeHandle, pen: PagePoint)?
+        let original: PageItem
+        var item: PageItem
+        /// What the pen has drawn. It also went on after it had rested, and someone may have been writing.
+        var way: [PagePoint]
+        /// Where a line ended before it was attached to something.
+        let tip: PagePoint?
+        /// Where the pen is while the item has its first size. `nil` until it moves.
+        var start: PagePoint?
     }
 
     private unowned let pages: PagesController
-    private let preview: ShapePreview
+    private let preview: ItemPreview
+    private let mark: ConnectionMark
     private lazy var feedback = UICanvasFeedbackGenerator(view: pages.view)
     private var way: [CGPoint] = []
     /// Where the pen came to rest, and since when.
@@ -36,7 +40,8 @@ final class SketchController {
 
     init(_ pages: PagesController) {
         self.pages = pages
-        preview = ShapePreview(in: pages.content.layer)
+        preview = ItemPreview(in: pages.content.layer)
+        mark = ConnectionMark(pages)
     }
 
     /// Whether the pen holds a shape. PencilKit has given up the stroke by then.
@@ -49,9 +54,17 @@ final class SketchController {
             resting = points.first.map { ($0, .now) }
             waitForRest()
         case .moved:
-            if held == nil { follow(points) } else { size(to: points.last) }
+            if let page = held?.page {
+                held?.way += points.map { PagePoint(page.convert($0, from: pages.content)) }
+                size(to: points.last)
+            } else {
+                follow(points)
+            }
         case .ended, .cancelled:
             waiting?.cancel()
+            if let page = held?.page {
+                held?.way += points.map { PagePoint(page.convert($0, from: pages.content)) }
+            }
             finish()
             way = []
             resting = nil
@@ -99,54 +112,80 @@ final class SketchController {
             let target = pages.pageForStroke(at: start)
         else { return false }
         let points = way.map { PagePoint(target.view.convert($0, from: pages.content)) }
-        let color = PageColor(rgba: preset.color)
-        guard case .shape(let kind, let frame, let rotation)? = ShapeSketch(points),
-            let stroke = Stroke(
-                along: points,
-                ink: preset.inkType,
-                color: color,
-                width: preset.width,
-                id: target.page.freeID(for: .random())
-            )
-        else { return false }
+        let style = LineStyle(color: PageColor(rgba: preset.color), width: preset.width)
+        guard let sketch = ShapeSketch(points), let stroke = stroke(along: points, preset, on: target.page) else {
+            return false
+        }
         // The stroke has to go to the page first. PencilKit keeps it if that isn't possible.
         guard target.page.adding([stroke], forHighlights: false) != nil else { return false }
-        var shape = PageShape(kind: kind, frame: frame, stroke: LineStyle(color: color, width: preset.width))
-        shape.rotation = rotation
-        held = Held(page: target.view, original: shape, shape: shape, stroke: stroke)
+        let item = item(sketch, style, on: target)
+        held = Held(page: target.view, preset: preset, original: item, item: item, way: points, tip: sketch.tip)
         pages.giveUpStroke(on: target.page.page.id)
-        preview.show(shape, on: target.view)
+        preview.show([item], on: target.view)
         if let last = way.last { feedback.pathCompleted(at: pages.view.convert(last, from: pages.content)) }
         return true
     }
 
+    private func stroke(along way: [PagePoint], _ preset: Preset, on page: LoadedPage) -> Stroke? {
+        Stroke(
+            along: way,
+            ink: preset.inkType,
+            color: PageColor(rgba: preset.color),
+            width: preset.width,
+            id: page.freeID(for: .random())
+        )
+    }
+
+    private func item(_ sketch: ShapeSketch, _ style: LineStyle, on target: PagesController.Target) -> PageItem {
+        func connector(_ from: PagePoint, _ to: PagePoint, _ head: PageConnector.Head) -> PageItem {
+            var connector = PageConnector(from: from, to: to, stroke: style, end: head)
+            connector.from = mark.end(at: from, from: to, besides: nil, on: target.view, showing: false)
+            connector.to = mark.end(at: to, from: from, besides: connector.from, on: target.view)
+            let shapes = target.page.shapes
+            // Level with the place where it is attached now.
+            return .connector(connector.routed(among: shapes).leveled.routed(among: shapes))
+        }
+        switch sketch {
+        case .line(let from, let to): return connector(from, to, .none)
+        case .arrow(let from, let to): return connector(from, to, .arrow)
+        case .shape(let kind, let frame, let rotation):
+            var shape = PageShape(kind: kind, frame: frame, stroke: style)
+            shape.rotation = rotation
+            return .shape(shape)
+        }
+    }
+
     private func size(to point: CGPoint?) {
-        guard let point, let old = held, let last = way.last else { return }
-        let pen = PagePoint(old.page.convert(point, from: pages.content))
-        let grip: (corner: ResizeHandle, pen: PagePoint)
-        if let known = old.grip {
-            grip = known
+        guard let point, let held, let last = way.last else { return }
+        let pen = PagePoint(held.page.convert(point, from: pages.content))
+        let start: PagePoint
+        if let known = held.start {
+            start = known
         } else {
             let distance = hypot(point.x - last.x, point.y - last.y)
             let least = Self.shortestDrag / pages.scrollView.zoomScale
             guard distance > least else { return }
             // The first movement that is seen can already be a long one. Only the tolerance doesn't count.
             let part = least / distance
-            let start = CGPoint(x: last.x + (point.x - last.x) * part, y: last.y + (point.y - last.y) * part)
-            grip = (old.original.nearestCorner(to: pen), PagePoint(old.page.convert(start, from: pages.content)))
-            held?.grip = grip
+            let edge = CGPoint(x: last.x + (point.x - last.x) * part, y: last.y + (point.y - last.y) * part)
+            start = PagePoint(held.page.convert(edge, from: pages.content))
+            self.held?.start = start
         }
-        let corner = old.original.place(of: grip.corner)
-        var shape = old.original
-        if shape.frame.width == shape.frame.height {
-            let fixed = shape.place(of: grip.corner.opposite)
-            let length = max(grip.pen.distance(to: fixed), 1)
-            shape = shape.scaled(by: pen.distance(to: fixed) / length, holding: grip.corner)
-        } else {
-            shape = shape.resized(moving: grip.corner, to: corner + pen - grip.pen)
+        let item: PageItem
+        switch held.original {
+        case .shape(let shape): item = .shape(shape.sized(from: start, to: pen))
+        case .connector(let line):
+            item = .connector(self.line(line, on: held.page, to: (held.tip ?? start) + pen - start))
+        case .ink, .group, .other: return
         }
-        held?.shape = shape
-        preview.show(shape, on: old.page)
+        self.held?.item = item
+        preview.show([item], on: held.page)
+    }
+
+    private func line(_ line: PageConnector, on page: PageView, to tip: PagePoint) -> PageConnector {
+        var line = line
+        line.to = mark.end(at: tip, from: line.ends[0], besides: line.from, on: page)
+        return line.leveled.routed(among: pages.session.pages[page.page]?.loaded?.shapes ?? [:])
     }
 
     // MARK: Finishing
@@ -156,10 +195,12 @@ final class SketchController {
     func finish() {
         guard let held else { return }
         self.held = nil
+        mark.hide()
         pages.finishShape()
         let (session, page) = (pages.session, held.page.page)
         guard let before = session.pages[page]?.loaded,
-            let drawn = before.adding([held.stroke], forHighlights: false),
+            let stroke = stroke(along: held.way, held.preset, on: before),
+            let drawn = before.adding([stroke], forHighlights: false),
             session.perform(.contents([page: [drawn]])),
             let loaded = session.pages[page]?.loaded
         else {
@@ -168,15 +209,44 @@ final class SketchController {
             return
         }
         let erased = loaded.changes(
-            of: PageSelection(strokes: [held.stroke.id]),
+            of: PageSelection(strokes: [stroke.id]),
             strokes: { _ in [] },
-            shapes: { [$0] }
+            items: { [$0] }
         )
-        session.perform(
-            .contents([page: erased + [.items(.adding([.object(held.shape.fields)], to: loaded))]])
-        )
+        session.perform(.contents([page: erased + [.items(.adding([held.item], to: loaded))]]))
         pages.show(page) { [self] in
             if self.held == nil { preview.hide() }
         }
+    }
+}
+
+extension ShapeSketch {
+    fileprivate var tip: PagePoint? {
+        switch self {
+        case .line(_, let tip), .arrow(_, let tip): tip
+        case .shape: nil
+        }
+    }
+}
+
+extension PageConnector {
+    /// A free end is exactly level with the start or below it if it nearly was.
+    fileprivate var leveled: PageConnector {
+        guard case .free(let end) = to else { return self }
+        var line = self
+        line.to = .free(ShapeSketch.leveled(end, from: ends[0]))
+        return line
+    }
+}
+
+extension PageShape {
+    /// The pen holds the corner that it is next to. A square or a circle stays one.
+    fileprivate func sized(from start: PagePoint, to pen: PagePoint) -> PageShape {
+        let corner = nearestCorner(to: start)
+        guard frame.width == frame.height else {
+            return resized(moving: corner, to: place(of: corner) + pen - start)
+        }
+        let fixed = place(of: corner.opposite)
+        return scaled(by: pen.distance(to: fixed) / max(start.distance(to: fixed), 1), holding: corner)
     }
 }

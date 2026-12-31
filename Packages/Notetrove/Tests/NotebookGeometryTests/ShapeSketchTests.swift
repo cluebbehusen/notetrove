@@ -129,15 +129,12 @@ private let seeds = Array(UInt64(1)...12)
     }
 
     @Test func nearlyLevelLinesBecomeLevel() {
-        #expect(
-            ShapeSketch(points((0, 0), (200, 8))) == .line(from: PagePoint(x: 0, y: 0), to: PagePoint(x: 200, y: 0))
-        )
-        #expect(
-            ShapeSketch(points((0, 0), (-6, 200))) == .line(from: PagePoint(x: 0, y: 0), to: PagePoint(x: 0, y: 200))
-        )
-        #expect(
-            ShapeSketch(points((0, 0), (200, 90))) == .line(from: PagePoint(x: 0, y: 0), to: PagePoint(x: 200, y: 90))
-        )
+        let start = PagePoint(x: 0, y: 0)
+        #expect(ShapeSketch.leveled(PagePoint(x: 200, y: 8), from: start) == PagePoint(x: 200, y: 0))
+        #expect(ShapeSketch.leveled(PagePoint(x: -6, y: 200), from: start) == PagePoint(x: 0, y: 200))
+        #expect(ShapeSketch.leveled(PagePoint(x: 200, y: 90), from: start) == PagePoint(x: 200, y: 90))
+        // What was drawn stays as it is, because a shape can be at the end.
+        #expect(ShapeSketch(points((0, 0), (200, 8))) == .line(from: start, to: PagePoint(x: 200, y: 8)))
     }
 
     @Test func aSmallHookAtTheEndIsIgnored() {

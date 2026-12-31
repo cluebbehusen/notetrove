@@ -78,6 +78,38 @@ final class PagesSetting {
         return loaded.editableShapes
     }
 
+    func connectors(in pages: PagesController) throws -> [PageConnector] {
+        let loaded = try #require(pages.session.pages[pages.session.pageList.pages[0]]?.loaded)
+        return loaded.editableItems.compactMap(\.connector)
+    }
+
+    func add(_ items: PageItem..., in pages: PagesController) throws {
+        let id = pages.session.pageList.pages[0]
+        let loaded = try #require(pages.session.pages[id]?.loaded)
+        #expect(pages.session.perform(.contents([id: [.items(.adding(items, to: loaded))]])))
+    }
+
+    /// Selects or moves something with the lasso.
+    func drag(_ places: (Double, Double)..., in pages: PagesController) throws {
+        let points = try places.map { try place($0.0, $0.1, in: pages) }
+        pages.lasso.pen(.began, Array(points.prefix(1)))
+        for point in points.dropFirst() { pages.lasso.pen(.moved, [point]) }
+        pages.lasso.pen(.ended, points.suffix(1))
+    }
+
+    /// Draws a line through these places and doesn't lift the pen.
+    func sketch(_ corners: [(Double, Double)], in pages: PagesController) throws {
+        let points = zip(corners, corners.dropFirst()).flatMap { start, end in
+            (0...20).map { step in
+                let part = Double(step) / 20
+                return (start.0 + (end.0 - start.0) * part, start.1 + (end.1 - start.1) * part)
+            }
+        }
+        let places = try points.map { try place($0.0, $0.1, in: pages) }
+        pages.sketch.pen(.began, Array(places.prefix(1)))
+        pages.sketch.pen(.moved, Array(places.dropFirst()))
+    }
+
     @discardableResult
     func addBox(_ frame: PageRect, in pages: PagesController) throws -> PageShape {
         let id = pages.session.pageList.pages[0]

@@ -24,6 +24,10 @@ public struct ItemChange: Hashable, Sendable {
         return removed.isEmpty ? nil : ItemChange(removed: removed, inserted: inserted)
     }
 
+    public static func adding(_ items: [PageItem], to page: LoadedPage) -> ItemChange {
+        adding(items.compactMap(\.fields), to: page)
+    }
+
     /// Adds items on top of the other shapes. They lie directly below the ink, because a fill would cover writing.
     public static func adding(_ items: [JSONValue], to page: LoadedPage) -> ItemChange {
         let ink = page.contents.items.firstIndex { if case .ink = $0 { true } else { false } }

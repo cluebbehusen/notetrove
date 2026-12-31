@@ -45,7 +45,7 @@ final class EraserController {
     }
 
     /// What a touch at this point would remove completely. The circle shows how far the eraser reaches.
-    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke], shapes: [PageShape])? {
+    func preview(at point: CGPoint) -> (page: PageView, strokes: [Stroke], items: [PageItem])? {
         guard let target = pages.editablePage(at: point) else {
             hidePreview()
             return nil
@@ -57,7 +57,7 @@ final class EraserController {
         let strokes = target.page.editableLayers.flatMap(\.strokes)
         return (
             target.view, strokes.filter { isTouched($0, on: target.view.page, along: way, radius: radius) },
-            shapes(on: target.page, along: way, radius: radius)
+            items(on: target.page, along: way, radius: radius)
         )
     }
 
@@ -90,8 +90,8 @@ final class EraserController {
             return InkChange.replacing(replacements, in: layer).map(ContentChange.ink)
         }
         if pages.tools.eraser == .wholeStrokes {
-            let touched = PageSelection(items: Set(shapes(on: loaded, along: way, radius: radius).map(\.id)))
-            changes += loaded.changes(of: touched, strokes: { [$0] }, shapes: { _ in [] })
+            let touched = PageSelection(items: Set(items(on: loaded, along: way, radius: radius).map(\.id)))
+            changes += loaded.changes(of: touched, strokes: { [$0] }, items: { _ in [] })
         }
         guard !changes.isEmpty else { return }
         if pages.session.perform(.contents([page.page: changes]), joinsLast: hasErased) {
@@ -100,9 +100,9 @@ final class EraserController {
         }
     }
 
-    private func shapes(on page: LoadedPage, along way: [PagePoint], radius: CGFloat) -> [PageShape] {
-        page.editableShapes.filter { shape in
-            let trace = ShapeTrace(shape)
+    private func items(on page: LoadedPage, along way: [PagePoint], radius: CGFloat) -> [PageItem] {
+        page.editableItems.filter { item in
+            guard let trace = item.trace else { return false }
             return zip(way, way.dropFirst()).contains { trace.isTouched(from: $0, to: $1, radius: radius) }
         }
     }

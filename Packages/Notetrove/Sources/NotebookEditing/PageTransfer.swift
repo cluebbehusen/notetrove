@@ -32,19 +32,20 @@ public struct PageTransfer: Sendable {
             ink.append(addition)
         }
         let taken = target.contents.items.nestedIDs
-        let shapes = source.editableShapes.filter { selection.items.contains($0.id) }
+        let leaving = source.editableItems.filter { selection.items.contains($0.id) }
         let names = Dictionary(
-            uniqueKeysWithValues: shapes.map { ($0.id, taken.contains($0.id) ? ItemID() : $0.id) }
+            uniqueKeysWithValues: leaving.map { ($0.id, taken.contains($0.id) ? ItemID() : $0.id) }
         )
-        let removed = source.changes(of: selection, strokes: { _ in [] }, shapes: { _ in [] })
+        let removed = source.changes(of: selection, strokes: { _ in [] }, items: { _ in [] })
         guard !removed.isEmpty else { return nil }
-        let arrivingShapes = shapes.map { shape in
-            JSONValue.object(shape.copy(as: names[shape.id, default: shape.id]).moved(by: place).fields)
+        let items = leaving.compactMap { item in
+            let moved = item.moved(by: place, with: selection.items)
+            return moved.copy(as: names[item.id, default: item.id], renaming: names).fields
         }
-        let inserted = ink + (shapes.isEmpty ? [] : [.items(.adding(arrivingShapes, to: target))])
+        let inserted = ink + (items.isEmpty ? [] : [.items(.adding(items, to: target))])
         change = .contents([source.page.id: removed, target.page.id: inserted])
         self.strokes = strokes
-        items = names
+        self.items = names
     }
 
     /// The same strokes and shapes on their new page.

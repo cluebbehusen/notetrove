@@ -19,14 +19,14 @@ private func shape(_ kind: PageShape.Kind = .rectangle(radius: 0), rotation: Dou
 
 private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(to: two) < 0.001 }
 
-@Suite struct ShapeTraceTests {
+@Suite struct ItemTraceTests {
     @Test func aPointCanTouchTheLine() {
-        let trace = ShapeTrace(shape())
+        let trace = ItemTrace(shape())
         #expect(trace.isTouched(at: PagePoint(x: 95, y: 120), radius: 4))
         #expect(!trace.isTouched(at: PagePoint(x: 94, y: 120), radius: 4))
         #expect(!trace.isTouched(at: PagePoint(x: 140, y: 120), radius: 4))
         #expect(trace.isTouched(from: PagePoint(x: 140, y: 120), to: PagePoint(x: 300, y: 120), radius: 4))
-        #expect(!ShapeTrace(shape(width: nil)).isTouched(at: PagePoint(x: 95, y: 120), radius: 4))
+        #expect(!ItemTrace(shape(width: nil)).isTouched(at: PagePoint(x: 95, y: 120), radius: 4))
         #expect(trace.contains(PagePoint(x: 140, y: 120)) && !trace.contains(PagePoint(x: 90, y: 120)))
     }
 
@@ -34,19 +34,31 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
         let line = PageShape.Kind.polyline([
             PagePoint(x: 0, y: 1), PagePoint(x: 0.5, y: 0), PagePoint(x: 1, y: 1),
         ])
-        let trace = ShapeTrace(shape(line))
+        let trace = ItemTrace(shape(line))
         #expect(!trace.contains(PagePoint(x: 140, y: 120)))
         #expect(!trace.isTouched(at: PagePoint(x: 140, y: 140), radius: 2))
         #expect(trace.isTouched(at: PagePoint(x: 140, y: 100), radius: 2))
     }
 
     @Test func turnedShapesAreWhereTheyAreDrawn() {
-        let trace = ShapeTrace(shape(rotation: 90))
+        let trace = ItemTrace(shape(rotation: 90))
         #expect(trace.contains(PagePoint(x: 140, y: 85)) && !trace.contains(PagePoint(x: 105, y: 120)))
     }
 
+    @Test func aConnectorIsOnlyItsLine() {
+        let line = PageConnector(
+            from: PagePoint(x: 0, y: 0),
+            to: PagePoint(x: 100, y: 0),
+            stroke: LineStyle(color: .black, width: 4)
+        )
+        let trace = ItemTrace(line)
+        #expect(trace.isTouched(at: PagePoint(x: 50, y: 5), radius: 3))
+        #expect(!trace.isTouched(at: PagePoint(x: 50, y: 6), radius: 3))
+        #expect(!trace.contains(PagePoint(x: 50, y: 0)))
+    }
+
     @Test func containsStrokesAndShapesCompletely() throws {
-        let trace = ShapeTrace(shape(.ellipse))
+        let trace = ItemTrace(shape(.ellipse))
         func stroke(from: PagePoint, to: PagePoint, width: Double = 1) throws -> StrokeTrace {
             let points = [from, to].map { StrokePoint(x: $0.x, y: $0.y, width: width) }
             return StrokeTrace(try #require(Stroke(id: StrokeID(value: 1), ink: .pen, color: .black, points: points)))
@@ -58,30 +70,30 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
         #expect(!trace.contains(wide))
         var inner = shape()
         inner.frame = PageRect(x: 130, y: 115, width: 20, height: 10)
-        #expect(trace.contains(ShapeTrace(inner)) && !ShapeTrace(inner).contains(trace))
+        #expect(trace.contains(ItemTrace(inner)) && !ItemTrace(inner).contains(trace))
         var line = shape(.polyline([PagePoint(x: 0, y: 0.5), PagePoint(x: 1, y: 0.5)]))
         line.frame = PageRect(x: 120, y: 115, width: 40, height: 10)
-        #expect(trace.contains(ShapeTrace(line)))
+        #expect(trace.contains(ItemTrace(line)))
         line.frame.width = 80
-        #expect(!trace.contains(ShapeTrace(line)))
+        #expect(!trace.contains(ItemTrace(line)))
         // Its line sticks out, and nothing else.
         line.frame = PageRect(x: 120, y: 104, width: 40, height: 0)
-        #expect(trace.contains(ShapeTrace(line)))
+        #expect(trace.contains(ItemTrace(line)))
         line.stroke?.width = 20
-        #expect(!trace.contains(ShapeTrace(line)))
+        #expect(!trace.contains(ItemTrace(line)))
         // The corners are in the arms of a U, and the middle is in its opening.
         let corners = [(0, 0), (0.3, 0), (0.3, 0.7), (0.7, 0.7), (0.7, 0), (1, 0), (1, 1), (0, 1)]
         var open = shape(.polygon(corners.map(PagePoint.init)))
         open.frame = PageRect(x: 100, y: 100, width: 200, height: 100)
         inner.frame = PageRect(x: 120, y: 120, width: 160, height: 20)
-        #expect(!ShapeTrace(open).contains(ShapeTrace(inner)))
+        #expect(!ItemTrace(open).contains(ItemTrace(inner)))
         // It leaves the shape only between a quarter and the middle of its way.
         line.frame = PageRect(x: 145, y: 120, width: 145, height: 10)
-        #expect(!ShapeTrace(open).contains(ShapeTrace(line)))
+        #expect(!ItemTrace(open).contains(ItemTrace(line)))
     }
 
     @Test func aLassoEnclosesMostOfAShape() {
-        let trace = ShapeTrace(shape())
+        let trace = ItemTrace(shape())
         func region(to right: Double) -> Region {
             Region(lasso: PageRect(x: 90, y: 90, width: right - 90, height: 60).corners)
         }
@@ -149,7 +161,7 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
     }
 }
 
-extension ShapeTrace {
+extension ItemTrace {
     fileprivate func isTouched(at point: PagePoint, radius: Double) -> Bool {
         isTouched(from: point, to: point, radius: radius)
     }

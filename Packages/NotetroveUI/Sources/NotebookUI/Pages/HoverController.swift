@@ -20,7 +20,7 @@ final class HoverController: NSObject {
     private var tip: CGPoint?
     /// What is marked, in the order of the page.
     private(set) var strokes: [Stroke] = []
-    private(set) var shapes: [PageShape] = []
+    private(set) var items: [PageItem] = []
 
     init(_ pages: PagesController) {
         self.pages = pages
@@ -46,7 +46,7 @@ final class HoverController: NSObject {
     func show(at point: CGPoint) {
         guard !pages.session.isPenDown, pages.editor.palette == nil else { return hide() }
         tip = point
-        var found: (page: PageView, strokes: [Stroke], shapes: [PageShape])?
+        var found: (page: PageView, strokes: [Stroke], items: [PageItem])?
         if pages.tools.tool == .eraser {
             found = pages.eraser.preview(at: point)
         } else {
@@ -55,12 +55,12 @@ final class HoverController: NSObject {
         if pages.tools.tool == .lasso {
             switch pages.lasso.preview(at: point) {
             case (let page, .stroke(let stroke))?: found = (page, [stroke], [])
-            case (let page, .shape(let shape))?: found = (page, [], [shape])
+            case (let page, .item(let item))?: found = (page, [], [item])
             case nil: break
             }
         }
         guard let found else { return hideMark() }
-        showMark(on: found.strokes, found.shapes, of: found.page)
+        showMark(on: found.strokes, found.items, of: found.page)
     }
 
     /// The page or the tool can change under a tip that doesn't move.
@@ -78,14 +78,14 @@ final class HoverController: NSObject {
 
     private func hideMark() {
         strokes = []
-        shapes = []
+        items = []
         mark.path = nil
     }
 
-    private func showMark(on strokes: [Stroke], _ shapes: [PageShape], of page: PageView) {
-        guard strokes != self.strokes || shapes != self.shapes else { return }
+    private func showMark(on strokes: [Stroke], _ items: [PageItem], of page: PageView) {
+        guard strokes != self.strokes || items != self.items else { return }
         self.strokes = strokes
-        self.shapes = shapes
+        self.items = items
         let color = pages.tools.tool == .eraser ? Theme.margin : Theme.accent
         mark.fillColor = UIColor(color).resolvedColor(with: pages.traitCollection).withAlphaComponent(0.25).cgColor
         let margin = Self.margin / pages.scrollView.zoomScale / page.placeScale
@@ -93,8 +93,14 @@ final class HoverController: NSObject {
         for stroke in strokes {
             path.addPath(Self.outline(of: pages.traces.trace(of: stroke, on: page.page), margin: margin))
         }
-        for shape in shapes {
-            path.addPath(Self.band(along: shape.path, radius: (shape.stroke?.width ?? 0) / 2 + margin))
+        for item in items {
+            switch item {
+            case .shape(let shape):
+                path.addPath(Self.band(along: shape.path, radius: (shape.stroke?.width ?? 0) / 2 + margin))
+            case .connector(let connector):
+                path.addPath(Self.band(along: .make(connector.path), radius: connector.stroke.width / 2 + margin))
+            case .ink, .group, .other: break
+            }
         }
         var place = page.placeInContent
         mark.path = path.copy(using: &place)

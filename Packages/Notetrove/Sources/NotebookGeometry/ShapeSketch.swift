@@ -30,6 +30,8 @@ public enum ShapeSketch: Hashable, Sendable {
 // MARK: - Lines
 
 extension ShapeSketch {
+    /// Shorter ones are more likely letters or dashes.
+    private static let shortestLine = 30.0
     /// How far a straight line can bend, as a part of its length.
     private static let straightness = 0.08
     /// Lines that are nearly level or upright become exactly that. In radians.
@@ -40,8 +42,8 @@ extension ShapeSketch {
         let (start, end) = (points[0], points[points.count - 1])
         let length = start.distance(to: end)
         // A small hook appears when the pen is lifted. A line that turns back is something else.
-        guard points.pathLength < length * 1.2 else { return nil }
-        return .line(from: start, to: leveled(end, from: start))
+        guard length >= shortestLine, points.pathLength < length * 1.2 else { return nil }
+        return .line(from: start, to: end)
     }
 
     private static func isStraight(_ points: [PagePoint]) -> Bool {
@@ -55,7 +57,8 @@ extension ShapeSketch {
         let start = points[0]
         let distances = points.map(start.distance)
         let length = distances.reduce(0, max)
-        guard let turn = turningPoint(distances, by: length * 0.05), distances[turn] > length * 0.7,
+        guard length >= shortestLine, let turn = turningPoint(distances, by: length * 0.05),
+            distances[turn] > length * 0.7,
             isStraight(Array(points[...turn]))
         else { return nil }
         let direction = (points[turn] - start) * (1 / distances[turn])
@@ -68,7 +71,7 @@ extension ShapeSketch {
         guard box.width > length * 0.05, box.width < length * 0.6, box.height > length * 0.06,
             box.height < length * 0.9, head.pathLength < length * 2
         else { return nil }
-        return .arrow(from: start, to: leveled(start + direction * (box.x + box.width), from: start))
+        return .arrow(from: start, to: start + direction * (box.x + box.width))
     }
 
     /// Where the way leads back for the first time, by more than a small hook.
@@ -81,7 +84,8 @@ extension ShapeSketch {
         return nil
     }
 
-    private static func leveled(_ end: PagePoint, from start: PagePoint) -> PagePoint {
+    /// The end of a line that is exactly level or upright if it nearly was.
+    public static func leveled(_ end: PagePoint, from start: PagePoint) -> PagePoint {
         let (across, down) = (abs(end.x - start.x), abs(end.y - start.y))
         if down < across * tan(levelAngle) { return PagePoint(x: end.x, y: start.y) }
         if across < down * tan(levelAngle) { return PagePoint(x: start.x, y: end.y) }

@@ -1,18 +1,29 @@
 public import NotebookFormat
 
-/// The outline of a shape where it is on the page. Used to find what a point touches or a lasso encloses.
-public struct ShapeTrace: Sendable {
+/// The line of a shape or a connector where it is on the page. Used to find what a point touches or a lasso encloses.
+public struct ItemTrace: Sendable {
     private let sides: [Segment]
     private let area: Region?
     private let halfWidth: Double
 
     public init(_ shape: PageShape) {
         let outline = shape.outline.map(shape.turn.applied)
-        let points = outline.flattened[0]
-        let isClosed = outline.elements.last == .close
-        sides = zip(points, points.dropFirst() + (isClosed ? points.prefix(1) : [])).map(Segment.init)
-        area = isClosed ? Region(outline) : nil
+        sides = outline.sides
+        area = outline.isClosed ? Region(outline) : nil
         halfWidth = (shape.stroke?.width ?? 0) / 2
+    }
+
+    public init(_ connector: PageConnector) {
+        sides = connector.path.sides
+        area = nil
+        halfWidth = connector.stroke.width / 2
+    }
+
+    /// The point of the line that is nearest to another one.
+    func nearestPoint(to point: PagePoint) -> PagePoint {
+        sides.map { $0.nearestPoint(to: point) }.reduce(sides[0].start) {
+            $1.distance(to: point) < $0.distance(to: point) ? $1 : $0
+        }
     }
 
     /// Whether a round tool with this radius touches the line of the shape on its way from one point to another.
@@ -31,7 +42,7 @@ public struct ShapeTrace: Sendable {
         !trace.lines.isEmpty && encloses(trace.lines)
     }
 
-    public func contains(_ other: ShapeTrace) -> Bool {
+    public func contains(_ other: ItemTrace) -> Bool {
         encloses(other.sides.map { StrokeTrace.Line(start: $0.start, end: $0.end, radius: other.halfWidth) })
     }
 
@@ -60,6 +71,16 @@ public struct ShapeTrace: Sendable {
             return (sum.0 + length * Double(parts) / Double(Self.partsPerSide), sum.1 + length)
         }
         return inside > total / 2
+    }
+}
+
+extension PathData {
+    fileprivate var isClosed: Bool { elements.last == .close }
+
+    /// The first part of the path as straight lines.
+    var sides: [Segment] {
+        let points = flattened[0]
+        return zip(points, points.dropFirst() + (isClosed ? points.prefix(1) : [])).map(Segment.init)
     }
 }
 

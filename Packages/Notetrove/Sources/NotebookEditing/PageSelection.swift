@@ -2,50 +2,28 @@ public import NotebookFormat
 import NotebookGeometry
 
 extension LoadedPage {
-    /// The shapes that can be changed, from bottom to top.
-    ///
-    /// A connector has to follow a shape that it is attached to, which this version can't do yet.
-    public var editableShapes: [PageShape] {
-        let attached = attachedItems(in: contents.items)
-        return contents.items.compactMap { item in
-            guard case .shape(let shape) = item, !shape.isLocked, !attached.contains(shape.id) else { return nil }
-            return shape
+    /// What a tap selects: the topmost shape or connector whose line is there, or else the smallest shape around the point.
+    public func item(at point: PagePoint, radius: Double) -> PageItem? {
+        let items = editableItems
+        if let touched = items.last(where: { $0.trace?.isTouched(from: point, to: point, radius: radius) == true }) {
+            return touched
         }
-    }
-
-    private func attachedItems(in items: [PageItem]) -> Set<ItemID> {
-        items.reduce(into: []) { ids, item in
-            switch item {
-            case .connector(let connector):
-                for case .attached(let id, _) in [connector.from, connector.to] { ids.insert(id) }
-            case .group(let group): ids.formUnion(attachedItems(in: group.items))
-            case .ink, .shape, .other: break
-            }
-        }
-    }
-
-    /// The shape that a tap selects: the topmost whose line is there, or else the smallest one around the point.
-    public func shape(at point: PagePoint, radius: Double) -> PageShape? {
-        let shapes = editableShapes.map { (shape: $0, trace: ShapeTrace($0)) }
-        if let touched = shapes.last(where: { $0.trace.isTouched(from: point, to: point, radius: radius) }) {
-            return touched.shape
-        }
-        return shapes.filter { $0.trace.contains(point) }
-            .min { $0.shape.frame.area < $1.shape.frame.area }?.shape
+        return items.compactMap(\.shape).filter { ItemTrace($0).contains(point) }
+            .min { $0.frame.area < $1.frame.area }.map(PageItem.shape)
     }
 
     /// What is left of a selection after the page has changed.
     public func existing(_ selection: PageSelection) -> PageSelection {
         PageSelection(
             strokes: selection.strokes.intersection(editableLayers.flatMap(\.strokes).map(\.id)),
-            items: selection.items.intersection(editableShapes.map(\.id))
+            items: selection.items.intersection(editableItems.map(\.id))
         )
     }
 
-    /// Also what lies completely inside of the selected shapes. It moves with them, as if it was written on them.
+    /// Also what lies completely inside of the selected shapes, as if it was drawn on them, and connectors between them.
     public func includingContents(of selection: PageSelection) -> PageSelection {
-        let shapes = editableShapes
-        let holders = shapes.filter { selection.items.contains($0.id) }.map(ShapeTrace.init)
+        let items = editableItems
+        let holders = items.compactMap(\.shape).filter { selection.items.contains($0.id) }.map(ItemTrace.init)
         guard !holders.isEmpty else { return selection }
         let strokes = editableLayers.flatMap(\.strokes).filter { stroke in
             guard !selection.strokes.contains(stroke.id) else { return false }
@@ -54,13 +32,28 @@ extension LoadedPage {
             let trace = StrokeTrace(stroke)
             return near.contains { $0.contains(trace) }
         }
-        let items = shapes.filter { shape in
-            !selection.items.contains(shape.id) && holders.contains { $0.contains(ShapeTrace(shape)) }
-        }
-        return PageSelection(
+        var all = PageSelection(
             strokes: selection.strokes.union(strokes.map(\.id)),
-            items: selection.items.union(items.map(\.id))
+            items: selection.items.union(items.filter { isInside($0, holders) }.map(\.id))
         )
+        all.items.formUnion(
+            items.compactMap(\.connector).filter { connects($0, all.items, holders) }.map(\.id)
+        )
+        return all
+    }
+
+    private func isInside(_ item: PageItem, _ holders: [ItemTrace]) -> Bool {
+        // What a connector is attached to decides about it, and not where it runs.
+        guard item.connector?.items.isEmpty != false, let trace = item.trace else { return false }
+        return holders.contains { $0.contains(trace) }
+    }
+
+    /// Whether everything that a connector is attached to is among these items, and its free end inside of one.
+    private func connects(_ connector: PageConnector, _ items: Set<ItemID>, _ holders: [ItemTrace]) -> Bool {
+        let isFreeOutside = [connector.from, connector.to].contains { end in
+            if case .free(let point) = end { !holders.contains { $0.contains(point) } } else { false }
+        }
+        return !connector.items.isEmpty && connector.items.isSubset(of: items) && !isFreeOutside
     }
 
     /// The box around everything in a selection.
@@ -72,16 +65,27 @@ extension LoadedPage {
     /// The boxes around everything in a selection, one by one.
     public func boxes(of selection: PageSelection) -> [PageRect] {
         let strokes = editableLayers.flatMap(\.strokes).filter { selection.strokes.contains($0.id) }
-        let shapes = editableShapes.filter { selection.items.contains($0.id) }
-        return strokes.compactMap { StrokeTrace($0).bounds } + shapes.map(\.drawnBounds)
+        let items = editableItems.filter { selection.items.contains($0.id) }
+        return strokes.compactMap { StrokeTrace($0).bounds } + items.compactMap(\.shape).map(\.drawnBounds)
+            + items.compactMap(\.connector).map(\.bounds)
     }
 
-    /// Puts others in the place of the selected strokes and shapes, or nothing where the list is empty. There are no changes
-    /// if everything stays the same.
+    /// The boxes around everything that can be seen of a selection. The one around a connector can be mostly empty.
+    public func visibleBoxes(of selection: PageSelection) -> [PageRect] {
+        let connectors = editableItems.compactMap(\.connector).filter { selection.items.contains($0.id) }
+        let rest = PageSelection(
+            strokes: selection.strokes,
+            items: selection.items.subtracting(connectors.map(\.id))
+        )
+        return boxes(of: rest) + connectors.flatMap(\.sideBoxes)
+    }
+
+    /// Puts others in the place of the selected strokes and items, or nothing where the list is empty. Connectors follow.
+    /// There are no changes if everything stays the same.
     public func changes(
         of selection: PageSelection,
         strokes: (Stroke) -> [Stroke],
-        shapes: (PageShape) -> [PageShape]
+        items: (PageItem) -> [PageItem]
     ) -> [ContentChange] {
         let ink = editableLayers.compactMap { layer in
             let selected = layer.strokes.filter { selection.strokes.contains($0.id) }
@@ -91,14 +95,22 @@ extension LoadedPage {
             }
             return InkChange.replacing(new, in: layer)
         }
-        let selected = editableShapes.filter { selection.items.contains($0.id) }
-        let new: [ItemID: [JSONValue]] = selected.reduce(into: [:]) { changed, shape in
-            let shapes = shapes(shape)
-            if shapes != [shape] { changed[shape.id] = shapes.map { JSONValue.object($0.fields) } }
-        }
+        let selected = editableItems.filter { selection.items.contains($0.id) }
+        let old = contents.items.reduce(into: [:]) { $0[$1.id] = [$1] }
+        let new = connecting(selected.reduce(into: [:]) { $0[$1.id] = items($1) }).filter { $0.value != old[$0.key] }
         // Items come last, because layers of ink are found by their place among them.
         return ink.map(ContentChange.ink)
-            + [ItemChange.replacing(new, on: self)].compactMap(\.self).map(ContentChange.items)
+            + [ItemChange.replacing(new.mapValues { $0.compactMap(\.fields) }, on: self)].compactMap(\.self)
+            .map(ContentChange.items)
+    }
+
+    /// Moves a selection on its page.
+    public func moving(_ selection: PageSelection, by place: PageTransform) -> [ContentChange] {
+        changes(
+            of: selection,
+            strokes: { [$0.moved(by: place)] },
+            items: { [$0.moved(by: place, with: selection.items)] }
+        )
     }
 }
 
@@ -110,5 +122,5 @@ extension Stroke {
 }
 
 extension PageRect {
-    fileprivate var area: Double { width * height }
+    var area: Double { width * height }
 }

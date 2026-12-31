@@ -10,6 +10,8 @@ final class EditorState {
     var isScrolling = false
     /// Where the selected strokes are on the screen, `nil` if nothing is selected.
     var selection: CGRect?
+    /// The connector that is selected alone.
+    var selectedConnector: PageConnector?
     /// Whether a stroke couldn't be added to a page. It has disappeared, and someone has to know.
     var hasLostStroke = false
 
