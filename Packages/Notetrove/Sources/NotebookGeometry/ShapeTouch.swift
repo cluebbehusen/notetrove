@@ -40,7 +40,9 @@ public struct ShapeTrace: Sendable {
 
     public func contains(_ other: ShapeTrace) -> Bool {
         // The middle of a side can be outside although both of its ends are inside.
-        other.sides.allSatisfy { contains($0.start) && contains(($0.start + $0.end) * 0.5) }
+        other.sides.allSatisfy { side in
+            [side.start, (side.start + side.end) * 0.5, side.end].allSatisfy(contains)
+        }
     }
 
     /// A long side can be partly in a region.
