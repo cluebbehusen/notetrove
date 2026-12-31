@@ -57,7 +57,7 @@ public struct PageShape: Hashable, Sendable {
         switch kind {
         case .rectangle(let radius) where radius > 0: fields["radius"] = .rounded(radius)
         case .polygon(let points), .polyline(let points):
-            fields["points"] = JSONValue(points.map { JSONValue($0) })
+            fields["points"] = JSONValue(points.map { JSONValue(relative: $0) })
         default: break
         }
         fields["stroke"] = stroke?.json(replacing: nil)

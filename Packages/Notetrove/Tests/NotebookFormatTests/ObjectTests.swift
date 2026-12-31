@@ -180,6 +180,9 @@ private func label(_ changes: JSONObject = [:]) -> JSONValue {
         }
         let plain = PageShape(kind: .ellipse, frame: PageRect(x: 1, y: 2, width: 3, height: 4), stroke: nil)
         #expect(plain.fields.keys == ["type", "id", "kind", "frame"])
+        // On a large frame, three decimals could be seen.
+        let third = PageShape(kind: .polygon([PagePoint(x: 1.0 / 3, y: 0)]), frame: plain.frame, stroke: nil)
+        #expect(third.fields["points"] == [[0.333333, 0]])
     }
 }
 

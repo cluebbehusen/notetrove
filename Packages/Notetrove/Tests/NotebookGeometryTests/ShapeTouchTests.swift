@@ -70,6 +70,9 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
         open.frame = PageRect(x: 100, y: 100, width: 200, height: 100)
         inner.frame = PageRect(x: 120, y: 120, width: 160, height: 20)
         #expect(!ShapeTrace(open).contains(ShapeTrace(inner)))
+        // It leaves the shape only between a quarter and the middle of its way.
+        line.frame = PageRect(x: 145, y: 120, width: 145, height: 10)
+        #expect(!ShapeTrace(open).contains(ShapeTrace(line)))
     }
 
     @Test func aLassoEnclosesMostOfAShape() {

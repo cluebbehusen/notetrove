@@ -31,6 +31,7 @@ public struct ShapeTrace: Sendable {
         let lines = trace.lines
         return !lines.isEmpty
             && lines.allSatisfy { line in
+                guard isInside(Segment(start: line.start, end: line.end)) else { return false }
                 let (across, down) = (PagePoint(x: line.radius, y: 0), PagePoint(x: 0, y: line.radius))
                 return [line.start, line.end].allSatisfy { end in
                     [across, across * -1, down, down * -1].allSatisfy { contains(end + $0) }
@@ -39,10 +40,12 @@ public struct ShapeTrace: Sendable {
     }
 
     public func contains(_ other: ShapeTrace) -> Bool {
-        // The middle of a side can be outside although both of its ends are inside.
-        other.sides.allSatisfy { side in
-            [side.start, (side.start + side.end) * 0.5, side.end].allSatisfy(contains)
-        }
+        other.sides.allSatisfy(isInside)
+    }
+
+    /// A line can leave a concave shape and come back.
+    private func isInside(_ line: Segment) -> Bool {
+        contains(line.start) && contains(line.end) && !sides.contains { $0.crosses(line) }
     }
 
     /// A long side can be partly in a region.
