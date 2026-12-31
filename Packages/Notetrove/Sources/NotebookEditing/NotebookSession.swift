@@ -26,10 +26,11 @@ public final class NotebookSession {
     /// Whether someone is drawing, or has just finished and the change isn't here yet. Pages aren't replaced then.
     public var isPenDown = false {
         didSet {
-            guard !isPenDown, !postponedPages.isEmpty else { return }
+            guard !isPenDown, isPageListPostponed || !postponedPages.isEmpty else { return }
             let pages = postponedPages
             postponedPages = []
             Task {
+                if isPageListPostponed { await replacePageList() }
                 for page in pages {
                     await replace(page)
                 }
@@ -44,6 +45,7 @@ public final class NotebookSession {
     var unsaved = UnsavedChanges()
     /// Pages with a new version from another device that waits until the pen is up.
     @ObservationIgnored private var postponedPages: Set<PageID> = []
+    @ObservationIgnored var isPageListPostponed = false
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored private var loads: [PageID: Task<Void, Never>] = [:]
