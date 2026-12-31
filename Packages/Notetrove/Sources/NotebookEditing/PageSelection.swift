@@ -5,7 +5,11 @@ extension LoadedPage {
     /// What a tap selects: the topmost shape or connector whose line is there, or else the smallest shape around the point.
     public func item(at point: PagePoint, radius: Double) -> PageItem? {
         let items = selectableItems.map { (item: $0, trace: ItemTrace($0)) }
-        if let touched = items.last(where: { $0.trace.isTouched(from: point, to: point, radius: radius) }) {
+        let touched = items.last { item, trace in
+            trace.isTouched(from: point, to: point, radius: radius)
+                || item.connector?.label?.textBox?.contains(point) == true
+        }
+        if let touched {
             return touched.item
         }
         return items.filter { $0.trace.contains(point) }.map(\.item)

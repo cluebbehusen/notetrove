@@ -23,17 +23,27 @@ public final class NotebookSession {
     public internal(set) var isWaitingToSync = false
     /// Called when a notebook closes although the pen is still down. What it has drawn so far has to become a change.
     @ObservationIgnored public var finishStroke: (() -> Void)?
+    /// Called before everything is saved. What is being typed has to become a change, too.
+    @ObservationIgnored public var finishTyping: (() -> Void)?
     /// Whether someone is drawing, or has just finished and the change isn't here yet. Pages aren't replaced then.
     public var isPenDown = false {
-        didSet {
-            guard !isPenDown, isPageListPostponed || !postponedPages.isEmpty else { return }
-            let pages = postponedPages
-            postponedPages = []
-            Task {
-                if isPageListPostponed { await replacePageList() }
-                for page in pages {
-                    await replace(page)
-                }
+        didSet { catchUp() }
+    }
+    /// Whether someone is typing. What others have done to the page waits, too.
+    public var isTyping = false {
+        didSet { catchUp() }
+    }
+    var isBusy: Bool { isPenDown || isTyping }
+
+    /// Shows what others have changed in the meantime.
+    private func catchUp() {
+        guard !isBusy, isPageListPostponed || !postponedPages.isEmpty else { return }
+        let pages = postponedPages
+        postponedPages = []
+        Task {
+            if isPageListPostponed { await replacePageList() }
+            for page in pages {
+                await replace(page)
             }
         }
     }
@@ -97,7 +107,7 @@ extension NotebookSession {
         let presentation = await PagePresentation.make(from: notebook.copy.page(page))
         guard !unsaved.pages.contains(page), pages[page] != nil else { return }
         // Someone can have put the pen down while the page was read.
-        if isPenDown, pages[page]?.loaded != nil {
+        if isBusy, pages[page]?.loaded != nil {
             postponedPages.insert(page)
         } else {
             pages[page] = presentation

@@ -57,6 +57,21 @@ import Testing
         #expect(page.item(at: PagePoint(x: 450, y: 101), radius: 4)?.id == circle.id)
     }
 
+    /// The text of a line is beside it.
+    @Test func aTapOnATextFindsItsLine() throws {
+        var line = PageConnector(
+            from: PagePoint(x: 100, y: 500),
+            to: PagePoint(x: 300, y: 500),
+            stroke: LineStyle(color: .black, width: 2)
+        )
+        line.label = ItemText("sends", color: .black).withLines([
+            .init(paragraph: 0, range: 0..<5, x: 180, baseline: 485, width: 40)
+        ])
+        session.add([.connector(line)], to: id)
+        #expect(try page.item(at: PagePoint(x: 200, y: 480), radius: 4)?.id == line.id)
+        #expect(try page.item(at: PagePoint(x: 120, y: 480), radius: 4) == nil)
+    }
+
     @Test func whatIsInAShapeBelongsToIt() throws {
         let page = try page
         let all = page.includingContents(of: PageSelection(items: [large.id]))

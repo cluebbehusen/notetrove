@@ -75,6 +75,7 @@ extension NotebookSession {
     /// Returns `false` if something couldn't be saved. The notebook has to stay open then, because its changes only
     /// exist here.
     public func finishWriting() async -> Bool {
+        finishTyping?()
         await save()
         await waitForPen(until: .now + Self.longestStroke)
         if isPenDown { finishStroke?() }
@@ -113,8 +114,8 @@ extension NotebookSession {
     /// is being drawn on it would be lost.
     func replacePageList() async {
         let list = await notebook.copy.pageList
-        isPageListPostponed = isPenDown
-        if !isPenDown, !unsaved.includesPageList { show(list) }
+        isPageListPostponed = isBusy
+        if !isBusy, !unsaved.includesPageList { show(list) }
     }
 
     private func show(_ list: PageList) {

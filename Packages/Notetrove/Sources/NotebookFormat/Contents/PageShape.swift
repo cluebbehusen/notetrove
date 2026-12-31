@@ -36,7 +36,8 @@ public struct PageShape: Hashable, Sendable {
         }
     }
 
-    public private(set) var label: ItemText? {
+    /// Its lines have to be where the text is drawn.
+    public var label: ItemText? {
         didSet { fields.change("text", to: label.map { .object($0.fields) }) }
     }
 
