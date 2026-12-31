@@ -68,6 +68,23 @@ import Testing
         #expect(page.includingContents(of: PageSelection(strokes: strokes(1), items: [large.id])) == all)
     }
 
+    /// The part of the stroke that was outside is erased.
+    @Test func onlyWhatIsLeftOfAStrokeCounts() throws {
+        let points = [StrokePoint(x: 50, y: 150, width: 2), StrokePoint(x: 180, y: 150, width: 2)]
+        var rest = try #require(Stroke(id: StrokeID(value: 9), ink: .pen, color: .black, points: points))
+        try session.write(rest)
+        let box = PageSelection(items: [large.id])
+        #expect(try !page.includingContents(of: box).strokes.contains(rest.id))
+        rest.mask = StrokeMask(path: try #require(PathData("M120 140L190 140L190 160L120 160Z")))
+        let changes = try page.changes(
+            of: PageSelection(strokes: [rest.id]),
+            strokes: { _ in [rest] },
+            shapes: { [$0] }
+        )
+        #expect(session.perform(.contents([id: changes])))
+        #expect(try page.includingContents(of: box).strokes.contains(rest.id))
+    }
+
     @Test func theBoxIsAroundEverything() throws {
         let page = try page
         #expect(page.bounds(of: PageSelection()) == nil)

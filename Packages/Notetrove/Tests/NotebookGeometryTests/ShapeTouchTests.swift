@@ -47,12 +47,15 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
 
     @Test func containsStrokesAndShapesCompletely() throws {
         let trace = ShapeTrace(shape(.ellipse))
-        func stroke(from: PagePoint, to: PagePoint) throws -> StrokeTrace {
-            let points = [from, to].map { StrokePoint(x: $0.x, y: $0.y, width: 1) }
+        func stroke(from: PagePoint, to: PagePoint, width: Double = 1) throws -> StrokeTrace {
+            let points = [from, to].map { StrokePoint(x: $0.x, y: $0.y, width: width) }
             return StrokeTrace(try #require(Stroke(id: StrokeID(value: 1), ink: .pen, color: .black, points: points)))
         }
         #expect(trace.contains(try stroke(from: PagePoint(x: 120, y: 120), to: PagePoint(x: 160, y: 120))))
         #expect(!trace.contains(try stroke(from: PagePoint(x: 120, y: 120), to: PagePoint(x: 190, y: 120))))
+        // Its middle is inside, and its ink sticks out.
+        let wide = try stroke(from: PagePoint(x: 130, y: 104), to: PagePoint(x: 150, y: 104), width: 20)
+        #expect(!trace.contains(wide))
         var inner = shape()
         inner.frame = PageRect(x: 130, y: 115, width: 20, height: 10)
         #expect(trace.contains(ShapeTrace(inner)) && !ShapeTrace(inner).contains(trace))

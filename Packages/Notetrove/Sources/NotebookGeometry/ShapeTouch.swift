@@ -26,10 +26,16 @@ public struct ShapeTrace: Sendable {
         area?.contains(point) ?? false
     }
 
-    /// Whether everything that is visible of a stroke is inside.
+    /// Whether everything that is visible of a stroke is inside, with its whole width.
     public func contains(_ trace: StrokeTrace) -> Bool {
         let lines = trace.lines
-        return !lines.isEmpty && lines.allSatisfy { contains($0.start) && contains($0.end) }
+        return !lines.isEmpty
+            && lines.allSatisfy { line in
+                let (across, down) = (PagePoint(x: line.radius, y: 0), PagePoint(x: 0, y: line.radius))
+                return [line.start, line.end].allSatisfy { end in
+                    [across, across * -1, down, down * -1].allSatisfy { contains(end + $0) }
+                }
+            }
     }
 
     public func contains(_ other: ShapeTrace) -> Bool {

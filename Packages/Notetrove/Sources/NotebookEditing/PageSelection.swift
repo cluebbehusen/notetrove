@@ -48,8 +48,8 @@ extension LoadedPage {
         let holders = shapes.filter { selection.items.contains($0.id) }.map(ShapeTrace.init)
         guard !holders.isEmpty else { return selection }
         let strokes = editableLayers.flatMap(\.strokes).filter { stroke in
-            guard !selection.strokes.contains(stroke.id), let start = stroke.firstPoint else { return false }
-            let near = holders.filter { $0.contains(start) }
+            guard !selection.strokes.contains(stroke.id) else { return false }
+            let near = stroke.visibleStart.map { start in holders.filter { $0.contains(start) } } ?? holders
             guard !near.isEmpty else { return false }
             let trace = StrokeTrace(stroke)
             return near.contains { $0.contains(trace) }
@@ -103,8 +103,9 @@ extension LoadedPage {
 }
 
 extension Stroke {
-    fileprivate var firstPoint: PagePoint? {
-        points.first.map { transform.applied(to: PagePoint(x: $0.x, y: $0.y)) }
+    /// Where the stroke begins. `nil` if a part was erased, because that place may no longer be visible.
+    fileprivate var visibleStart: PagePoint? {
+        mask == nil ? points.first.map { transform.applied(to: PagePoint(x: $0.x, y: $0.y)) } : nil
     }
 }
 
