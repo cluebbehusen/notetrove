@@ -138,6 +138,17 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
         #expect(try PageList(.object(list.fields)) == list)
     }
 
+    @Test func bookmarksGoWithTheirPage() throws {
+        let start = ["page": .string(PageID.numbered(1).description), "title": "Start"] as JSONValue
+        var list = try PageList(changed(pageListJSON, ["bookmarks": [start, ["title": "Nowhere"]]]))
+        list.pages = [.numbered(1), .numbered(2)]
+        list.removeBookmarksOfUnlistedPages()
+        #expect(list.fields["bookmarks"] == [start])
+        list.pages = [.numbered(2)]
+        list.removeBookmarksOfUnlistedPages()
+        #expect(list.fields["bookmarks"] == [])
+    }
+
     @Test func changesKeepUnknownFields() throws {
         var list = try PageList(changed(pageListJSON, ["future": 1]))
         list.clock = list.clock.advanced(by: "b")

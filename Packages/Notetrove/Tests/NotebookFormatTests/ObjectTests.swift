@@ -131,6 +131,38 @@ private func label(_ changes: JSONObject = [:]) -> JSONValue {
         #expect(page.contents.labels == ["Web client", "Web client"])
     }
 
+    @Test func movesAndScalesWithItsLabel() throws {
+        let line: JSONValue = [
+            "p": 0, "from": 0, "to": 10, "x": 20, "baseline": 50, "width": 60, "size": 12, "future": 1,
+        ]
+        let shape = try makeShape(["radius": 8, "stroke": outline, "text": label(["size": 14, "lines": [line]])])
+        let moved = shape.moved(by: PageTransform(a: 1, b: 0, c: 0, d: 1, e: 5, f: -5))
+        #expect(moved.frame == PageRect(x: 15, y: 15, width: 100, height: 50))
+        #expect(moved.label?.lines[0].x == 25 && moved.label?.lines[0].baseline == 45)
+        #expect(moved.kind == shape.kind && moved.stroke == shape.stroke && moved.label?.size == 14)
+        let half = PageTransform(a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0)
+        let scaled = shape.moved(by: half)
+        #expect(scaled.frame == PageRect(x: 5, y: 10, width: 50, height: 25))
+        #expect(scaled.kind == .rectangle(radius: 4) && scaled.stroke?.width == 0.75)
+        let text = try #require(scaled.label)
+        #expect(text.size == 7 && text.lines[0].size == 6 && text.lines[0].width == 30)
+        for shape in [moved, scaled] {
+            #expect(try PageShape(shape.fields, id: shape.id) == shape)
+            #expect(shape.fields["text"]?.object?["lines"]?.elements?.first?.object?["future"] == 1)
+        }
+        let plain = try makeShape(["text": label()]).moved(by: half)
+        #expect(plain.kind == .rectangle(radius: 0) && plain.stroke == nil && plain.label?.lines[0].size == nil)
+        let round = try makeShape(["kind": "ellipse"]).moved(by: half)
+        #expect(round.kind == .ellipse && round.label == nil)
+    }
+
+    @Test func theLabelStaysInTheMiddle() throws {
+        let shape = try makeShape(["text": label()])
+        let resized = shape.resized(to: PageRect(x: 10, y: 20, width: 140, height: 90))
+        #expect(resized.frame.width == 140)
+        #expect(resized.label?.lines[0].x == 40 && resized.label?.lines[0].baseline == 70)
+    }
+
     @Test func aNewShapeCanBeReadAgain() throws {
         let corners = [PagePoint(x: 0, y: 0), PagePoint(x: 1, y: 0.25)]
         let kinds: [PageShape.Kind] = [
@@ -148,6 +180,9 @@ private func label(_ changes: JSONObject = [:]) -> JSONValue {
         }
         let plain = PageShape(kind: .ellipse, frame: PageRect(x: 1, y: 2, width: 3, height: 4), stroke: nil)
         #expect(plain.fields.keys == ["type", "id", "kind", "frame"])
+        // On a large frame, three decimals could be seen.
+        let third = PageShape(kind: .polygon([PagePoint(x: 1.0 / 3, y: 0)]), frame: plain.frame, stroke: nil)
+        #expect(third.fields["points"] == [[0.333333, 0]])
     }
 }
 
@@ -231,18 +266,9 @@ private func label(_ changes: JSONObject = [:]) -> JSONValue {
         #expect(runs.map(\.isStruck) == [false, true, false, false])
         #expect(runs.map(\.isUnderlined) == [false, false, true, true])
         #expect(runs[0].color == .white && runs[0].font == .mono && runs[1].color == nil && runs[1].font == nil)
-        #expect(
-            text.lines[0]
-                == ItemText.Line(
-                    paragraph: 0,
-                    range: 0..<5,
-                    x: 1,
-                    baseline: 2,
-                    width: 3,
-                    size: 20,
-                    marker: "1."
-                )
-        )
+        let line = text.lines[0]
+        #expect(line.paragraph == 0 && line.range == 0..<5 && line.x == 1 && line.baseline == 2)
+        #expect(line.width == 3 && line.size == 20 && line.marker == "1.")
         #expect(text.lines[1].size == nil && text.lines[1].marker == nil)
         #expect(text.plainText == "e\u{301}bcd\n")
     }

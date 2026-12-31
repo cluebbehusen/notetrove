@@ -11,8 +11,6 @@ import UIKit
 /// then the pen counts as down: pages keep their places, nothing is exchanged, and a notebook that is closed waits.
 final class CanvasController: NSObject {
     private static let longestReport = Duration.seconds(1)
-    /// In points of the screen.
-    private static let edgeTolerance: CGFloat = 12
 
     /// A finished stroke that the canvas still shows.
     private struct Handover {
@@ -80,6 +78,11 @@ final class CanvasController: NSObject {
     private func endStroke() {
         isDrawing = false
         pages.setDrawing(false, withPencil: false)
+        waitForEnd()
+    }
+
+    /// Cleans up as soon as PencilKit has reported everything.
+    func waitForEnd() {
         if unreported == 0 {
             finishReports()
         } else {
@@ -104,7 +107,7 @@ final class CanvasController: NSObject {
         guard !isDrawing else { return }
         reportTimeout?.cancel()
         unreported = 0
-        pages.session.isPenDown = false
+        pages.session.isPenDown = pages.sketch.isHolding
         showStrokes()
         clear()
     }
@@ -116,6 +119,7 @@ extension CanvasController: PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         reportTimeout?.cancel()
         isDrawing = true
+        pages.gestures.letGo()
         unreported += 1
         pages.session.isPenDown = true
         pages.setDrawing(true, withPencil: pages.touches.isPencilDown)
@@ -124,12 +128,8 @@ extension CanvasController: PKCanvasViewDelegate {
         }
     }
 
-    /// Ink outside of a page can't be seen. A stroke may begin a little beside it, because an edge is easy to miss.
     private var canBeginStroke: Bool {
-        let start = view.drawingGestureRecognizer.location(in: pages.content)
-        guard let target = pages.editablePage(at: start) else { return false }
-        let distance = Self.edgeTolerance / pages.scrollView.zoomScale / target.view.placeScale
-        return target.view.bounds.insetBy(dx: -distance, dy: -distance).contains(target.point)
+        pages.pageForStroke(at: view.drawingGestureRecognizer.location(in: pages.content)) != nil
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
@@ -170,17 +170,16 @@ extension CanvasController: PKCanvasViewDelegate {
         let page = target.page
         let isHighlight = stroke.ink.inkType == .marker
         let offset = CGPoint(x: target.point.x - start.x, y: target.point.y - start.y)
-        guard let layer = page.layer(forHighlights: isHighlight) ?? page.editableLayers.last,
-            var new = Stroke(stroke, id: page.freeID(for: StrokeID(stroke.id)), offset: offset)
-        else { return nil }
+        guard var new = Stroke(stroke, id: page.freeID(for: StrokeID(stroke.id)), offset: offset) else { return nil }
         // The canvas has the scale of its own page, which another one doesn't have to share.
         let change = scale / target.view.placeScale
         if abs(change - 1) > 0.001 {
             let center = PagePoint(x: target.point.x, y: target.point.y)
             new.transform = new.transform.followed(by: .turning(by: 0, scaledBy: change, around: center))
         }
+        guard let addition = page.adding([new], forHighlights: isHighlight) else { return nil }
         target.view.leaveToCanvas(new.id)
-        return pages.session.perform(.ink(page.page.id, [.adding(new, to: layer)])) ? new.id : nil
+        return pages.session.perform(.contents([page.page.id: [addition]])) ? new.id : nil
     }
 
     /// Lets the pages show the strokes that they have got.

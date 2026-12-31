@@ -1,29 +1,47 @@
 public import NotebookFormat
 
 extension PageContents {
-    /// The strokes that differ from an earlier state of the page, or `nil` if anything else differs too.
+    /// The strokes, shapes, and connectors that differ from an earlier state of the page, or `nil` if anything else
+    /// differs too.
     ///
-    /// Drawing the places of a few strokes again is much quicker than drawing the whole page. It isn't enough if ink in
-    /// a group has changed, or an item that isn't ink.
-    public func changedStrokes(since old: PageContents) -> Set<StrokeID>? {
-        guard old.withoutStrokes == withoutStrokes else { return nil }
-        var changed: Set<StrokeID> = []
-        for (before, after) in zip(old.layers, layers) {
-            for change in after.strokes.difference(from: before.strokes) {
-                switch change {
-                case .insert(_, let stroke, _), .remove(_, let stroke, _): changed.insert(stroke.id)
-                }
+    /// Drawing their places again is much quicker than drawing the whole page. It isn't enough if something in a group has
+    /// changed, or the order of the items.
+    public func changes(since old: PageContents) -> PageSelection? {
+        guard old.width == width, old.height == height, old.background == background, old.damage == damage else {
+            return nil
+        }
+        let before = Dictionary(old.items.map { ($0.id, $0) }) { first, _ in first }
+        let after = Dictionary(items.map { ($0.id, $0) }) { first, _ in first }
+        guard old.items.map(\.id).filter({ after[$0] != nil }) == items.map(\.id).filter({ before[$0] != nil }) else {
+            return nil
+        }
+        var changed = PageSelection()
+        for id in Set(before.keys).union(after.keys) {
+            switch (before[id], after[id]) {
+            case (.ink(let old)?, .ink(let new)?) where old.isLike(new):
+                changed.strokes.formUnion(new.changes(since: old))
+            case (.shape?, .shape?), (.connector?, .connector?), (.shape?, nil), (nil, .shape?), (.connector?, nil),
+                (nil, .connector?):
+                if before[id] != after[id] { changed.items.insert(id) }
+            default:
+                if before[id] != after[id] { return nil }
             }
         }
         return changed
     }
+}
 
-    /// The layers that aren't in a group.
-    private var layers: [InkLayer] {
-        items.compactMap { if case .ink(let layer) = $0 { layer } else { nil } }
+extension InkLayer {
+    /// Whether nothing but the strokes differs. The place among the items changes when a shape is added below.
+    fileprivate func isLike(_ other: InkLayer) -> Bool {
+        isMultiplied == other.isMultiplied && isForHighlights == other.isForHighlights && isLocked == other.isLocked
     }
 
-    private var withoutStrokes: PageContents {
-        layers.reduce(self) { $0.replacingStrokes(of: $1, with: []) }
+    fileprivate func changes(since old: InkLayer) -> Set<StrokeID> {
+        strokes.difference(from: old.strokes).reduce(into: []) { ids, change in
+            switch change {
+            case .insert(_, let stroke, _), .remove(_, let stroke, _): ids.insert(stroke.id)
+            }
+        }
     }
 }

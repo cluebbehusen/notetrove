@@ -102,6 +102,11 @@ public struct Page: Hashable, Sendable {
         return strokes.compactMap { $0.object?["id"]?.string.flatMap(StrokeID.init) }
     }
 
+    /// The items of the page, without those in groups.
+    public var itemIDs: [ItemID] {
+        items.compactMap { $0.object?["id"]?.string.flatMap(ItemID.init) }
+    }
+
     /// The same contents as a page of its own, next to the page it conflicts with.
     func copy(as id: PageID, clock: VersionVector) -> Page {
         Page(original: self, id: id, clock: clock)

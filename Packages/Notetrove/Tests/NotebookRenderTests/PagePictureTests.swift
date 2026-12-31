@@ -155,11 +155,11 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
     @Test func movedInkIsDrawnWithoutPaper() throws {
         let strokes = try (1...2).map { try line($0, from: (10, 20 * Double($0)), to: (90, 20 * Double($0))) }
         let contents = Page(id: PageID(), width: 100, height: 200, items: [layer(strokes)]).contents
-        let rest = PagePicture(contents, hiding: [StrokeID(value: 1)])
+        let rest = PagePicture(contents.removing(PageSelection(strokes: [StrokeID(value: 1)])))
         #expect(try color(rest, x: 50, y: 20) == [255, 255, 255])
         #expect(try color(rest, x: 50, y: 40)[0] < 40)
-        let moved = InkPicture(contents, hiding: [StrokeID(value: 2)])
-        let image = try #require(moved.image(of: CGRect(x: 50, y: 0, width: 1, height: 60), scale: 1))
+        let moved = PagePicture(contents.keeping(PageSelection(strokes: [StrokeID(value: 1)])))
+        let image = try #require(moved.objectsImage(of: CGRect(x: 50, y: 0, width: 1, height: 60), scale: 1))
         let data = try #require(image.dataProvider?.data as Data?)
         #expect(data[20 * image.bytesPerRow + 3] > 200)
         #expect(data[40 * image.bytesPerRow + 3] == 0)
@@ -172,8 +172,8 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
             Page(id: PageID(), width: 100, height: 200, items: [layer(Array(strokes.dropFirst()))]).contents,
             reusing: old
         )
-        #expect(new.ink.bounds(of: [StrokeID(value: 1)]) == nil)
-        let bounds = try #require(new.ink.bounds(of: [StrokeID(value: 2), StrokeID(value: 3)]))
+        #expect(new.bounds(of: PageSelection(strokes: [StrokeID(value: 1)])) == nil)
+        let bounds = try #require(new.bounds(of: PageSelection(strokes: [StrokeID(value: 2), StrokeID(value: 3)])))
         #expect(bounds.minY < 20 && bounds.maxY > 30)
         #expect(try color(new, x: 50, y: 30)[0] < 40)
         #expect(try color(new, x: 50, y: 10) == [255, 255, 255])

@@ -5,7 +5,7 @@ struct UnsavedChanges {
     /// In the order of their first change.
     private(set) var pages: [PageID] = []
     var includesPageList = false
-    /// For pages that strokes have moved away from, where they are now.
+    /// For pages that something has moved away from, where they are now.
     private var destinations: [PageID: Set<PageID>] = [:]
 
     var isEmpty: Bool {
@@ -32,11 +32,11 @@ struct UnsavedChanges {
         }
     }
 
-    mutating func add(_ changes: [PageID: [InkChange]]) {
-        let targets = Set(changes.filter { $0.value.contains { !$0.inserted.isEmpty } }.keys)
+    mutating func add(_ changes: [PageID: [ContentChange]]) {
+        let targets = Set(changes.filter { $0.value.contains(where: \.inserts) }.keys)
         for (page, changes) in changes {
             add(page)
-            if changes.contains(where: { !$0.removed.isEmpty }) {
+            if changes.contains(where: \.removes) {
                 destinations[page, default: []].formUnion(targets.subtracting([page]))
             }
         }

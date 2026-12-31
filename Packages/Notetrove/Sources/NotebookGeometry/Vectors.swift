@@ -2,11 +2,11 @@ import Foundation
 public import NotebookFormat
 
 extension PagePoint {
-    static func + (left: PagePoint, right: PagePoint) -> PagePoint {
+    public static func + (left: PagePoint, right: PagePoint) -> PagePoint {
         PagePoint(x: left.x + right.x, y: left.y + right.y)
     }
 
-    static func - (left: PagePoint, right: PagePoint) -> PagePoint {
+    public static func - (left: PagePoint, right: PagePoint) -> PagePoint {
         PagePoint(x: left.x - right.x, y: left.y - right.y)
     }
 
@@ -49,7 +49,8 @@ struct Segment {
         )
     }
 
-    private func crosses(_ other: Segment) -> Bool {
+    /// Touching isn't crossing.
+    func crosses(_ other: Segment) -> Bool {
         let (own, others) = (end - start, other.end - other.start)
         let sides = own.cross(other.start - start) * own.cross(other.end - start)
         let otherSides = others.cross(start - other.start) * others.cross(end - other.start)

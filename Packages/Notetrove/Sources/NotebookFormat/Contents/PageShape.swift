@@ -13,7 +13,7 @@ public struct PageShape: Hashable, Sendable {
 
     public private(set) var id: ItemID
     public private(set) var fields: JSONObject
-    public let kind: Kind
+    public private(set) var kind: Kind
 
     public var frame: PageRect {
         didSet { fields.change("frame", to: JSONValue(frame)) }
@@ -36,7 +36,10 @@ public struct PageShape: Hashable, Sendable {
         }
     }
 
-    public let label: ItemText?
+    public private(set) var label: ItemText? {
+        didSet { fields.change("text", to: label.map { .object($0.fields) }) }
+    }
+
     public var isLocked: Bool { fields["locked"] == .bool(true) }
 
     public init(id: ItemID = ItemID(), kind: Kind, frame: PageRect, stroke: LineStyle?, fill: PageColor? = nil) {
@@ -54,7 +57,7 @@ public struct PageShape: Hashable, Sendable {
         switch kind {
         case .rectangle(let radius) where radius > 0: fields["radius"] = .rounded(radius)
         case .polygon(let points), .polyline(let points):
-            fields["points"] = JSONValue(points.map { JSONValue($0) })
+            fields["points"] = JSONValue(points.map { JSONValue(relative: $0) })
         default: break
         }
         fields["stroke"] = stroke?.json(replacing: nil)
@@ -79,6 +82,44 @@ public struct PageShape: Hashable, Sendable {
             return color
         }
         label = try reader.text("text")
+    }
+
+    /// The same shape at another place, with its label. The transform moves and scales, and doesn't turn.
+    public func moved(by transform: PageTransform) -> PageShape {
+        var shape = self
+        let corner = transform.applied(to: PagePoint(x: frame.x, y: frame.y))
+        let scale = transform.a
+        shape.frame = PageRect(x: corner.x, y: corner.y, width: frame.width * scale, height: frame.height * scale)
+        shape.moveLabel(by: transform)
+        guard scale != 1 else { return shape }
+        shape.stroke?.width *= scale
+        if case .rectangle(let radius) = kind, radius > 0 {
+            shape.kind = .rectangle(radius: radius * scale)
+            shape.fields.change("radius", to: .rounded(radius * scale))
+        }
+        return shape
+    }
+
+    /// The label stays in the middle.
+    public func resized(to frame: PageRect) -> PageShape {
+        var shape = self
+        shape.frame = frame
+        let (old, new) = (self.frame, frame)
+        shape.moveLabel(
+            by: PageTransform(
+                a: 1,
+                b: 0,
+                c: 0,
+                d: 1,
+                e: new.x + new.width / 2 - old.x - old.width / 2,
+                f: new.y + new.height / 2 - old.y - old.height / 2
+            )
+        )
+        return shape
+    }
+
+    private mutating func moveLabel(by transform: PageTransform) {
+        if let label { self.label = label.moved(by: transform) }
     }
 
     /// The same shape under another id.

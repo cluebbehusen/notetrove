@@ -5,7 +5,7 @@ import PencilKit
 /// The finished ink of a page, ready to be drawn.
 ///
 /// Converting a thousand strokes takes a while, so a new picture takes over the unchanged ones from the last.
-public struct InkPicture: Sendable {
+struct InkPicture: Sendable {
     private struct Mark {
         let source: Stroke
         let stroke: PKStroke
@@ -17,18 +17,15 @@ public struct InkPicture: Sendable {
         let marks: [Mark]
     }
 
-    /// The highlighter glows on dark paper. At full strength, writing on it would be hard to read.
-    public static let darkHighlightOpacity = 0.3
-
     private let layers: [Layer]
 
-    public init(_ contents: PageContents, reusing old: InkPicture? = nil, hiding hidden: Set<StrokeID> = []) {
+    init(_ contents: PageContents, reusing old: InkPicture? = nil) {
         let known = Dictionary(
             (old?.layers.flatMap(\.marks) ?? []).map { ($0.source.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         layers = Self.inkLayers(in: contents.items).map { layer in
-            let marks = layer.strokes.filter { !hidden.contains($0.id) }.map { source in
+            let marks = layer.strokes.map { source in
                 if let mark = known[source.id], mark.source == source { return mark }
                 let stroke = PKStroke(source)
                 return Mark(source: source, stroke: stroke, bounds: stroke.renderBounds)
@@ -48,23 +45,9 @@ public struct InkPicture: Sendable {
     }
 
     /// Where these strokes can be seen, or `nil` if none of them is here.
-    public func bounds(of strokes: Set<StrokeID>) -> CGRect? {
+    func bounds(of strokes: Set<StrokeID>) -> CGRect? {
         let bounds = layers.flatMap(\.marks).filter { strokes.contains($0.source.id) }.map(\.bounds)
         return bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }
-    }
-
-    /// Only the ink, without paper. For strokes that are being moved over a page.
-    @InkRendering public func image(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> CGImage? {
-        PagePicture.image(of: rect, scale: scale) { context in
-            draw(rect, scale: scale, isDark: isDark, in: context)
-        }
-    }
-
-    /// Draws the part of the ink in `rect` into a context with page coordinates.
-    @InkRendering func draw(_ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
-        for index in layers.indices {
-            drawLayer(index, rect, scale: scale, isDark: isDark, in: context)
-        }
     }
 
     /// The layers are counted from bottom to top, including those in groups.
@@ -77,7 +60,7 @@ public struct InkPicture: Sendable {
         context.saveGState()
         if layer.isMultiplied {
             context.setBlendMode(isDark ? .normal : .multiply)
-            context.setAlpha(isDark ? Self.darkHighlightOpacity : 1)
+            context.setAlpha(isDark ? PagePicture.darkHighlightOpacity : 1)
         }
         context.translateBy(x: 0, y: rect.minY + rect.maxY)
         context.scaleBy(x: 1, y: -1)

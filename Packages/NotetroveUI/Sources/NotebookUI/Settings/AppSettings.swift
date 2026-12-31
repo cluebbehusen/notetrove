@@ -18,6 +18,11 @@ final class AppSettings {
         didSet { store.set(drawsWithFinger, forKey: "drawsWithFinger") }
     }
 
+    /// Whether a rough shape becomes a clean one when the pen rests at its end.
+    var holdsToMakeShapes: Bool {
+        didSet { store.set(holdsToMakeShapes, forKey: "holdsToMakeShapes") }
+    }
+
     var railEdge: RailEdge {
         didSet { store.set(railEdge.rawValue, forKey: "railEdge") }
     }
@@ -53,6 +58,7 @@ final class AppSettings {
         self.store = store
         paper = store.string(forKey: "paper").flatMap(Paper.init) ?? .matchSystem
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
+        holdsToMakeShapes = store.object(forKey: "holdsToMakeShapes") as? Bool ?? true
         railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
         palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc
         hasSeenTutorial = store.bool(forKey: "hasSeenTutorial")

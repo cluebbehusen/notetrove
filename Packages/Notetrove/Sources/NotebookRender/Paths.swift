@@ -1,26 +1,26 @@
-import CoreGraphics
-import NotebookFormat
+public import CoreGraphics
+public import NotebookFormat
 
 extension CGPoint {
-    init(_ point: PagePoint) {
+    public init(_ point: PagePoint) {
         self.init(x: point.x, y: point.y)
     }
 }
 
 extension PagePoint {
-    init(_ point: CGPoint) {
+    public init(_ point: CGPoint) {
         self.init(x: point.x, y: point.y)
     }
 }
 
 extension CGRect {
-    init(_ rect: PageRect) {
+    public init(_ rect: PageRect) {
         self.init(x: rect.x, y: rect.y, width: rect.width, height: rect.height)
     }
 }
 
 extension CGPath {
-    static func make(_ data: PathData) -> CGPath {
+    public static func make(_ data: PathData) -> CGPath {
         let path = CGMutablePath()
         for element in data.elements {
             switch element {

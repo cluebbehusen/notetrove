@@ -140,6 +140,27 @@ import Testing
         #expect(Set(order) == [.numbered(1), .numbered(2)])
     }
 
+    /// The first page has got another shape, so the number of its items says nothing.
+    @Test func aPageThatHasGotAShapeComesFirst() throws {
+        func box(_ number: Int) -> JSONValue {
+            [
+                "type": "shape", "id": .string(ItemID.numbered(number).description), "kind": "ellipse",
+                "frame": [0, 0, 9, 9],
+            ]
+        }
+        var before = notebook(1, 2)
+        before.edit(.numbered(1), by: "a") { $0.items.append(box(1)) }
+        before.write(one, on: .numbered(2), by: "a")
+        let order = try replacements(from: before) { notebook in
+            notebook.edit(.numbered(1), by: "a") { $0.items = $0.items.dropLast() + [box(2)] }
+            notebook.edit(.numbered(2), by: "a") { page in
+                page.strokes = []
+                page.items.append(box(1))
+            }
+        }
+        #expect(order == [.numbered(2), .numbered(1)])
+    }
+
     @Test func plainNotebooksStayPlain() throws {
         var plain = notebook(1)
         plain.pageList = try plain.pageList.storingPagesPlain(by: "a")

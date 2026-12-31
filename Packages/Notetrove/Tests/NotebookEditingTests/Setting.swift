@@ -75,3 +75,29 @@ extension NotebookSession {
         try notes(on: page).strokes.map(\.id.value)
     }
 }
+
+func shape(
+    _ kind: PageShape.Kind = .rectangle(radius: 0),
+    x: Double,
+    y: Double,
+    width: Double,
+    height: Double
+) -> PageShape {
+    PageShape(
+        kind: kind,
+        frame: PageRect(x: x, y: y, width: width, height: height),
+        stroke: LineStyle(color: .black, width: 2)
+    )
+}
+
+extension NotebookSession {
+    @discardableResult
+    func add(_ shapes: [PageShape], to page: PageID) -> Bool {
+        guard let loaded = pages[page]?.loaded else { return false }
+        return perform(.contents([page: [.items(.adding(shapes.map { .object($0.fields) }, to: loaded))]]))
+    }
+
+    func shapes(on page: PageID) -> [PageShape] {
+        pages[page]?.loaded?.editableShapes ?? []
+    }
+}

@@ -25,8 +25,8 @@ final class PageView: UIView, AXCustomContentProvider {
     private var pendingDrawings = 0
     private var shownDetail: PageDrawing.Detail?
     private var wantedDetail: PageDrawing.Detail?
-    /// Strokes that are shown somewhere else while they are moved.
-    private var movedStrokes: Set<StrokeID> = []
+    /// What is shown somewhere else while it is moved.
+    private var moved = PageSelection()
     /// Strokes that are still shown by the canvas. A highlight would look darker if it were here too.
     private var canvasStrokes: Set<StrokeID> = []
 
@@ -92,6 +92,11 @@ final class PageView: UIView, AXCustomContentProvider {
         overrideUserInterfaceStyle = isDark ? .dark : .light
     }
 
+    /// Leads from the coordinates of the page to those of the content.
+    var placeInContent: CGAffineTransform {
+        CGAffineTransform(a: placeScale, b: 0, c: 0, d: placeScale, tx: frame.minX, ty: frame.minY)
+    }
+
     // MARK: Contents
 
     /// Shows the current state of the page. `then` runs in the same frame in which it can be seen.
@@ -115,14 +120,17 @@ final class PageView: UIView, AXCustomContentProvider {
         }
         loaded = new
         labels = new.contents.labels
-        accessibilityValue = "\(new.layers.reduce(0) { $0 + $1.strokes.count }) strokes"
-        draw(changed: old.flatMap { new.contents.changedStrokes(since: $0.contents) }, then: then)
+        accessibilityValue = Wording.contents(of: new)
+        draw(changed: old.flatMap { new.contents.changes(since: $0.contents) }, then: then)
     }
 
-    /// Hides strokes that are moved, and shows the ones from before again.
-    func hide(_ strokes: Set<StrokeID>, then: (() -> Void)? = nil) {
-        let changed = strokes.symmetricDifference(movedStrokes)
-        movedStrokes = strokes
+    /// Hides what is moved, and shows what was moved before again.
+    func hide(_ selection: PageSelection, then: (() -> Void)? = nil) {
+        let changed = PageSelection(
+            strokes: selection.strokes.symmetricDifference(moved.strokes),
+            items: selection.items.symmetricDifference(moved.items)
+        )
+        moved = selection
         if changed.isEmpty {
             runAfterDrawing(then)
         } else {
@@ -137,7 +145,7 @@ final class PageView: UIView, AXCustomContentProvider {
 
     func takeFromCanvas(_ strokes: Set<StrokeID>, then: @escaping () -> Void) {
         canvasStrokes.subtract(strokes)
-        draw(changed: strokes, then: then)
+        draw(changed: PageSelection(strokes: strokes), then: then)
     }
 
     // MARK: Drawing
@@ -146,7 +154,7 @@ final class PageView: UIView, AXCustomContentProvider {
         draw(changed: nil, then: nil)
     }
 
-    private func draw(changed: Set<StrokeID>?, then: (() -> Void)?) {
+    private func draw(changed: PageSelection?, then: (() -> Void)?) {
         guard let loaded else {
             then?()
             return
@@ -154,7 +162,7 @@ final class PageView: UIView, AXCustomContentProvider {
         let request = PageDrawing(
             contents: loaded.contents,
             changed: base.patches.count + pendingDrawings < Self.mostPatches ? changed : nil,
-            hidden: movedStrokes.union(canvasStrokes),
+            hidden: PageSelection(strokes: moved.strokes.union(canvasStrokes), items: moved.items),
             scale: baseScale,
             isDark: isDark
         )
@@ -228,7 +236,7 @@ final class PageView: UIView, AXCustomContentProvider {
             let request = PageDrawing(
                 contents: loaded.contents,
                 changed: nil,
-                hidden: [],
+                hidden: PageSelection(),
                 scale: new.scale,
                 isDark: view.isDark
             )

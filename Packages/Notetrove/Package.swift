@@ -53,7 +53,7 @@ let package = Package(
         ),
         .testTarget(
             name: "NotebookGeometryTests",
-            dependencies: ["NotebookGeometry", "NotebookFormat"],
+            dependencies: ["TestSupport", "NotebookGeometry", "NotebookFormat"],
             swiftSettings: settings
         ),
     ]
@@ -85,7 +85,7 @@ let package = Package(
         ),
         .target(
             name: "NotebookEditing",
-            dependencies: ["NotebookFormat", "NotebookStore"],
+            dependencies: ["NotebookFormat", "NotebookGeometry", "NotebookStore"],
             swiftSettings: settings
         ),
         .testTarget(

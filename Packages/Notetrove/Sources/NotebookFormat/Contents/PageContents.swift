@@ -39,33 +39,27 @@ public struct PageGroup: Hashable, Sendable {
 public struct InkLayer: Hashable, Sendable {
     public let id: ItemID
     /// The position among the items of the page or group.
-    public let index: Int
+    public fileprivate(set) var index: Int
     /// Whether new highlighter strokes go here instead of notes.
     public let isForHighlights: Bool
     /// Whether the layer is multiplied with what lies beneath it.
     public let isMultiplied: Bool
     /// Whether editors must leave the layer as it is.
     public let isLocked: Bool
-    public let strokes: [Stroke]
+    public internal(set) var strokes: [Stroke]
 }
 
 extension PageContents {
     /// The same page with other strokes in one of its layers, without reading all of it again.
     public func replacingStrokes(of layer: InkLayer, with strokes: [Stroke]) -> PageContents {
-        let new = InkLayer(
-            id: layer.id,
-            index: layer.index,
-            isForHighlights: layer.isForHighlights,
-            isMultiplied: layer.isMultiplied,
-            isLocked: layer.isLocked,
-            strokes: strokes
-        )
-        return PageContents(
+        PageContents(
             width: width,
             height: height,
             background: background,
             items: items.map { item in
-                if case .ink(let old) = item, old.index == layer.index { .ink(new) } else { item }
+                guard case .ink(var new) = item, new.index == layer.index else { return item }
+                new.strokes = strokes
+                return .ink(new)
             },
             damage: damage
         )
@@ -88,6 +82,30 @@ extension PageContents {
             }
         }
     }
+
+    /// The same page with other items, in the order in which they are in the page.
+    public func replacingItems(with items: [PageItem]) -> PageContents {
+        PageContents(
+            width: width,
+            height: height,
+            background: background,
+            items: items.enumerated().map { index, item in
+                guard case .ink(var layer) = item else { return item }
+                layer.index = index
+                return .ink(layer)
+            },
+            damage: damage
+        )
+    }
+}
+
+extension PageItem {
+    /// `nil` if any part of the item is damaged.
+    public init?(_ json: JSONValue) {
+        var reader = ContentsReader()
+        guard let item = reader.readItems([json], depth: 0).first, reader.damage.isEmpty else { return nil }
+        self = item
+    }
 }
 
 extension Page {
@@ -100,7 +118,7 @@ extension Page {
 private struct ContentsReader {
     private static let deepestGroup = 16
 
-    private var damage: [DamageError] = []
+    private(set) var damage: [DamageError] = []
     private var itemIDs: Set<ItemID> = []
     private var strokeIDs: Set<StrokeID> = []
 
@@ -130,7 +148,7 @@ private struct ContentsReader {
         }
     }
 
-    private mutating func readItems(_ items: [JSONValue], depth: Int) -> [PageItem] {
+    mutating func readItems(_ items: [JSONValue], depth: Int) -> [PageItem] {
         items.enumerated().compactMap { index, json in
             guard let item = json.object, let id = item["id"]?.string.flatMap(ItemID.init),
                 let type = item["type"]?.string,

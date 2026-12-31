@@ -7,20 +7,25 @@ extension Page {
     /// The layers exist from the start. Two devices that each add a layer of their own have changed more than strokes,
     /// and their writing couldn't be combined.
     public static func empty(width: Double, height: Double, background: Background) -> Page {
-        let highlights: JSONObject = [
-            "type": .string("ink"), "id": .string(UUID().uuidString.lowercased()), "role": .string("highlight"),
-            "blend": .string("multiply"), "strokes": JSONValue([]),
-        ]
-        let notes: JSONObject = [
-            "type": .string("ink"), "id": .string(UUID().uuidString.lowercased()), "strokes": JSONValue([]),
-        ]
-        return Page(
+        Page(
             id: PageID(),
             width: width,
             height: height,
             background: background,
-            items: [.object(highlights), .object(notes)]
+            items: [inkLayer(forHighlights: true), inkLayer(forHighlights: false)]
         )
+    }
+
+    static func inkLayer(forHighlights isHighlight: Bool, strokes: [Stroke] = []) -> JSONValue {
+        var layer: JSONObject = [
+            "type": .string("ink"), "id": .string(ItemID().description),
+            "strokes": JSONValue(strokes.map { .object($0.fields) }),
+        ]
+        if isHighlight {
+            layer["role"] = .string("highlight")
+            layer["blend"] = .string("multiply")
+        }
+        return .object(layer)
     }
 }
 
