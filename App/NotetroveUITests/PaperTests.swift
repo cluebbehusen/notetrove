@@ -26,6 +26,29 @@ final class PaperTests: EditorTestCase {
         XCTAssertGreaterThan(third.frame.width, third.frame.height)
     }
 
+    /// Two pages fit on the screen, and people write on both.
+    @MainActor
+    func testWritingOnEveryPageThatCanBeSeen() {
+        let app = launch()
+        _ = createNotebook(in: app)
+        app.buttons["addPage"].firstMatch.press(forDuration: 1)
+        app.buttons["Other Paper…"].firstMatch.tap()
+        app.buttons["Landscape"].firstMatch.tap()
+        app.buttons["addOtherPage"].firstMatch.tap()
+        XCTAssertTrue(page("Page 2 of 2", in: app).waitForExistence(timeout: 5))
+        app.buttons["addPage"].firstMatch.tap()
+        let (upper, lower) = (page("Page 2 of 3", in: app), page("Page 3 of 3", in: app))
+        XCTAssertTrue(lower.waitForExistence(timeout: 5))
+        let screen = app.scrollViews["pages"].firstMatch.frame
+        for page in [upper, lower] {
+            for part in [0.6, 0.85] {
+                let height = (page.frame.minY + page.frame.height * part - screen.minY) / screen.height
+                draw(from: CGVector(dx: 0.35, dy: height), to: CGVector(dx: 0.6, dy: height), in: app)
+            }
+            expect("2 strokes", on: page)
+        }
+    }
+
     @MainActor
     func testANotebookCanHaveACustomSize() {
         let app = launch()

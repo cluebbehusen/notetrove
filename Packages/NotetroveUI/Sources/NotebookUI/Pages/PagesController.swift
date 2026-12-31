@@ -135,7 +135,8 @@ extension PagesController {
         guard view.bounds.width > 0 else { return }
         let visible = layout.pages(in: visibleRect.insetBy(dx: 0, dy: -visibleRect.height / 2))
         let wanted = Set(order[visible]).union(heldPage.map { [$0] } ?? [])
-        for (id, view) in pageViews where !wanted.contains(id) {
+        // PencilKit reports a stroke a little after the pen is lifted, and its page has to be there then.
+        for (id, view) in pageViews where !wanted.contains(id) && !session.isPenDown {
             view.removeFromSuperview()
             pageViews[id] = nil
         }
@@ -195,6 +196,20 @@ extension PagesController {
     func place(of page: PageID) -> PageLayout.Place? {
         order.firstIndex(of: page).map { layout.places[$0] }
     }
+
+    /// A point of a page before everything that can be seen, so far that someone can scroll on while a stroke is finished.
+    func beginning(on page: PageID) -> CGPoint? {
+        place(of: page).map { place in
+            let reserve = Self.reserve / scrollView.zoomScale
+            return CGPoint(
+                x: ((visibleRect.minX - reserve - place.frame.minX) / place.scale).rounded(.down),
+                y: ((visibleRect.minY - reserve - place.frame.minY) / place.scale).rounded(.down)
+            )
+        }
+    }
+
+    /// In points of the screen.
+    private static let reserve: CGFloat = 1000
 
     var middlePage: PageID? {
         layout.page(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY)).map { order[$0] }

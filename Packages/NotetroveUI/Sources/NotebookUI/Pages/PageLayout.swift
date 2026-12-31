@@ -15,6 +15,11 @@ struct PageLayout: Equatable {
         func contentPoint(_ point: CGPoint) -> CGPoint {
             CGPoint(x: frame.minX + point.x * scale, y: frame.minY + point.y * scale)
         }
+
+        /// The same place with coordinates that begin at a point of the page.
+        func beginning(at origin: CGPoint) -> Place {
+            Place(frame: CGRect(origin: contentPoint(origin), size: .zero), scale: scale)
+        }
     }
 
     static let gap: CGFloat = 14
