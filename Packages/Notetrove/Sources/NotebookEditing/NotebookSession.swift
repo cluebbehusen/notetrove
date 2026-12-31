@@ -118,9 +118,10 @@ extension NotebookSession {
         insertEmptyPage(after: page, size: size, background: .new(pattern, on: size))
     }
 
-    /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read.
+    /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read or is a canvas.
     public func addPage(after page: PageID) {
-        let model = pages[page]?.loaded ?? pageList.pages.lazy.compactMap { self.pages[$0]?.loaded }.first
+        let loaded = [page] + pageList.pages
+        let model = loaded.lazy.compactMap { self.pages[$0]?.loaded }.first { !$0.page.isCanvas }
         let size = model.map { PaperSize(width: $0.page.width, height: $0.page.height) } ?? .usual(in: .current)
         var background = model?.contents.background ?? .ruled(on: size)
         // A PDF or an image belongs to its own page.
@@ -129,9 +130,20 @@ extension NotebookSession {
     }
 
     private func insertEmptyPage(after page: PageID, size: PaperSize, background: Background) {
-        guard let index = pageList.pages.firstIndex(of: page) else { return }
-        let new = Page.empty(width: size.width, height: size.height, background: background)
-        perform(.insertPage(new, index: index + 1))
+        insert(.empty(width: size.width, height: size.height, background: background), after: page)
+    }
+
+    /// Returns the new page, or `nil` if there is no such page to add it after.
+    @discardableResult
+    public func addCanvas(after page: PageID) -> PageID? {
+        let new = Page.emptyCanvas()
+        return insert(new, after: page) ? new.id : nil
+    }
+
+    @discardableResult
+    private func insert(_ new: Page, after page: PageID) -> Bool {
+        guard let index = pageList.pages.firstIndex(of: page) else { return false }
+        return perform(.insertPage(new, index: index + 1))
     }
 }
 

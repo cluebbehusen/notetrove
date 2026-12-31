@@ -8,7 +8,9 @@ public struct PagePicture: Sendable {
 
     /// The highlighter glows on dark paper. At full strength, writing on it would be hard to read.
     public static let darkHighlightOpacity = 0.3
-    public let size: CGSize
+    private let size: CGSize
+    /// A canvas has no edges, and nothing on it but its color.
+    private let isCanvas: Bool
     private let ink: InkPicture
     private let background: Background
     /// What is on the paper, from bottom to top.
@@ -29,9 +31,10 @@ public struct PagePicture: Sendable {
     /// `old` is an earlier picture of the same page. What hasn't changed is taken from there.
     public init(_ contents: PageContents, reusing old: PagePicture? = nil) {
         size = CGSize(width: contents.width, height: contents.height)
+        isCanvas = contents.isCanvas
         background = contents.background
         var layers = 0
-        let frame = Self.frame(of: contents.background, on: size).map(Part.frame)
+        let frame = contents.isCanvas ? nil : Self.frame(of: contents.background, on: size).map(Part.frame)
         parts = [frame].compactMap(\.self) + Self.parts(of: contents.items, layers: &layers)
         ink = InkPicture(contents, reusing: old?.ink)
         boxes = contents.items.reduce(into: [:]) { boxes, item in
@@ -65,6 +68,18 @@ public struct PagePicture: Sendable {
     public func bounds(of selection: PageSelection) -> CGRect? {
         let all = selection.items.compactMap { boxes[$0] } + [ink.bounds(of: selection.strokes)].compactMap(\.self)
         return all.dropFirst().reduce(all.first) { $0?.union($1) }
+    }
+
+    /// Whether nothing but paper can be seen in `rect`.
+    public func isEmpty(in rect: CGRect) -> Bool {
+        ink.isEmpty(in: rect)
+            && parts.allSatisfy { part in
+                switch part {
+                case .ink: true
+                case .shape(_, let box), .connector(_, let box), .frame(let box):
+                    !box.insetBy(dx: -1, dy: -1).intersects(rect)
+                }
+            }
     }
 
     /// The part of the page in `rect`. `scale` is the number of pixels for a point of the page.
@@ -103,7 +118,7 @@ public struct PagePicture: Sendable {
 
     /// Draws into a context whose origin is the top left corner of the page.
     @InkRendering func draw(_ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
-        let visible = rect.intersection(CGRect(origin: .zero, size: size))
+        let visible = isCanvas ? rect : rect.intersection(CGRect(origin: .zero, size: size))
         guard !visible.isEmpty else { return }
         context.saveGState()
         context.clip(to: visible)
@@ -132,6 +147,7 @@ public struct PagePicture: Sendable {
         let color = isDark ? background.color.asDarkPaper : background.color
         context.setFillColor(color.cgColor)
         context.fill(rect)
+        guard !isCanvas else { return }
         drawPattern(rect, isDark: isDark, in: context)
         if let margin = background.pattern.margin {
             let color = background.pattern.marginColor

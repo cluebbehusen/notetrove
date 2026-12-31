@@ -11,9 +11,11 @@ public enum ShapeAxis: CaseIterable, Sendable {
 
 extension [PageRect] {
     /// How far each box has to move until all of them line up with the outermost one, or with the middle of all. Only what
-    /// is in the area counts, because a small box could follow a large one out of it otherwise.
-    public func distances(toAlign alignment: ShapeAlignment, in area: PageRect) -> [PagePoint] {
-        guard let all = union?.intersection(area) else { return map { _ in PagePoint(x: 0, y: 0) } }
+    /// is in the area counts, because a small box could follow a large one out of it otherwise. `nil` for a canvas.
+    public func distances(toAlign alignment: ShapeAlignment, in area: PageRect?) -> [PagePoint] {
+        guard let all = area.map({ union?.intersection($0) }) ?? union else {
+            return map { _ in PagePoint(x: 0, y: 0) }
+        }
         return map { box in
             switch alignment {
             case .left: PagePoint(x: all.x - box.x, y: 0)

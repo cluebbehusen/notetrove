@@ -16,6 +16,11 @@ extension Page {
         )
     }
 
+    /// An empty canvas, with the same layers as a page.
+    public static func emptyCanvas() -> Page {
+        Page(canvas: PageID(), items: [inkLayer(forHighlights: true), inkLayer(forHighlights: false)])
+    }
+
     static func inkLayer(forHighlights isHighlight: Bool, strokes: [Stroke] = []) -> JSONValue {
         var layer: JSONObject = [
             "type": .string("ink"), "id": .string(ItemID().description),

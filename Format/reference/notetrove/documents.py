@@ -220,8 +220,10 @@ def parse(data, name, kind):
         raise FormatError(f"{name} has no valid id")
     if kind == "notetrove":
         check_page_list_fields(document, name)
-    elif not isinstance(document.get("items"), list) or not is_size(document.get("size")):
-        raise FormatError(f"{name} has no items or no valid size")
+    elif not isinstance(document.get("items"), list):
+        raise FormatError(f"{name} has no items")
+    elif document.get("canvas") is not True and not is_size(document.get("size")):
+        raise FormatError(f"{name} has no valid size and isn't a canvas")
     return document
 
 

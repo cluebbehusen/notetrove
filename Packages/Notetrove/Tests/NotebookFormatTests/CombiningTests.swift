@@ -57,6 +57,17 @@ private let right = stroke(11, x: 300, y: 100)
         #expect(combine(TestSupport.page(left), try Page(.object(fields))) == nil)
     }
 
+    /// Two people write on the same canvas, far from its origin.
+    @Test func combinesACanvas() throws {
+        func canvas(_ strokes: JSONValue...) -> Page {
+            Page(canvas: .numbered(1), items: [inkLayer(strokes)])
+        }
+        let far = stroke(2, x: -5000, y: -8000)
+        let combined = try #require(combine(canvas(left), canvas(far)))
+        #expect(combined.isCanvas && ids(combined).map(Set.init) == [2, 10])
+        #expect(combine(canvas(left), TestSupport.page(right)) == nil)
+    }
+
     @Test func leavesUnknownItemsAlone() throws {
         let unknown: JSONValue = ["type": "future", "strokes": [["id": "00000007"]]]
         var (one, two) = (page(items: [inkLayer([left]), unknown]), page(items: [inkLayer([right]), unknown]))

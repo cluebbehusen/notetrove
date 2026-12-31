@@ -141,3 +141,30 @@ extension [PageRect] {
         dropFirst().reduce(first) { $0?.union($1) }
     }
 }
+
+extension PageContents {
+    /// The box around everything on a page, `nil` if it is empty. Tracing every stroke would take too long for a full
+    /// canvas, so the box can be a little too large.
+    public var extent: PageRect? {
+        items.compactMap(\.extent).union
+    }
+}
+
+extension PageItem {
+    fileprivate var extent: PageRect? {
+        switch self {
+        case .ink(let layer): layer.strokes.compactMap(\.extent).union
+        case .group(let group): group.items.compactMap(\.extent).union
+        case .shape, .connector: bounds
+        case .other(_, let frame): frame
+        }
+    }
+}
+
+extension Stroke {
+    fileprivate var extent: PageRect? {
+        let reach = points.reduce(0) { max($0, $1.width, $1.height) } / 2
+        let box = PageRect(around: points.map { PagePoint(x: $0.x, y: $0.y) }, margin: reach)
+        return box.flatMap { PageRect(around: $0.corners.map(transform.applied)) }
+    }
+}

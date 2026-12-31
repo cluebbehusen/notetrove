@@ -7,8 +7,19 @@
   "version",
   "id",
   "clock",
-  "size",
   "items"
+ ],
+ "anyOf": [
+  {
+   "required": [
+    "size"
+   ]
+  },
+  {
+   "required": [
+    "canvas"
+   ]
+  }
  ],
  "properties": {
   "format": {
@@ -31,6 +42,9 @@
     }
    },
    "additionalProperties": false
+  },
+  "canvas": {
+   "const": true
   },
   "size": {
    "type": "array",

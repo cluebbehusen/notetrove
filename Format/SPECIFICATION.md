@@ -82,7 +82,9 @@ If a listed page has no file, the page is **missing**: it may not have been down
 }
 ```
 
-`format`, `version`, `id`, `clock`, `size`, and `items` are required. Both sizes are greater than 0 and at most 20,000.
+`format`, `version`, `id`, `clock`, and `items` are required, and `size` is required unless the page is a canvas. Both sizes are greater than 0 and at most 20,000.
+
+A page with `"canvas": true` is a canvas. It has no edges: items can be anywhere, also at negative coordinates, and nothing is clipped. Its `background` MAY have a `color`. A `size` is ignored, and so are the `asset` and the `pattern` of the background. Software that shows or prints all of a canvas uses the box around its items. An editor MAY show lines or dots on it, which are not part of the file.
 
 **Coordinates.** The unit is the PDF point, 1/72 inch. The origin is the top left corner, x grows to the right and y grows downward. All geometry in a page file is in page coordinates, including inside groups. Positive angles turn clockwise on screen. Content outside the page is clipped when drawn and kept when saved.
 
@@ -302,7 +304,7 @@ A page that is listed but not available is *missing*, not deleted, unless there 
 
 The folder that contains this document also has files for testing other implementations:
 
-- `examples/`: three notebooks. `Conformance.notetrove` uses every feature, and its captions say what should be visible.
+- `examples/`: three notebooks. The second page of `Checkout Architecture.notetrove` is a canvas. `Conformance.notetrove` uses every feature, and its captions say what should be visible.
 - `drawings/`: how each page of the examples should look.
 - `merge-cases.jsonl`: pairs of notebooks and the result of merging them by the rules of section 10. Each line has the fields `name`, `a`, `b`, and `expected`.
 - `schema/`: JSON Schemas for pages and page lists.

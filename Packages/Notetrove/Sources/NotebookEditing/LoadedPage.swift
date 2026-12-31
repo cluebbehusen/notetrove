@@ -110,4 +110,13 @@ public enum PagePresentation: Hashable, Sendable {
     public var loaded: LoadedPage? {
         if case .ready(let page) = self { page } else { nil }
     }
+
+    /// Whether it is certain that there is no canvas to show.
+    public var isNoCanvas: Bool {
+        switch self {
+        case .loading: false
+        case .ready(let page): !page.page.isCanvas
+        case .missing, .unusable: true
+        }
+    }
 }

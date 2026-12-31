@@ -279,7 +279,7 @@ def check_erased(page, stroke_ids, place, report):
 
 def used_assets(page, items):
     names = [item.get("asset") for item in items if item.get("type") == "image"]
-    background = page.get("background", {}).get("asset")
+    background = None if page.get("canvas") is True else page.get("background", {}).get("asset")
     return names + ([background.get("file")] if background is not None else [])
 
 
@@ -294,7 +294,8 @@ def check_page(page, place, report, assets=None):
 
 
 def check_contents(page, place, report, assets):
-    if page.get("background", {}).get("pattern", {}).get("spacing", 24) < 1:
+    is_canvas = page.get("canvas") is True
+    if not is_canvas and page.get("background", {}).get("pattern", {}).get("spacing", 24) < 1:
         report.error(place, "the spacing of the pattern must be at least 1")
 
     items = list(all_items(page["items"]))
