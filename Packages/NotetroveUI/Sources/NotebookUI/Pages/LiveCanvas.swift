@@ -38,6 +38,10 @@ final class LiveCanvas: PKCanvasView {
             maximumZoomScale = zoom
         }
         let offset = CGPoint(x: -origin.x, y: -origin.y)
+        // Strokes can only begin inside of the content.
+        if contentSize.width < offset.x + bounds.width || contentSize.height < offset.y + bounds.height {
+            contentSize = CGSize(width: offset.x + 2 * bounds.width, height: offset.y + 2 * bounds.height)
+        }
         if contentOffset != offset {
             contentOffset = offset
         }

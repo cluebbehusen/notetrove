@@ -196,6 +196,20 @@ extension PagesController {
         order.firstIndex(of: page).map { layout.places[$0] }
     }
 
+    /// A point of a page before everything that can be seen, so far that someone can scroll on while a stroke is finished.
+    func beginning(on page: PageID) -> CGPoint? {
+        place(of: page).map { place in
+            let reserve = Self.reserve / scrollView.zoomScale
+            return CGPoint(
+                x: ((visibleRect.minX - reserve - place.frame.minX) / place.scale).rounded(.down),
+                y: ((visibleRect.minY - reserve - place.frame.minY) / place.scale).rounded(.down)
+            )
+        }
+    }
+
+    /// In points of the screen.
+    private static let reserve: CGFloat = 1000
+
     var middlePage: PageID? {
         layout.page(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY)).map { order[$0] }
     }

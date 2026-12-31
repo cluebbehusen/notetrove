@@ -27,8 +27,12 @@ final class CanvasController: NSObject {
 
     let view = LiveCanvas(frame: .zero)
     private unowned let pages: PagesController
-    /// The page whose coordinates the canvas has. PencilKit isn't precise far away from the origin, so it is a near one.
-    private var base: PageID?
+    /// The page whose coordinates the canvas has, and the point of it at which they begin. PencilKit takes no strokes at
+    /// negative coordinates and isn't precise at large ones, so they begin a little before what can be seen.
+    private var base: (page: PageID, origin: CGPoint)?
+    private var basePlace: PageLayout.Place? {
+        base.flatMap { base in pages.place(of: base.page)?.beginning(at: base.origin) }
+    }
     private var shownPreset: Preset?
     private var isDrawing = false
     /// How many strokes were begun and not reported yet.
@@ -56,9 +60,9 @@ final class CanvasController: NSObject {
         view.frame = scrollView.bounds
         // Strokes on the canvas, and those that will be reported, have the coordinates of the current base.
         if unreported == 0, handovers.isEmpty {
-            base = pages.middlePage
+            base = pages.middlePage.flatMap { page in pages.beginning(on: page).map { (page, $0) } }
         }
-        guard let place = base.flatMap(pages.place) else { return }
+        guard let place = basePlace else { return }
         let origin = pages.content.convert(place.frame.origin, to: scrollView)
         view.align(
             to: CGPoint(x: origin.x - scrollView.bounds.minX, y: origin.y - scrollView.bounds.minY),
@@ -151,7 +155,7 @@ extension CanvasController: PKCanvasViewDelegate {
     private func handOver(_ stroke: PKStroke) -> Handover {
         let lost = Handover(page: nil, id: StrokeID(stroke.id), state: .shown)
         guard let start = stroke.path.first?.location else { return lost }
-        guard let place = base.flatMap(pages.place),
+        guard let place = basePlace,
             let target = pages.editablePage(at: place.contentPoint(start)),
             let id = add(stroke, startingAt: start, scale: place.scale, to: target)
         else {
