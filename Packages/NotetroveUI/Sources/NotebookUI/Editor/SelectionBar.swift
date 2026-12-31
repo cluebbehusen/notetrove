@@ -41,6 +41,10 @@ struct SelectionBar: View {
             if style.hasShapes { FillButton(color: style.fill, isDark: isDark, perform: perform) }
             LineButton(line: line, perform: perform)
             if let connector = style.connector { ConnectorButtons(connector: connector, perform: perform) }
+            if style.canHaveText {
+                Button("Text", systemImage: "character.cursor.ibeam") { perform(.type) }
+                    .frame(width: Self.button, height: Self.button)
+            }
         }
         divider
         Button("Duplicate", systemImage: "plus.square.on.square") { perform(.duplicate) }
@@ -64,6 +68,7 @@ struct SelectionBar: View {
         if style?.canBeStyled == true { buttons += 1 }
         if style?.hasShapes == true { buttons += 1 }
         if style?.connector != nil { buttons += 3 }
+        if style?.canHaveText == true { buttons += 1 }
         return 20 + CGFloat(Self.colors.count) * 46 + buttons * (Self.button + 2) + 2 * 15
     }
 

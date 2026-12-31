@@ -39,6 +39,8 @@ struct EditorView: View {
                         undo: undo
                     )
                 }
+                // The tools would lie on top of what is being typed otherwise.
+                .ignoresSafeArea(.keyboard)
                 .navigationTitle(app.openTitle)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarTitleMenu { titleMenu }
@@ -139,7 +141,7 @@ struct EditorView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
-                .disabled(!session.canUndo)
+                .disabled(!session.canUndo && !session.isTyping)
                 .keyboardShortcut("z")
                 .accessibilityIdentifier("undo")
             Button("Redo", systemImage: "arrow.uturn.forward") { step { await session.redo() } }
@@ -186,6 +188,8 @@ struct EditorView: View {
     }
 
     private func step(_ step: @escaping () async -> PageID?) {
+        // The typed text is the last step then.
+        session.finishTyping?()
         // The page that is being drawn on could go away otherwise.
         afterStroke { show(await step()) }
     }

@@ -104,6 +104,7 @@ final class PagesController: UIViewController {
     /// Only one of them is on top and has the pen.
     private func takeOver() {
         session.finishStroke = { [weak self] in self?.sketch.finish() }
+        session.finishTyping = { [weak self] in self?.selection.labels.finish() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {

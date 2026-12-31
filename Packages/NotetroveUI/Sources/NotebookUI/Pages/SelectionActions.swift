@@ -27,6 +27,8 @@ enum SelectionAction {
 
     case delete
     case duplicate
+    /// Begins to type in a shape or on a connector.
+    case type
     case group
     case ungroup
     case look(Look)
@@ -45,6 +47,9 @@ struct SelectionStyle: Equatable {
 
     /// A connector that is selected alone.
     var connector: PageConnector? { isAlone ? items[0].connector : nil }
+
+    /// Whether something can be typed there.
+    var canHaveText: Bool { isAlone && !isLocked && items[0].canHaveText }
 
     var isGroup: Bool {
         if isAlone, case .group = items[0] { true } else { false }
@@ -68,6 +73,7 @@ extension SelectionController {
         switch action {
         case .delete: change(selection.all, on: selection.page, strokes: { _ in [] }, items: { _ in [] })
         case .duplicate: duplicate(selection)
+        case .type: type()
         case .group: group(selection)
         case .ungroup: ungroup(selection)
         case .look(let look): perform(look, on: selection)
@@ -177,12 +183,13 @@ extension SelectionController {
     }
 
     /// Puts others in the place of these strokes and items, in one step.
+    @discardableResult
     func change(
         _ selection: PageSelection,
         on page: PageView,
         strokes: (Stroke) -> [Stroke] = { [$0] },
         items: (PageItem) -> [PageItem]
-    ) {
+    ) -> Bool {
         perform(on: page) { $0.changes(of: selection, strokes: strokes, items: items) }
     }
 
@@ -190,11 +197,13 @@ extension SelectionController {
         perform(on: page) { $0.moving(selection, by: place) }
     }
 
-    private func perform(on page: PageView, _ changes: (LoadedPage) -> [ContentChange]) {
-        guard let loaded = pages.session.pages[page.page]?.loaded else { return }
+    /// Returns `false` if there is nothing to change, or if it isn't possible.
+    @discardableResult
+    private func perform(on page: PageView, _ changes: (LoadedPage) -> [ContentChange]) -> Bool {
+        guard let loaded = pages.session.pages[page.page]?.loaded else { return false }
         let changes = changes(loaded)
-        guard !changes.isEmpty else { return }
-        pages.session.perform(.contents([page.page: changes]))
-        pages.show(page.page)
+        guard !changes.isEmpty else { return false }
+        defer { pages.show(page.page) }
+        return pages.session.perform(.contents([page.page: changes]))
     }
 }

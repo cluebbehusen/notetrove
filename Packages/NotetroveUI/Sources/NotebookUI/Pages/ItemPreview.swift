@@ -7,6 +7,7 @@ import UIKit
 final class ItemPreview {
     private let parent: CALayer
     private var layers: [CAShapeLayer] = []
+    private var labels: [CALayer] = []
 
     init(in parent: CALayer) {
         self.parent = parent
@@ -27,11 +28,32 @@ final class ItemPreview {
             layer.lineWidth = (mark?.width ?? 0) * page.placeScale
             layer.lineDashPattern = mark?.dashes.map { $0 * page.placeScale as NSNumber }
         }
+        showLabels(of: items, on: page)
+    }
+
+    private func showLabels(of items: [PageItem], on page: PageView) {
+        let pictures = items.flatMap(\.nested).compactMap {
+            $0.labelPicture(scale: page.pixelScale, isDark: page.isDark)
+        }
+        while labels.count < pictures.count {
+            let layer = CALayer()
+            layer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
+            layer.zPosition = 9.1
+            parent.addSublayer(layer)
+            labels.append(layer)
+        }
+        for (index, layer) in labels.enumerated() {
+            layer.contents = pictures.indices.contains(index) ? pictures[index].image : nil
+            if pictures.indices.contains(index) { layer.frame = pictures[index].place.applying(page.placeInContent) }
+        }
     }
 
     func hide() {
         for layer in layers {
             layer.path = nil
+        }
+        for label in labels {
+            label.contents = nil
         }
     }
 
