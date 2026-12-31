@@ -1,4 +1,5 @@
 import CoreGraphics
+import NotebookFormat
 import Testing
 
 @testable import NotebookUI
@@ -7,9 +8,13 @@ import Testing
 @Suite struct SelectionBarTests {
     private let size = CGSize(width: 834, height: 1210)
 
+    private func bar(_ connector: PageConnector? = nil) -> SelectionBar {
+        SelectionBar(isDark: false, connector: connector) { _ in }
+    }
+
     /// The lower edge of the bar.
     private func end(of selection: CGRect, tools: RailEdge) -> CGFloat {
-        SelectionBar.position(for: selection, in: size, tools: tools).y + SelectionBar.height / 2
+        bar().position(for: selection, in: size, tools: tools).y + SelectionBar.height / 2
     }
 
     @Test(arguments: RailEdge.allCases) func isAboveTheSelection(_ tools: RailEdge) {
@@ -29,5 +34,20 @@ import Testing
     func staysClearOfTheToolsAtTheBottom(_ selection: CGRect) {
         #expect(end(of: selection, tools: .bottom) <= size.height - PageMargins.gutter)
         #expect(end(of: selection, tools: .left) <= size.height)
+    }
+
+    /// A connector has the most buttons, and the smallest iPad is 744 points wide.
+    @Test func staysOnTheScreen() {
+        let line = PageConnector(
+            from: PagePoint(x: 0, y: 0),
+            to: PagePoint(x: 9, y: 9),
+            stroke: LineStyle(color: .black, width: 2)
+        )
+        let size = CGSize(width: 744, height: 1133)
+        for (bar, half) in [(bar(), 155.0), (bar(line), 230)] {
+            let left = bar.position(for: CGRect(x: 0, y: 600, width: 20, height: 20), in: size, tools: .left).x
+            let right = bar.position(for: CGRect(x: 724, y: 600, width: 20, height: 20), in: size, tools: .left).x
+            #expect(left > half && left <= size.width / 2 && left + right == size.width)
+        }
     }
 }

@@ -41,12 +41,20 @@ struct SelectionBar: View {
             .padding(.horizontal, 6)
     }
 
+    /// How wide it is with these buttons. It has to stay on the screen.
+    private var width: CGFloat {
+        let buttons = CGFloat(connector == nil ? 2 : 5)
+        let dividers = CGFloat(connector == nil ? 1 : 2)
+        return 20 + CGFloat(Self.colors.count) * 46 + buttons * 46 + dividers * 15
+    }
+
     /// Above the selection, or below it if there is no room. The tools at the bottom would cover it.
-    static func position(for selection: CGRect, in size: CGSize, tools: RailEdge) -> CGPoint {
+    func position(for selection: CGRect, in size: CGSize, tools: RailEdge) -> CGPoint {
         let distance = Self.height / 2 + 24
         let above = selection.minY - distance
         let lowest = size.height - Self.height - (tools == .bottom ? PageMargins.gutter : 0)
         let y = min(above > Self.height ? above : selection.maxY + distance, lowest)
-        return CGPoint(x: min(max(selection.midX, 200), size.width - 180), y: y)
+        let margin = min(width / 2 + 8, size.width / 2)
+        return CGPoint(x: min(max(selection.midX, margin), size.width - margin), y: y)
     }
 }
