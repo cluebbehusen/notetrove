@@ -26,10 +26,11 @@ public final class NotebookSession {
     /// Whether someone is drawing, or has just finished and the change isn't here yet. Pages aren't replaced then.
     public var isPenDown = false {
         didSet {
-            guard !isPenDown, !postponedPages.isEmpty else { return }
+            guard !isPenDown, isPageListPostponed || !postponedPages.isEmpty else { return }
             let pages = postponedPages
             postponedPages = []
             Task {
+                if isPageListPostponed { await replacePageList() }
                 for page in pages {
                     await replace(page)
                 }
@@ -44,6 +45,7 @@ public final class NotebookSession {
     var unsaved = UnsavedChanges()
     /// Pages with a new version from another device that waits until the pen is up.
     @ObservationIgnored private var postponedPages: Set<PageID> = []
+    @ObservationIgnored var isPageListPostponed = false
     @ObservationIgnored private var firstUnsavedChange: ContinuousClock.Instant?
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored private var loads: [PageID: Task<Void, Never>] = [:]
@@ -116,9 +118,10 @@ extension NotebookSession {
         insertEmptyPage(after: page, size: size, background: .new(pattern, on: size))
     }
 
-    /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read.
+    /// Adds an empty page with the paper of the one before it, or of any other if that one can't be read or is a canvas.
     public func addPage(after page: PageID) {
-        let model = pages[page]?.loaded ?? pageList.pages.lazy.compactMap { self.pages[$0]?.loaded }.first
+        let loaded = [page] + pageList.pages
+        let model = loaded.lazy.compactMap { self.pages[$0]?.loaded }.first { !$0.page.isCanvas }
         let size = model.map { PaperSize(width: $0.page.width, height: $0.page.height) } ?? .usual(in: .current)
         var background = model?.contents.background ?? .ruled(on: size)
         // A PDF or an image belongs to its own page.
@@ -127,9 +130,20 @@ extension NotebookSession {
     }
 
     private func insertEmptyPage(after page: PageID, size: PaperSize, background: Background) {
-        guard let index = pageList.pages.firstIndex(of: page) else { return }
-        let new = Page.empty(width: size.width, height: size.height, background: background)
-        perform(.insertPage(new, index: index + 1))
+        insert(.empty(width: size.width, height: size.height, background: background), after: page)
+    }
+
+    /// Returns the new page, or `nil` if there is no such page to add it after.
+    @discardableResult
+    public func addCanvas(after page: PageID) -> PageID? {
+        let new = Page.emptyCanvas()
+        return insert(new, after: page) ? new.id : nil
+    }
+
+    @discardableResult
+    private func insert(_ new: Page, after page: PageID) -> Bool {
+        guard let index = pageList.pages.firstIndex(of: page) else { return false }
+        return perform(.insertPage(new, index: index + 1))
     }
 }
 
@@ -153,7 +167,10 @@ extension NotebookSession {
     /// Takes back the latest change, and returns the page it was on.
     @discardableResult
     public func undo() async -> PageID? {
+        let count = history.undoSteps.count
         await prepare(history.undoSteps.last)
+        // Someone can have written something while the page was read. It isn't what they want to take back.
+        guard history.undoSteps.count == count else { return nil }
         let page = history.undoSteps.last?.mainPage
         var history = history
         let isDone = history.undo(apply)
@@ -164,7 +181,9 @@ extension NotebookSession {
     /// Makes a change again that was taken back, and returns the page it was on.
     @discardableResult
     public func redo() async -> PageID? {
+        let count = history.redoSteps.count
         await prepare(history.redoSteps.last)
+        guard history.redoSteps.count == count else { return nil }
         let page = history.redoSteps.last?.mainPage
         var history = history
         let isDone = history.redo(apply)

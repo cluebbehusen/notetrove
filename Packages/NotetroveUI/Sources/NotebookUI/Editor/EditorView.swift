@@ -8,6 +8,9 @@ struct EditorView: View {
     let app: AppModel
     let session: NotebookSession
     @State private var editor = EditorState()
+    /// A canvas that is open on top of the pages, with a state of its own.
+    @State private var canvas: PageID?
+    @State private var canvasEditor = EditorState()
     @State private var isShowingPages = false
     @State private var isShowingSettings = false
     @State private var isChoosingPaper = false
@@ -17,19 +20,21 @@ struct EditorView: View {
         app.settings.showsDarkPaper(for: session.pageList, isDark: colorScheme == .dark)
     }
 
+    /// The one that is on top.
+    private var active: EditorState { canvas == nil ? editor : canvasEditor }
+
     var body: some View {
         NavigationStack {
-            PagesView(session: session, tools: app.tools, settings: app.settings, editor: editor)
-                .ignoresSafeArea()
-                .overlay(alignment: .top) { EditorNotice(session: session, editor: editor) }
-                .overlay(alignment: .bottom) { pageNumber }
+            pages
+                .overlay(alignment: .top) { EditorNotice(session: session, editor: active) }
+                .overlay(alignment: .bottom) { if canvas == nil { pageNumber } }
                 .overlay { selectionBar }
                 .overlay {
                     ToolOverlay(
                         tools: app.tools,
                         settings: app.settings,
                         session: session,
-                        editor: editor,
+                        editor: active,
                         isDark: isDark,
                         undo: undo
                     )
@@ -56,39 +61,103 @@ struct EditorView: View {
         .task(id: ObjectIdentifier(session)) {
             await session.run()
         }
+        .onChange(of: editor.requestedCanvas) { _, page in
+            guard let page else { return }
+            editor.requestedCanvas = nil
+            open(page)
+        }
+        .onChange(of: canvasEditor.isCanvasGone) { _, isGone in
+            guard isGone else { return }
+            canvasEditor.isCanvasGone = false
+            open(nil)
+        }
+        .onChange(of: session.pageList.pages) { _, pages in
+            // Undoing can take away the canvas that is open.
+            if let canvas, !pages.contains(canvas) { open(nil) }
+        }
         .onChange(of: app.openRevision) {
             Task { await session.exchangeIfIdle() }
         }
     }
 
+    private var pages: some View {
+        ZStack {
+            PagesView(
+                session: session,
+                tools: app.tools,
+                settings: app.settings,
+                editor: editor,
+                isCovered: canvas != nil
+            )
+            .accessibilityHidden(canvas != nil)
+            if let canvas {
+                PagesView(
+                    session: session,
+                    tools: app.tools,
+                    settings: app.settings,
+                    editor: canvasEditor,
+                    canvas: canvas
+                )
+                .id(canvas)
+                .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private func open(_ new: PageID?) {
+        guard new != canvas else { return }
+        // What has just been drawn belongs to the page that is open now.
+        guard !session.isPenDown else { return afterStroke { open(new) } }
+        editor.palette = nil
+        canvasEditor.palette = nil
+        // Someone who comes back looks for the canvas between the pages.
+        if new == nil, let canvas { editor.revealPage?(canvas) }
+        withAnimation(.easeOut(duration: 0.2)) { canvas = new }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            Button("Library", systemImage: "chevron.backward") {
-                Task { await app.close() }
+        if canvas == nil {
+            ToolbarItemGroup(placement: .navigation) {
+                Button("Library", systemImage: "chevron.backward") {
+                    Task { await app.close() }
+                }
+                .accessibilityIdentifier("closeNotebook")
+                Button("Pages", systemImage: "rectangle.grid.2x2") { isShowingPages = true }
+                    .accessibilityIdentifier("showPages")
             }
-            .accessibilityIdentifier("closeNotebook")
-            Button("Pages", systemImage: "rectangle.grid.2x2") { isShowingPages = true }
-                .accessibilityIdentifier("showPages")
+        } else {
+            ToolbarItemGroup(placement: .navigation) {
+                Button("Back to the Notebook", systemImage: "chevron.backward") { open(nil) }
+                    .accessibilityIdentifier("closeCanvas")
+                Button("Show Everything", systemImage: "arrow.up.left.and.down.right.magnifyingglass") {
+                    afterStroke { canvasEditor.showEverything?() }
+                }
+                .accessibilityIdentifier("showEverything")
+            }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
                 .disabled(!session.canUndo)
                 .keyboardShortcut("z")
                 .accessibilityIdentifier("undo")
-            Button("Redo", systemImage: "arrow.uturn.forward") { Task { show(await session.redo()) } }
+            Button("Redo", systemImage: "arrow.uturn.forward") { step { await session.redo() } }
                 .disabled(!session.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .accessibilityIdentifier("redo")
         }
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-        ToolbarItem(placement: .primaryAction) {
-            Menu("Add Page", systemImage: "plus") {
-                Button("Other Paper…", systemImage: "doc.badge.plus") { isChoosingPaper = true }
-            } primaryAction: {
-                addPage()
+        if canvas == nil {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Add Page", systemImage: "plus") {
+                    Button("Other Paper…", systemImage: "doc.badge.plus") { isChoosingPaper = true }
+                    Button("Canvas", systemImage: "scribble.variable", action: addCanvas)
+                } primaryAction: {
+                    addPage()
+                }
+                .accessibilityIdentifier("addPage")
             }
-            .accessibilityIdentifier("addPage")
         }
     }
 
@@ -99,7 +168,7 @@ struct EditorView: View {
             Button("Settings…", systemImage: "gearshape") { isShowingSettings = true }
             #if DEBUG
                 // The simulator can't squeeze.
-                Button("Show Pencil Palette") { editor.togglePalette?() }
+                Button("Show Pencil Palette") { active.togglePalette?() }
             #endif
         }
     }
@@ -116,8 +185,20 @@ struct EditorView: View {
         return session.isWaitingToSync ? "Saved on this iPad, not yet in the library" : "Saved in the library"
     }
 
+    private func step(_ step: @escaping () async -> PageID?) {
+        // The page that is being drawn on could go away otherwise.
+        afterStroke { show(await step()) }
+    }
+
+    private func afterStroke(_ action: @escaping () async -> Void) {
+        Task {
+            await session.waitForPen()
+            await action()
+        }
+    }
+
     private func undo() {
-        Task { show(await session.undo()) }
+        step { await session.undo() }
     }
 
     /// With the paper of the current page if no other is given.
@@ -136,8 +217,19 @@ struct EditorView: View {
         Task { show(new) }
     }
 
+    /// It opens at once, because an empty one is good for nothing else.
+    private func addCanvas() {
+        let pages = session.pageList.pages
+        guard pages.indices.contains(editor.currentPage - 1),
+            let new = session.addCanvas(after: pages[editor.currentPage - 1])
+        else { return }
+        open(new)
+    }
+
     /// Someone who undoes a change on another page wants to see it.
     private func show(_ page: PageID?) {
+        guard page != canvas else { return }
+        if canvas != nil, page != nil { open(nil) }
         guard let page, let index = session.pageList.pages.firstIndex(of: page), index + 1 != editor.currentPage else {
             return
         }
@@ -160,11 +252,11 @@ struct EditorView: View {
 
     @ViewBuilder
     private var selectionBar: some View {
-        if let selection = editor.selection {
+        if let selection = active.selection {
             GeometryReader { geometry in
                 let origin = geometry.frame(in: .global).origin
                 let place = selection.offsetBy(dx: -origin.x, dy: -origin.y)
-                let bar = SelectionBar(isDark: isDark, style: editor.selectionStyle) { editor.selectionActions?($0) }
+                let bar = SelectionBar(isDark: isDark, style: active.selectionStyle) { active.selectionActions?($0) }
                 // In a very narrow window, the buttons scroll.
                 ViewThatFits(in: .horizontal) {
                     bar.fixedSize()

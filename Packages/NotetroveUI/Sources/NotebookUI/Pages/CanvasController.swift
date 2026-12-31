@@ -60,7 +60,7 @@ final class CanvasController: NSObject {
         view.frame = scrollView.bounds
         // Strokes on the canvas, and those that will be reported, have the coordinates of the current base.
         if unreported == 0, handovers.isEmpty {
-            base = pages.middlePage.flatMap { page in pages.beginning(on: page).map { (page, $0) } }
+            base = pages.pageForPen.flatMap { page in pages.beginning(on: page).map { (page, $0) } }
         }
         guard let place = basePlace else { return }
         let origin = pages.content.convert(place.frame.origin, to: scrollView)

@@ -27,7 +27,18 @@ final class PagesController: UIViewController {
     private var order: [PageID] = []
     private var layout = PageLayout([])
     /// Sizes stay known after a page was unloaded, so that nothing jumps.
-    private var sizes: [PageID: CGSize] = [:]
+    private var regions: [PageID: (region: PageLayout.Region, revision: Int)] = [:]
+    /// A canvas that is open, instead of all pages.
+    private(set) lazy var board = canvasID.map { CanvasBoard($0, in: self) }
+    private let canvasID: PageID?
+    /// Whether an open canvas lies on top. Nothing has to be drawn then.
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            if isCovered { selection.deselect() } else { takeOver() }
+            setNeedsUpdateProperties()
+        }
+    }
     private var hasFittedZoom = false
     private var margins = PageMargins(edge: .left)
     private var loading: Task<Void, Never>?
@@ -43,11 +54,18 @@ final class PagesController: UIViewController {
     let traces = StrokeTraces()
     private var pencil: PencilController?
 
-    init(session: NotebookSession, tools: ToolModel, settings: AppSettings, editor: EditorState) {
+    init(
+        session: NotebookSession,
+        tools: ToolModel,
+        settings: AppSettings,
+        editor: EditorState,
+        canvas: PageID? = nil
+    ) {
         self.session = session
         self.tools = tools
         self.settings = settings
         self.editor = editor
+        canvasID = canvas
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -73,11 +91,24 @@ final class PagesController: UIViewController {
         touches.onTouch = { [weak self] in self?.editor.palette = nil }
         scrollView.addGestureRecognizer(touches)
         editor.showPage = { [weak self] in self?.scroll(to: $0) }
+        editor.revealPage = { [weak self] in self?.reveal($0) }
         let pencil = PencilController(self)
         self.pencil = pencil
         editor.togglePalette = { [weak pencil] in pencil?.togglePalette() }
         editor.selectionActions = { [weak self] in self?.selection.perform($0) }
+        editor.showEverything = { [weak self] in self?.board?.showEverything(isAnimated: true) }
+        board?.attach()
+        takeOver()
+    }
+
+    /// Only one of them is on top and has the pen.
+    private func takeOver() {
         session.finishStroke = { [weak self] in self?.sketch.finish() }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        board?.stop()
     }
 
     override func viewDidLayoutSubviews() {
@@ -89,6 +120,11 @@ final class PagesController: UIViewController {
     /// Runs again whenever something changes that it has read.
     override func updateProperties() {
         super.updateProperties()
+        guard !isCovered else { return }
+        if let canvasID, session.pages[canvasID]?.isNoCanvas == true {
+            // The pages say what has happened to it.
+            editor.isCanvasGone = true
+        }
         gestures.update()
         canvas.view.overrideUserInterfaceStyle = isDark ? .dark : .light
         // Nothing moves under the pen. Lifting it runs this again.
@@ -97,6 +133,9 @@ final class PagesController: UIViewController {
             updateLayout()
         }
         updateVisiblePages()
+        board?.use(isDark: isDark)
+        board?.begin()
+        board?.measure()
         selection.refresh()
         hover.refresh()
     }
@@ -115,15 +154,21 @@ extension PagesController {
         keepingPosition { margins = new }
     }
 
-    private func updateLayout() {
+    func updateLayout() {
+        if let board {
+            let new = PageLayout(canvas: board.room)
+            guard new != layout || order.isEmpty else { return }
+            (order, layout) = ([board.page], new)
+            keepingPosition {}
+            return
+        }
         let pages = session.pageList.pages
         for page in pages {
-            if let loaded = session.pages[page]?.loaded {
-                sizes[page] = CGSize(width: loaded.page.width, height: loaded.page.height)
-            }
+            guard let loaded = session.pages[page]?.loaded, regions[page]?.revision != loaded.revision else { continue }
+            regions[page] = (PageLayout.Region(of: loaded.contents), loaded.revision)
         }
-        let first = pages.first.flatMap { sizes[$0] } ?? PageLayout.usualSize
-        let new = PageLayout(pages.map { sizes[$0] ?? first })
+        let first = pages.lazy.compactMap { self.regions[$0]?.region }.first { !$0.isCanvas }
+        let new = PageLayout(pages.map { regions[$0]?.region ?? first ?? .init(size: PageLayout.usualSize) })
         guard new != layout || pages != order else { return }
         keepingPosition {
             order = pages
@@ -131,7 +176,7 @@ extension PagesController {
         }
     }
 
-    private func updateVisiblePages() {
+    func updateVisiblePages() {
         guard view.bounds.width > 0 else { return }
         let visible = layout.pages(in: visibleRect.insetBy(dx: 0, dy: -visibleRect.height / 2))
         let wanted = Set(order[visible]).union(heldPage.map { [$0] } ?? [])
@@ -142,7 +187,7 @@ extension PagesController {
         }
         for index in visible {
             let id = order[index]
-            let pageView = pageViews[id] ?? addPageView(id)
+            let pageView = view(of: id)
             pageView.place(layout.places[index])
             pageView.isDark = isDark
             pageView.baseScale = fittingZoom * layout.places[index].scale * traitCollection.displayScale
@@ -156,8 +201,19 @@ extension PagesController {
         }
     }
 
+    /// It is only known after loading whether a page is a canvas.
+    private func view(of id: PageID) -> PageView {
+        if let known = pageViews[id] {
+            let isCanvas = session.pages[id]?.loaded?.page.isCanvas
+            if canvasID != nil || isCanvas == nil || isCanvas == (known is CanvasPreviewView) { return known }
+            known.removeFromSuperview()
+        }
+        return addPageView(id)
+    }
+
     private func addPageView(_ id: PageID) -> PageView {
-        let pageView = PageView(id)
+        let isCanvas = session.pages[id]?.loaded?.page.isCanvas == true
+        let pageView = canvasID != nil ? CanvasPageView(id) : isCanvas ? CanvasPreviewView(id) : PageView(id)
         content.insertSubview(pageView, at: 0)
         pageViews[id] = pageView
         return pageView
@@ -176,19 +232,29 @@ extension PagesController {
             while let next = nearPages.first(where: { session.pages[$0] == nil }) {
                 await session.load(next)
             }
-            session.unloadPages(except: Set(nearPages).union(pageViews.keys))
+            if canvasID == nil { session.unloadPages(except: Set(nearPages).union(pageViews.keys)) }
             loading = nil
         }
     }
 
-    func scroll(to page: PageID) {
+    /// Something else still lies on top, so there is nothing to animate.
+    private func reveal(_ page: PageID) {
+        updateLayout()
+        guard let place = place(of: page), !visibleRect.contains(CGPoint(x: place.frame.midX, y: place.frame.midY))
+        else {
+            return
+        }
+        scroll(to: page, isAnimated: false)
+    }
+
+    func scroll(to page: PageID, isAnimated: Bool = !UIAccessibility.isReduceMotionEnabled) {
         guard let place = place(of: page) else { return }
         let inset = scrollView.adjustedContentInset
         let top = (place.frame.minY - PageLayout.margin) * scrollView.zoomScale - inset.top
         let last = scrollView.contentSize.height + inset.bottom - scrollView.bounds.height
         scrollView.setContentOffset(
             CGPoint(x: scrollView.contentOffset.x, y: max(min(top, last), -inset.top)),
-            animated: !UIAccessibility.isReduceMotionEnabled
+            animated: isAnimated
         )
         updateVisiblePages()
     }
@@ -202,8 +268,8 @@ extension PagesController {
         place(of: page).map { place in
             let reserve = Self.reserve / scrollView.zoomScale
             return CGPoint(
-                x: ((visibleRect.minX - reserve - place.frame.minX) / place.scale).rounded(.down),
-                y: ((visibleRect.minY - reserve - place.frame.minY) / place.scale).rounded(.down)
+                x: (place.region.minX + (visibleRect.minX - reserve - place.frame.minX) / place.scale).rounded(.down),
+                y: (place.region.minY + (visibleRect.minY - reserve - place.frame.minY) / place.scale).rounded(.down)
             )
         }
     }
@@ -215,10 +281,22 @@ extension PagesController {
         layout.page(at: CGPoint(x: visibleRect.midX, y: visibleRect.midY)).map { order[$0] }
     }
 
+    /// A page that can be written on, near the middle. A large canvas between the pages has a very small scale.
+    var pageForPen: PageID? {
+        let visible = layout.pages(in: visibleRect).map { order[$0] }
+        return [middlePage].compactMap(\.self).first { !(pageViews[$0] is CanvasPreviewView) }
+            ?? visible.first { !(pageViews[$0] is CanvasPreviewView) }
+    }
+
+    /// The canvas at a point among other pages, where it can only be opened.
+    func canvasPreview(at point: CGPoint) -> PageID? {
+        pageViews.values.first { $0 is CanvasPreviewView && $0.frame.contains(point) }?.page
+    }
+
     /// The page at a point, or the nearest one if there is none.
     func editablePage(at point: CGPoint) -> Target? {
         guard let id = layout.page(at: point).map({ order[$0] }), let view = pageViews[id],
-            let page = session.pages[id]?.loaded, page.isEditable
+            let page = session.pages[id]?.loaded, page.isEditable, !(view is CanvasPreviewView)
         else { return nil }
         return Target(view: view, page: page, point: view.convert(point, from: content))
     }
@@ -244,7 +322,7 @@ extension PagesController {
 extension PagesController {
     private static let largestZoom: CGFloat = 8
     /// The part of the content that can be seen.
-    private var visibleRect: CGRect {
+    var visibleRect: CGRect {
         content.convert(scrollView.bounds, from: scrollView)
     }
 
@@ -254,6 +332,13 @@ extension PagesController {
 
     /// Changes the layout, and then scrolls so that the same part of the same page is at the top as before.
     private func keepingPosition(_ change: () -> Void) {
+        if let board {
+            placeContent()
+            board.begin()
+            board.move()
+            canvas.place()
+            return
+        }
         let top = visibleRect.minY + scrollView.adjustedContentInset.top / scrollView.zoomScale
         let page = layout.page(at: CGPoint(x: visibleRect.midX, y: top)).map { order[$0] }
         let distance = top - (page.flatMap(place)?.frame.minY ?? 0)
@@ -289,68 +374,13 @@ extension PagesController {
         updateInsets()
     }
 
-    private func updateInsets() {
+    func updateInsets() {
+        if let board { return board.updateLimits() }
         let insets = margins.insets(contentWidth: scrollView.contentSize.width, in: view.bounds.width)
         guard scrollView.contentInset != insets else { return }
         scrollView.contentInset = insets
         if scrollView.contentSize.width + insets.left + insets.right <= view.bounds.width + 1 {
             scrollView.contentOffset.x = -insets.left
         }
-    }
-
-    private func sharpen() {
-        let scale = scrollView.zoomScale * traitCollection.displayScale
-        for pageView in pageViews.values {
-            let part = pageView.convert(visibleRect, from: content).intersection(pageView.bounds)
-            pageView.showDetail(part.isNull ? nil : .init(part: part, scale: scale * pageView.placeScale))
-        }
-    }
-}
-
-// MARK: - Scrolling
-
-extension PagesController: UIScrollViewDelegate {
-    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
-        content
-    }
-
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        hover.hide()
-        canvas.place()
-        updateVisiblePages()
-        let isScrolling = scrollView.isDragging || scrollView.isDecelerating
-        if editor.isScrolling != isScrolling {
-            editor.isScrolling = isScrolling
-        }
-        selection.refresh()
-    }
-
-    func scrollViewDidZoom(_ scrollView: UIScrollView) {
-        updateInsets()
-        canvas.place()
-        hover.hide()
-        selection.updateAppearance()
-    }
-
-    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
-        finishScrolling()
-    }
-
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) {
-        if !willDecelerate { finishScrolling() }
-    }
-
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        finishScrolling()
-    }
-
-    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        finishScrolling()
-    }
-
-    private func finishScrolling() {
-        editor.isScrolling = false
-        sharpen()
-        selection.refresh()
     }
 }

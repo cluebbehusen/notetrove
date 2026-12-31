@@ -3,6 +3,8 @@
 /// Damaged parts are left out here and stay in the page. A page with damage must not be edited, because its file
 /// would be written again without anyone having seen everything in it.
 public struct PageContents: Hashable, Sendable {
+    /// Whether the page has no edges. Its width and height are 0 then.
+    public let isCanvas: Bool
     public let width: Double
     public let height: Double
     public let background: Background
@@ -47,6 +49,7 @@ extension PageContents {
     /// The same page with other strokes in one of its layers, without reading all of it again.
     public func replacingStrokes(of layer: InkLayer, with strokes: [Stroke]) -> PageContents {
         PageContents(
+            isCanvas: isCanvas,
             width: width,
             height: height,
             background: background,
@@ -80,6 +83,7 @@ extension PageContents {
     /// The same page with other items, in the order in which they are in the page.
     public func replacingItems(with items: [PageItem]) -> PageContents {
         PageContents(
+            isCanvas: isCanvas,
             width: width,
             height: height,
             background: background,
@@ -128,10 +132,16 @@ private struct ContentsReader {
             damage.append(DamageError(place: "page", field: "erased"))
         }
         let background = attempt { () throws(DamageError) in
-            try page.fields["background"].map { json throws(DamageError) in try Background(json) }
+            try page.fields["background"].map { json throws(DamageError) in
+                guard page.isCanvas, let color = json.object?["color"] else {
+                    return page.isCanvas ? Background() : try Background(json)
+                }
+                return try Background(.object(["color": color]))
+            }
         }
         let items = readItems(page.items, depth: 0)
         return PageContents(
+            isCanvas: page.isCanvas,
             width: page.width,
             height: page.height,
             background: background.flatMap(\.self) ?? Background(),

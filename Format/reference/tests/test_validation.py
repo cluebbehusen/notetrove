@@ -140,6 +140,7 @@ class DamageTests(unittest.TestCase):
             "a number as an item": lambda p: p["items"].append(7),
             "a size of zero": lambda p: p.update(size=[0, 0]),
             "no size": lambda p: p.pop("size"),
+            "no size and not a canvas": lambda p: [p.pop("size"), p.update(canvas="yes")],
             "a huge size": lambda p: p.update(size=[1, 20_001]),
             "another id": lambda p: p.update(id="aaaaaaaa-0000-4000-8000-000000000001"),
             "no clock": lambda p: p.pop("clock"),
@@ -155,6 +156,15 @@ class DamageTests(unittest.TestCase):
         for name, change in changes.items():
             with self.subTest(name):
                 self.assertNotEqual(self.errors_after(change), [])
+
+    def test_a_canvas_has_nothing_but_a_color(self):
+        background = {
+            "color": "#112233FF",
+            "pattern": {"kind": "dots", "spacing": 0},
+            "asset": {"file": "gone.pdf"},
+        }
+        self.assertEqual(self.errors_after(lambda p: p.update(canvas=True, background=background)), [])
+        self.assertNotEqual(self.errors_after(lambda p: p.update(background=background)), [])
 
     def test_valid_items_are_accepted(self):
         self.assertEqual(self.errors_after(lambda page: page["items"].extend([TEXT, CONNECTOR])), [])

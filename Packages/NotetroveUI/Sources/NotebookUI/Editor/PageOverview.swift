@@ -114,8 +114,9 @@ private struct PageThumbnail: View {
                 return
             }
             isUnavailable = false
-            aspectRatio = contents.width / contents.height
-            image = await Self.draw(contents, isDark: isDark)
+            let region = PageLayout.Region(of: contents)
+            aspectRatio = region.rect.width / region.rect.height
+            image = await Self.draw(contents, region.rect, isDark: isDark)
         }
     }
 
@@ -126,12 +127,7 @@ private struct PageThumbnail: View {
     }
 
     @InkRendering
-    private static func draw(_ contents: PageContents, isDark: Bool) -> CGImage? {
-        let picture = PagePicture(contents)
-        return picture.image(
-            of: CGRect(origin: .zero, size: picture.size),
-            scale: 320 / picture.size.width,
-            isDark: isDark
-        )
+    private static func draw(_ contents: PageContents, _ part: CGRect, isDark: Bool) -> CGImage? {
+        PagePicture(contents).image(of: part, scale: 320 / part.width, isDark: isDark)
     }
 }

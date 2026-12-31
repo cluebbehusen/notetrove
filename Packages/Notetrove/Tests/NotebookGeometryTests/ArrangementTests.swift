@@ -25,6 +25,7 @@ import Testing
     @Test func linesUpOnThePage() {
         let page = PageRect(x: 0, y: 0, width: 200, height: 800)
         #expect(boxes.distances(toAlign: .right, in: page).map(\.x) == [100, 0, -100])
+        #expect(boxes.distances(toAlign: .right, in: nil).map(\.x) == [200, 100, 0])
         let below = PageRect(x: 0, y: 900, width: 200, height: 100)
         #expect(boxes.distances(toAlign: .right, in: below).allSatisfy { $0 == PagePoint(x: 0, y: 0) })
     }
@@ -159,6 +160,28 @@ import Testing
         #expect(ItemTrace(around).contains(trace) && !trace.contains(ItemTrace(around)))
         #expect(trace.isMostly(in: Region(lasso: PageRect(x: -9, y: -9, width: 300, height: 90).corners)))
         #expect(!trace.isMostly(in: Region(lasso: PageRect(x: 190, y: -9, width: 90, height: 90).corners)))
+    }
+
+    @Test func aCanvasIsAsLargeAsWhatIsOnIt() throws {
+        let frame = PageRect(x: -900, y: -700, width: 100, height: 60)
+        let box = PageShape(kind: .ellipse, frame: frame, stroke: nil)
+        let future: JSONValue = ["type": "future", "id": .string(ItemID().description), "frame": [300, 0, 50, 50]]
+        var turned = try #require(
+            Stroke(
+                id: StrokeID(value: 2),
+                ink: .pen,
+                color: .black,
+                points: [StrokePoint(x: 0, y: 0, width: 2), StrokePoint(x: 40, y: 0, width: 2)]
+            )
+        )
+        turned.transform = PageTransform(a: 0, b: 1, c: -1, d: 0, e: 10, f: 500)
+        let layer: JSONValue = [
+            "type": "ink", "id": .string(ItemID().description), "strokes": [.object(turned.fields)],
+        ]
+        func extent(_ items: JSONValue...) -> PageRect? { Page(canvas: PageID(), items: items).contents.extent }
+        #expect(extent() == nil && extent(["type": "ink", "id": .string(ItemID().description), "strokes": []]) == nil)
+        #expect(extent(.object(box.fields)) == frame && extent(layer) == PageRect(x: 9, y: 499, width: 2, height: 42))
+        #expect(extent(PageGroup.json(members: [.object(box.fields), try ink()]), future)?.width == 1250)
     }
 
     @Test func somethingUnknownIsNowhere() throws {

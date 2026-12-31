@@ -26,7 +26,7 @@ extension LoadedPage {
         with all: PageSelection,
         _ alignment: ShapeAlignment
     ) -> [ContentChange] {
-        let area = PageRect(x: 0, y: 0, width: page.width, height: page.height)
+        let area = page.isCanvas ? nil : PageRect(x: 0, y: 0, width: page.width, height: page.height)
         return moving(units(of: selection), with: all) { $0.distances(toAlign: alignment, in: area) }
     }
 

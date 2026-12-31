@@ -50,6 +50,10 @@ struct InkPicture: Sendable {
         return bounds.dropFirst().reduce(bounds.first) { $0?.union($1) }
     }
 
+    func isEmpty(in rect: CGRect) -> Bool {
+        layers.allSatisfy { layer in layer.marks.allSatisfy { !$0.bounds.intersects(rect) } }
+    }
+
     /// The layers are counted from bottom to top, including those in groups.
     @InkRendering func drawLayer(_ index: Int, _ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
         let layer = layers[index]

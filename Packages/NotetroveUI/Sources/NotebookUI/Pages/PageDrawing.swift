@@ -32,6 +32,8 @@ nonisolated struct PageDrawing: Sendable {
     let changed: PageSelection?
     /// What is shown somewhere else.
     let hidden: PageSelection
+    /// The part of the page that is shown.
+    let region: CGRect
     let scale: CGFloat
     let isDark: Bool
     var detail: Detail?
@@ -41,7 +43,7 @@ nonisolated struct PageDrawing: Sendable {
         let picture = PagePicture(contents.removing(hidden), reusing: old)
         var result = Result(picture: picture)
         guard let changed, let old else {
-            result.whole = picture.image(of: CGRect(origin: .zero, size: picture.size), scale: scale, isDark: isDark)
+            result.whole = picture.image(of: region, scale: scale, isDark: isDark)
             result.detail = detail.flatMap { patch($0.part, of: picture, scale: $0.scale) }
             return result
         }
@@ -58,7 +60,7 @@ nonisolated struct PageDrawing: Sendable {
     func patch(_ part: CGRect, of picture: PagePicture, scale: CGFloat) -> Patch? {
         guard !part.isNull else { return nil }
         let part = part.insetBy(dx: -2, dy: -2).aligned(to: scale)
-            .intersection(CGRect(origin: .zero, size: picture.size))
+            .intersection(region)
         guard !part.isEmpty, let image = picture.image(of: part, scale: scale, isDark: isDark) else { return nil }
         return Patch(image: image, part: part)
     }

@@ -196,4 +196,10 @@ import Testing
             }
         }
     }
+
+    @Test func aTransformHasToFitIntoAFile() {
+        let far = PageTransform(a: 1, b: 0, c: 0, d: 1, e: -1_000_000, f: 0)
+        #expect(far.canBeStored)
+        #expect(!PageTransform(a: 1, b: 0, c: 0, d: 1, e: 0, f: 1_000_000.1).canBeStored)
+    }
 }

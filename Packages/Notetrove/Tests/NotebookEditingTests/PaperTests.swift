@@ -51,4 +51,22 @@ import Testing
         await session.undo()
         #expect(session.pageList.pages == [first])
     }
+
+    @Test func aNotebookCanHaveACanvas() async throws {
+        let session = try await setting.session()
+        let first = try #require(session.pageList.pages.first)
+        let canvas = try #require(session.addCanvas(after: first))
+        #expect(session.addCanvas(after: PageID()) == nil)
+        let page = try #require(session.pages[canvas]?.loaded)
+        #expect(page.page.isCanvas && page.isEditable && page.layers.map(\.isForHighlights) == [true, false])
+        let far = try stroke(1, x: -4000, y: 9000)
+        #expect(session.perform(.contents([canvas: [try #require(page.adding([far], forHighlights: false))]])))
+        // A page after a canvas is like the other pages.
+        session.addPage(after: canvas)
+        #expect(session.pages[session.pageList.pages[2]]?.loaded?.page.width == 612)
+        #expect(await session.close())
+        let again = try await setting.session()
+        #expect(again.pages[canvas]?.loaded?.layers.last?.strokes == [far])
+        #expect(again.pages[canvas]?.loaded?.page.isCanvas == true)
+    }
 }

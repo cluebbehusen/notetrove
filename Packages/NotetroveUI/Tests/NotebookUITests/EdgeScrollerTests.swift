@@ -1,5 +1,5 @@
-import CoreGraphics
 import Testing
+import UIKit
 
 @testable import NotebookUI
 
@@ -28,5 +28,25 @@ import Testing
         #expect(speed(at: 105, from: 120) < 0)
         #expect(speed(at: 980, from: 970) == 0)
         #expect(speed(at: 985, from: 970) > 0)
+    }
+
+    @Test func onlyPagesAreCoveredByTheirInsets() {
+        let view = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+        view.contentInsetAdjustmentBehavior = .never
+        view.contentInset = UIEdgeInsets(top: 50, left: 0, bottom: 0, right: 300)
+        #expect(EdgeScroller(view).visible == CGRect(x: 0, y: 50, width: 100, height: 550))
+        #expect(EdgeScroller(view, isCanvas: true).visible == view.frame)
+    }
+
+    @Test func endsWhereThePagesEnd() {
+        let view = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+        view.contentInsetAdjustmentBehavior = .never
+        view.contentSize = CGSize(width: 300, height: 2000)
+        view.contentInset.top = 50
+        let scroller = EdgeScroller(view)
+        #expect(scroller.offset(movedBy: CGPoint(x: 20, y: 20)) == CGPoint(x: 0, y: 20))
+        #expect(scroller.offset(movedBy: CGPoint(x: 0, y: -80)) == CGPoint(x: 0, y: -50))
+        view.contentSize.width = 1000
+        #expect(scroller.offset(movedBy: CGPoint(x: 900, y: 5000)) == CGPoint(x: 600, y: 1400))
     }
 }

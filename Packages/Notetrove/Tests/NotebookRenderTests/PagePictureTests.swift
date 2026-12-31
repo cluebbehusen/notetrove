@@ -152,6 +152,20 @@ private func picture(_ items: [JSONValue], background: Background? = nil) -> Pag
         #expect(try color(picture([group]), x: 45, y: 45) == [255, 255, 255])
     }
 
+    /// Nothing is cut off at the origin, and there are no lines on it.
+    @Test func aCanvasGoesOnInAllDirections() throws {
+        let far = try line(1, from: (-90, -50), to: (-10, -50))
+        let picture = PagePicture(Page(canvas: PageID(), items: [layer([far])]).contents)
+        #expect(try color(picture, x: -50, y: -50)[0] < 40)
+        #expect(try color(picture, x: 5000, y: 96) == [255, 255, 255])
+        #expect(!picture.isEmpty(in: CGRect(x: -100, y: -100, width: 60, height: 60)))
+        #expect(picture.isEmpty(in: CGRect(x: 0, y: 0, width: 5000, height: 5000)))
+        let shape = PageShape(kind: .ellipse, frame: PageRect(x: 50, y: 50, width: 9, height: 9), stroke: nil)
+        let other = PagePicture(Page(canvas: PageID(), items: [.object(shape.fields)]).contents)
+        #expect(!other.isEmpty(in: CGRect(x: 0, y: 0, width: 50, height: 50)))
+        #expect(other.isEmpty(in: CGRect(x: 0, y: 0, width: 40, height: 40)))
+    }
+
     @Test func movedInkIsDrawnWithoutPaper() throws {
         let strokes = try (1...2).map { try line($0, from: (10, 20 * Double($0)), to: (90, 20 * Double($0))) }
         let contents = Page(id: PageID(), width: 100, height: 200, items: [layer(strokes)]).contents

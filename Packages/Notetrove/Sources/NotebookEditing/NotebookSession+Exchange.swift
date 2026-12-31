@@ -59,20 +59,24 @@ extension NotebookSession {
     /// How long to wait for the end of a stroke before a notebook closes.
     private static let longestStroke = Duration.seconds(2)
 
-    /// Saves everything, including a stroke whose last values are still on their way.
-    ///
-    /// Returns `false` if something couldn't be saved. The notebook has to stay open then, because its changes only
-    /// exist here.
-    public func finishWriting() async -> Bool {
-        await save()
-        let end = ContinuousClock.now + Self.longestStroke
-        while isPenDown, ContinuousClock.now < end, !Task.isCancelled {
+    /// Waits until nothing is being drawn, and all of it is here. Undo and changes of what is shown come after that.
+    public func waitForPen(until end: ContinuousClock.Instant? = nil) async {
+        while isPenDown, end.map({ ContinuousClock.now < $0 }) ?? true, !Task.isCancelled {
             do {
                 try await Task.sleep(for: .milliseconds(5))
             } catch {
                 break
             }
         }
+    }
+
+    /// Saves everything, including a stroke whose last values are still on their way.
+    ///
+    /// Returns `false` if something couldn't be saved. The notebook has to stay open then, because its changes only
+    /// exist here.
+    public func finishWriting() async -> Bool {
+        await save()
+        await waitForPen(until: .now + Self.longestStroke)
         if isPenDown { finishStroke?() }
         isPenDown = false
         await save()
@@ -96,10 +100,7 @@ extension NotebookSession {
     func absorb(_ report: ChangeReport) async {
         problems = report.problems
         notes += report.notes.filter { !notes.contains($0) }
-        let list = await notebook.copy.pageList
-        if !unsaved.includesPageList {
-            show(list)
-        }
+        await replacePageList()
         for page in report.changedPages {
             await replace(page)
         }
@@ -108,7 +109,14 @@ extension NotebookSession {
         }
     }
 
-    /// Shows a page list that a merge has made.
+    /// Shows the page list that a merge has made. A page that was deleted elsewhere stays until the pen is up, because what
+    /// is being drawn on it would be lost.
+    func replacePageList() async {
+        let list = await notebook.copy.pageList
+        isPageListPostponed = isPenDown
+        if !isPenDown, !unsaved.includesPageList { show(list) }
+    }
+
     private func show(_ list: PageList) {
         if list.pages != pageList.pages {
             history.forgetPageList()

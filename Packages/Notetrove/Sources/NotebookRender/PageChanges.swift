@@ -7,7 +7,9 @@ extension PageContents {
     /// Drawing their places again is much quicker than drawing the whole page. It isn't enough if the order of the items
     /// has changed.
     public func changes(since old: PageContents) -> PageSelection? {
-        guard old.width == width, old.height == height, old.background == background, old.damage == damage else {
+        guard old.isCanvas == isCanvas, old.width == width, old.height == height, old.background == background,
+            old.damage == damage
+        else {
             return nil
         }
         let before = Dictionary(old.items.map { ($0.id, $0) }) { first, _ in first }

@@ -5,8 +5,8 @@ import Testing
 
 @MainActor
 @Suite struct PageLayoutTests {
-    private let letter = CGSize(width: 612, height: 792)
-    private let landscape = CGSize(width: 1224, height: 792)
+    private let letter = PageLayout.Region(size: CGSize(width: 612, height: 792))
+    private let landscape = PageLayout.Region(size: CGSize(width: 1224, height: 792))
 
     @Test func pagesAreBelowEachOther() {
         let layout = PageLayout([letter, letter])
@@ -25,7 +25,7 @@ import Testing
     }
 
     @Test func aNarrowPageIsInTheMiddle() {
-        let layout = PageLayout([letter, letter, CGSize(width: 300, height: 400)])
+        let layout = PageLayout([letter, letter, PageLayout.Region(size: CGSize(width: 300, height: 400))])
         #expect(layout.places[2].frame.midX == 306)
         #expect(layout.places[2].scale == 1)
     }
@@ -52,5 +52,34 @@ import Testing
         #expect(layout.page(at: .zero) == nil)
         #expect(layout.pages(in: CGRect(x: 0, y: 0, width: 612, height: 800)).isEmpty)
         #expect(layout.size.width == 612)
+    }
+
+    // MARK: Canvases
+
+    @Test func aCanvasIsAsWideAsThePages() {
+        let canvas = PageLayout.Region(canvasWith: CGRect(x: -2000, y: -500, width: 3000, height: 1500))
+        let place = PageLayout([letter, canvas]).places[1]
+        #expect(place.frame.width == 612 && place.frame.minX == 0)
+        #expect(place.region == CGRect(x: -2036, y: -536, width: 3072, height: 1572))
+        // Its middle is in the middle, whatever its coordinates are.
+        #expect(place.contentPoint(CGPoint(x: -500, y: 250)) == CGPoint(x: 306, y: place.frame.midY))
+        #expect(
+            place.beginning(at: CGPoint(x: -500, y: 250)).contentPoint(.zero) == CGPoint(x: 306, y: place.frame.midY)
+        )
+    }
+
+    /// However little or much there is on it, and in whatever direction.
+    @Test(arguments: [
+        nil, CGRect(x: 90, y: 90, width: 5, height: 5), CGRect(x: 0, y: 0, width: 9000, height: 100),
+        CGRect(x: 0, y: 0, width: 100, height: 9000),
+    ])
+    func aCanvasIsNeitherFlatNorEndless(extent: CGRect?) {
+        let region = PageLayout.Region(canvasWith: extent).rect
+        #expect((0.39...1.31).contains(region.height / region.width) && region.width >= 612)
+        #expect(extent.map(region.contains) ?? true)
+    }
+
+    @Test func aNotebookOfCanvasesHasTheUsualWidth() {
+        #expect(PageLayout([.init(canvasWith: nil), .init(canvasWith: nil)]).size.width == 612)
     }
 }

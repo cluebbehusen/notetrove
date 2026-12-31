@@ -55,11 +55,33 @@ private func changed(_ json: JSONValue, _ changes: [String: JSONValue]) -> JSONV
             (["size": nil], .invalidField("size")), (["size": [600]], .invalidField("size")),
             (["size": [600, 0]], .invalidField("size")), (["size": ["a", 1]], .invalidField("size")),
             (["size": [600, 20_001]], .invalidField("size")),
+            (["size": nil, "canvas": "yes"], .invalidField("size")),
             (["items": "none"], .invalidField("items")), (["items": nil], .invalidField("items")),
         ]
     )
     func rejectsAnInvalidPage(changes: [String: JSONValue], error: DocumentError) {
         #expect(throws: error) { try Page(changed(pageJSON, changes)) }
+    }
+
+    @Test func aCanvasHasNoSize() throws {
+        let canvas = Page(canvas: .numbered(1), items: [["type": "ink"]])
+        #expect(canvas.isCanvas && canvas.width == 0 && canvas.height == 0)
+        #expect(canvas.fields["size"] == nil && canvas.contents.isCanvas)
+        #expect(try Page(.object(canvas.fields)) == canvas)
+        #expect(try Page(changed(pageJSON, ["size": nil, "canvas": true])).isCanvas)
+        #expect(try !Page(pageJSON).isCanvas && !Page(pageJSON).contents.isCanvas)
+        #expect(canvas.copy(as: .numbered(2), clock: VersionVector()).isCanvas)
+    }
+
+    /// Only its color counts, also if other software has left something else there.
+    @Test func aCanvasHasNothingButAColor() throws {
+        let background: JSONValue = ["color": "#112233FF", "pattern": ["kind": "dots", "spacing": 0], "asset": 1]
+        let changes = ["canvas": true, "background": background]
+        let contents = try Page(changed(pageJSON, changes)).contents
+        #expect(contents.isCanvas && contents.width == 0 && contents.damage.isEmpty)
+        #expect(contents.background == Background(color: PageColor(rgba: 0x1122_33FF)))
+        #expect(try Page(changed(pageJSON, ["canvas": true, "background": [:]])).contents.background == Background())
+        #expect(try !Page(changed(pageJSON, ["background": background])).contents.damage.isEmpty)
     }
 
     @Test func rejectsSomethingElse() {

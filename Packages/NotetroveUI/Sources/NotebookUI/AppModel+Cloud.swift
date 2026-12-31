@@ -85,6 +85,7 @@ extension AppModel {
         folder.movingToCloud = nil
         move = nil
         await cloud.refresh()
+        cloud.showLibrary()
         await findOtherLibraries()
         guard !left.isEmpty else { return }
         failure = Failure(

@@ -25,6 +25,7 @@ import Testing
             )
         }
         return PageContents(
+            isCanvas: false,
             width: 600,
             height: 800,
             background: Background(),

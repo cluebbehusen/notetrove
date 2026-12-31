@@ -40,7 +40,7 @@ final class ConnectorSizer {
         guard let drag, !drag.isCancelled, let loaded = pages.session.pages[drag.page.page]?.loaded else { return }
         let area = drag.page.bounds
         let pen = drag.page.convert(point, from: pages.content)
-        let goal = PagePoint(x: min(max(pen.x, 0), area.maxX), y: min(max(pen.y, 0), area.maxY))
+        let goal = PagePoint(x: min(max(pen.x, area.minX), area.maxX), y: min(max(pen.y, area.minY), area.maxY))
         let points = drag.original.path.points
         let other = drag.isStart ? points[points.count - 1] : points[0]
         let otherEnd = drag.isStart ? drag.original.to : drag.original.from
