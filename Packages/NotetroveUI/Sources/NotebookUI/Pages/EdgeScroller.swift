@@ -28,8 +28,12 @@ final class EdgeScroller {
     /// Runs after each step, because what is held has to follow.
     var onScroll: (() -> Void)?
 
-    init(_ scrollView: UIScrollView) {
+    /// On a canvas, the insets only say how far someone can go.
+    private let isCanvas: Bool
+
+    init(_ scrollView: UIScrollView, isCanvas: Bool = false) {
         self.scrollView = scrollView
+        self.isCanvas = isCanvas
     }
 
     /// `position` is in the coordinates of the view around the scroll view.
@@ -49,16 +53,9 @@ final class EdgeScroller {
         }
     }
 
-    /// What nothing covers. On a canvas, the insets only say how far someone can go.
-    private var visible: CGRect {
-        let (inset, safe) = (scrollView.adjustedContentInset, scrollView.safeAreaInsets)
-        let covered = UIEdgeInsets(
-            top: max(inset.top, safe.top),
-            left: max(inset.left, safe.left),
-            bottom: max(inset.bottom, safe.bottom),
-            right: max(inset.right, safe.right)
-        )
-        return scrollView.frame.inset(by: covered)
+    /// What nothing covers.
+    var visible: CGRect {
+        scrollView.frame.inset(by: isCanvas ? scrollView.safeAreaInsets : scrollView.adjustedContentInset)
     }
 
     func stop() {

@@ -28,7 +28,7 @@ final class SelectionMover {
 
     init(_ pages: PagesController) {
         self.pages = pages
-        scroller = EdgeScroller(pages.scrollView)
+        scroller = EdgeScroller(pages.scrollView, isCanvas: pages.board != nil)
         followers = ItemPreview(in: pages.content.layer)
         floating = FloatingPicture(in: pages.content.layer)
         guides = GuideLines(pages)

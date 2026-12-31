@@ -30,6 +30,14 @@ import UIKit
         #expect(speed(at: 985, from: 970) > 0)
     }
 
+    @Test func onlyPagesAreCoveredByTheirInsets() {
+        let view = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+        view.contentInsetAdjustmentBehavior = .never
+        view.contentInset = UIEdgeInsets(top: 50, left: 0, bottom: 0, right: 300)
+        #expect(EdgeScroller(view).visible == CGRect(x: 0, y: 50, width: 100, height: 550))
+        #expect(EdgeScroller(view, isCanvas: true).visible == view.frame)
+    }
+
     @Test func endsWhereThePagesEnd() {
         let view = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
         view.contentInsetAdjustmentBehavior = .never
