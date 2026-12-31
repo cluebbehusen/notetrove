@@ -64,6 +64,11 @@ private func isClose(_ one: PagePoint, _ two: PagePoint) -> Bool { one.distance(
         #expect(trace.contains(ShapeTrace(line)))
         line.frame.width = 80
         #expect(!trace.contains(ShapeTrace(line)))
+        // Its line sticks out, and nothing else.
+        line.frame = PageRect(x: 120, y: 104, width: 40, height: 0)
+        #expect(trace.contains(ShapeTrace(line)))
+        line.stroke?.width = 20
+        #expect(!trace.contains(ShapeTrace(line)))
         // The corners are in the arms of a U, and the middle is in its opening.
         let corners = [(0, 0), (0.3, 0), (0.3, 0.7), (0.7, 0.7), (0.7, 0), (1, 0), (1, 1), (0, 1)]
         var open = shape(.polygon(corners.map(PagePoint.init)))

@@ -28,24 +28,22 @@ public struct ShapeTrace: Sendable {
 
     /// Whether everything that is visible of a stroke is inside, with its whole width.
     public func contains(_ trace: StrokeTrace) -> Bool {
-        let lines = trace.lines
-        return !lines.isEmpty
-            && lines.allSatisfy { line in
-                guard isInside(Segment(start: line.start, end: line.end)) else { return false }
-                let (across, down) = (PagePoint(x: line.radius, y: 0), PagePoint(x: 0, y: line.radius))
-                return [line.start, line.end].allSatisfy { end in
-                    [across, across * -1, down, down * -1].allSatisfy { contains(end + $0) }
-                }
-            }
+        !trace.lines.isEmpty && encloses(trace.lines)
     }
 
     public func contains(_ other: ShapeTrace) -> Bool {
-        other.sides.allSatisfy(isInside)
+        encloses(other.sides.map { StrokeTrace.Line(start: $0.start, end: $0.end, radius: other.halfWidth) })
     }
 
-    /// A line can leave a concave shape and come back.
-    private func isInside(_ line: Segment) -> Bool {
-        contains(line.start) && contains(line.end) && !sides.contains { $0.crosses(line) }
+    private func encloses(_ lines: [StrokeTrace.Line]) -> Bool {
+        lines.allSatisfy { line in
+            let margins = [(line.radius, 0), (-line.radius, 0), (0, line.radius), (0, -line.radius)]
+            let areEndsInside = [line.start, line.end].allSatisfy { end in
+                margins.allSatisfy { contains(end + PagePoint(x: $0.0, y: $0.1)) }
+            }
+            // A line can leave a concave shape and come back.
+            return areEndsInside && !sides.contains { $0.crosses(Segment(start: line.start, end: line.end)) }
+        }
     }
 
     /// A long side can be partly in a region.
