@@ -136,6 +136,19 @@ import Testing
         #expect(try page.contents == before)
     }
 
+    /// The same frame, but someone has put everything into a group before.
+    @Test func aFillGoesBelowWhatIsInsideOfItsGroup() throws {
+        let frame = shape(x: 280, y: 80, width: 280, height: 200)
+        session.add([.shape(frame)], to: id)
+        let selection = PageSelection(items: Set(boxes.map(\.id) + [frame.id]))
+        let (changes, group) = try #require(try page.grouping(selection))
+        try perform(changes)
+        try perform(try page.filling(PageSelection(items: [group]), with: .white))
+        let nested = try #require(try page.editableItems.first { $0.id == group }).nested.compactMap(\.shape)
+        #expect(nested.map(\.id) == [boxes[0].id, frame.id, boxes[1].id, boxes[2].id])
+        #expect(nested.allSatisfy { $0.fill == .white })
+    }
+
     // MARK: Locks
 
     @Test func lockedItemsStayUntilTheyAreUnlocked() throws {

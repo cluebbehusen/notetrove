@@ -87,37 +87,6 @@ extension LoadedPage {
         ]
     }
 
-    /// Gives shapes a fill. One that had none goes below what is inside of it, because the fill would cover that.
-    public func filling(_ selection: PageSelection, with color: PageColor?) -> [ContentChange] {
-        let selected = contents.items.indices.filter { index in
-            let item = contents.items[index]
-            return selection.items.contains(item.id) && !item.isLocked && item.filled(color) != item
-        }
-        var order = Array(contents.items.indices)
-        for index in selected where color != nil && contents.items[index].shape?.fill == nil {
-            let inside = itemsInside(contents.items[index])
-            let place = order.firstIndex(of: index) ?? 0
-            if let lowest = order[..<place].firstIndex(where: { inside.contains(contents.items[$0].id) }) {
-                order.insert(order.remove(at: place), at: lowest)
-            }
-        }
-        guard !selected.isEmpty else { return [] }
-        let inserted = order.enumerated().filter { selected.contains($0.element) }.compactMap { place, index in
-            contents.items[index].filled(color).json.map { Placed(index: place, element: $0) }
-        }
-        let removed = selected.map { Placed(index: $0, element: page.items[$0]) }
-        return [.items(ItemChange(removed: removed, inserted: inserted))]
-    }
-
-    /// Everything that a fill would cover completely, locked or not, and the lines that lead there.
-    private func itemsInside(_ shape: PageItem) -> Set<ItemID> {
-        let trace = ItemTrace(shape)
-        let inside = contents.items.filter { $0.id != shape.id && $0.bounds != nil && trace.contains(ItemTrace($0)) }
-        let ids = Set(inside.map(\.id))
-        let lines = contents.items.compactMap(\.connector).filter { !$0.items.isDisjoint(with: ids) }
-        return ids.union(lines.map(\.id))
-    }
-
     // MARK: Locks
 
     /// A locked item can only be unlocked.

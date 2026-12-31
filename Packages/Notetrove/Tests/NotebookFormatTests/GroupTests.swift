@@ -50,6 +50,11 @@ import Testing
         #expect(changed.members[1].object?["strokes"]?.elements?.count == 1)
         #expect(changed.members[2] == unknown && changed.members.count == 5)
         #expect(group.map { $0 } == group)
+        let turned = group.ordered([4, 3, 2, 1, 0])
+        #expect(
+            turned.items.map(\.id) == group.items.map(\.id).reversed() && turned.members == group.members.reversed()
+        )
+        #expect(PageItem(.object(turned.fields)) == .group(turned) && group.ordered([0, 1, 2, 3, 4]) == group)
     }
 
     @Test func canBeLocked() throws {

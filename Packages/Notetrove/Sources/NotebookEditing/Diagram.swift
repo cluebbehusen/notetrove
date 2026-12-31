@@ -234,17 +234,6 @@ extension PageItem {
         }
     }
 
-    /// `nil` empties shapes.
-    public func filled(_ color: PageColor?) -> PageItem {
-        switch self {
-        case .shape(var shape):
-            shape.fill = color
-            return .shape(shape)
-        case .group(let group): return .group(group.map { $0.filled(color) })
-        case .connector, .ink, .other: return self
-        }
-    }
-
     public func colored(_ color: PageColor) -> PageItem {
         switch self {
         case .shape(var shape):

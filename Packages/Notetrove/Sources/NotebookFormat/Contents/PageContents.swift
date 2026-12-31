@@ -83,13 +83,20 @@ extension PageContents {
             width: width,
             height: height,
             background: background,
-            items: items.enumerated().map { index, item in
-                guard case .ink(var layer) = item else { return item }
-                layer.index = index
-                return .ink(layer)
-            },
+            items: items.numbered,
             damage: damage
         )
+    }
+}
+
+extension [PageItem] {
+    /// Every layer of ink knows its place.
+    var numbered: [PageItem] {
+        enumerated().map { index, item in
+            guard case .ink(var layer) = item else { return item }
+            layer.index = index
+            return .ink(layer)
+        }
     }
 }
 

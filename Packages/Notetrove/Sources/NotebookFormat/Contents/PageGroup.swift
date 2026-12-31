@@ -33,6 +33,15 @@ public struct PageGroup: Hashable, Sendable {
         return group
     }
 
+    /// The same group with its members in another order, given by the places that they have now.
+    public func ordered(_ places: [Int]) -> PageGroup {
+        var group = self
+        group.items = places.map { items[$0] }.numbered
+        group.members = places.map { members[$0] }
+        group.fields.change("items", to: JSONValue(group.members))
+        return group
+    }
+
     public func copy(as id: ItemID) -> PageGroup {
         var group = self
         group.id = id
