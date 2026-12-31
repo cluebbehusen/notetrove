@@ -96,6 +96,11 @@ extension PathData {
 }
 
 extension PageConnector {
+    /// The boxes around the parts of its line.
+    public var sideBoxes: [PageRect] {
+        path.sides.map { PageRect(around: $0.start, [$0.end], margin: stroke.width / 2) }
+    }
+
     /// The box around everything that is drawn.
     public var bounds: PageRect {
         let outline = ConnectorOutline(self)

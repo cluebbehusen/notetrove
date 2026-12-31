@@ -50,11 +50,11 @@ import Testing
 
     @Test func aTapFindsTheLineBeforeTheArea() throws {
         let page = try page
-        #expect(page.shape(at: PagePoint(x: 102, y: 150), radius: 4)?.id == large.id)
-        #expect(page.shape(at: PagePoint(x: 150, y: 180), radius: 4)?.id == large.id)
-        #expect(page.shape(at: PagePoint(x: 230, y: 230), radius: 4)?.id == small.id)
-        #expect(page.shape(at: PagePoint(x: 405, y: 105), radius: 4) == nil)
-        #expect(page.shape(at: PagePoint(x: 450, y: 101), radius: 4)?.id == circle.id)
+        #expect(page.item(at: PagePoint(x: 102, y: 150), radius: 4)?.id == large.id)
+        #expect(page.item(at: PagePoint(x: 150, y: 180), radius: 4)?.id == large.id)
+        #expect(page.item(at: PagePoint(x: 230, y: 230), radius: 4)?.id == small.id)
+        #expect(page.item(at: PagePoint(x: 405, y: 105), radius: 4) == nil)
+        #expect(page.item(at: PagePoint(x: 450, y: 101), radius: 4)?.id == circle.id)
     }
 
     @Test func whatIsInAShapeBelongsToIt() throws {
@@ -79,7 +79,7 @@ import Testing
         let changes = try page.changes(
             of: PageSelection(strokes: [rest.id]),
             strokes: { _ in [rest] },
-            shapes: { [$0] }
+            items: { [$0] }
         )
         #expect(session.perform(.contents([id: changes])))
         #expect(try page.includingContents(of: box).strokes.contains(rest.id))
@@ -97,7 +97,7 @@ import Testing
         let page = try page
         let selection = page.includingContents(of: PageSelection(items: [large.id]))
         let place = PageTransform.translation(x: 10, y: 20)
-        let changes = page.changes(of: selection, strokes: { [$0.moved(by: place)] }, shapes: { [$0.moved(by: place)] })
+        let changes = page.moving(selection, by: place)
         #expect(session.perform(.contents([id: changes])))
         #expect(session.shapes(on: id).map(\.frame.x) == [110, 210, 400])
         #expect(try session.ids() == [1, 2, 3, 4])
@@ -113,7 +113,7 @@ import Testing
     @Test func deletesAndSavesShapes() async throws {
         let page = try page
         let selection = PageSelection(strokes: strokes(4), items: [large.id, circle.id])
-        let changes = page.changes(of: selection, strokes: { _ in [] }, shapes: { _ in [] })
+        let changes = page.changes(of: selection, strokes: { _ in [] }, items: { _ in [] })
         #expect(session.perform(.contents([id: changes])))
         #expect(session.shapes(on: id) == [small])
         #expect(try self.page.existing(selection).isEmpty)
@@ -129,8 +129,8 @@ import Testing
 
     @Test func whatStaysTheSameIsNoChange() throws {
         let selection = PageSelection(strokes: strokes(1, 2), items: [large.id, small.id])
-        #expect(try page.changes(of: selection, strokes: { [$0] }, shapes: { [$0] }).isEmpty)
-        let one = try page.changes(of: selection, strokes: { [$0] }, shapes: { $0 == small ? [] : [$0] })
+        #expect(try page.changes(of: selection, strokes: { [$0] }, items: { [$0] }).isEmpty)
+        let one = try page.changes(of: selection, strokes: { [$0] }, items: { $0.id == small.id ? [] : [$0] })
         #expect(one == [.items(try #require(ItemChange.replacing([small.id: []], on: try page)))])
     }
 
@@ -152,18 +152,11 @@ import Testing
         #expect(try self.page == before)
     }
 
-    /// This version can't let a connector follow yet.
-    @Test func shapesWithConnectorsAndLockedOnesStayWhereTheyAre() throws {
-        func end(_ item: ItemID) -> JSONValue {
-            .object(["item": .string(item.description), "at": JSONValue([JSONValue(1), .number(0.5)])])
-        }
-        let connector: JSONObject = [
-            "type": .string("connector"), "id": .string(ItemID().description), "path": .string("M0 0L10 10"),
-            "from": end(large.id), "to": end(small.id),
-            "stroke": .object(["color": .string("#000000FF"), "width": JSONValue(1)]),
-        ]
+    /// This version can't change what is in a group yet, so a connector there couldn't follow.
+    @Test func whatAGroupHoldsAndLockedShapesStayWhereTheyAre() throws {
+        let connector = JSONValue.object(connect(large, small).fields)
         let group: JSONObject = [
-            "type": .string("group"), "id": .string(ItemID().description), "items": JSONValue([.object(connector)]),
+            "type": .string("group"), "id": .string(ItemID().description), "items": JSONValue([connector]),
         ]
         var locked = circle.fields
         locked["locked"] = .bool(true)

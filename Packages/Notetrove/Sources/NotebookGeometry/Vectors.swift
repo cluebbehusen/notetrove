@@ -33,10 +33,7 @@ struct Segment {
     var end: PagePoint
 
     func distance(to point: PagePoint) -> Double {
-        let direction = end - start
-        let length = direction.dot(direction)
-        let position = length > 0 ? min(max((point - start).dot(direction) / length, 0), 1) : 0
-        return point.distance(to: start + direction * position)
+        nearestPoint(to: point).distance(to: point)
     }
 
     func distance(to other: Segment) -> Double {
@@ -47,6 +44,24 @@ struct Segment {
             other.distance(to: start),
             other.distance(to: end)
         )
+    }
+
+    /// The point nearest to another one.
+    func nearestPoint(to point: PagePoint) -> PagePoint {
+        let direction = end - start
+        let length = direction.dot(direction)
+        let position = length > 0 ? min(max((point - start).dot(direction) / length, 0), 1) : 0
+        return start + direction * position
+    }
+
+    /// Where both meet, `nil` if they don't.
+    func crossing(_ other: Segment) -> PagePoint? {
+        let (own, others) = (end - start, other.end - other.start)
+        let across = own.cross(others)
+        guard across != 0 else { return nil }
+        let position = (other.start - start).cross(others) / across
+        let otherPosition = (other.start - start).cross(own) / across
+        return (0...1).contains(position) && (0...1).contains(otherPosition) ? start + own * position : nil
     }
 
     /// Touching isn't crossing.

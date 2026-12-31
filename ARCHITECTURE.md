@@ -33,6 +33,8 @@ When the pen rests at the end of a stroke, `SketchController` asks `ShapeSketch`
 
 `SelectionController` knows what is selected. The pen reaches it through the lasso, and a finger through `PageGestures`. What lies completely inside of a selected shape moves with it. This is decided when the shape is selected, and nothing about it is stored.
 
+A line or an arrow becomes a connector. Its ends attach to shapes that they are near (`AttachmentPoint`), and its finished line is stored, so that other software doesn't have to find a way. Every change of shapes goes through `LoadedPage.changes`, which also draws the attached connectors anew (`Diagram`, `ConnectorRoute`). While something is dragged, `ItemPreview` shows the connectors that follow. A connector outlives its shapes with a free end, and a line that still fits isn't touched, because other software may have drawn it in its own way.
+
 A selection can move to another page. Both pages change in one step or not at all, and the page that gets the strokes and shapes is written first. If the app is stopped in between, they are on both pages.
 
 ## Where the libraries are

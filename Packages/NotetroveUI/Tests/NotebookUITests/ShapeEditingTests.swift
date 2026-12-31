@@ -17,15 +17,11 @@ import UIKit
     }
 
     private func tap(_ x: Double, _ y: Double, in pages: PagesController) throws {
-        let point = try setting.place(x, y, in: pages)
-        pages.lasso.pen(.began, [point])
-        pages.lasso.pen(.ended, [point])
+        try setting.drag((x, y), in: pages)
     }
 
     private func drag(from start: (Double, Double), to end: (Double, Double), in pages: PagesController) throws {
-        pages.lasso.pen(.began, [try setting.place(start.0, start.1, in: pages)])
-        pages.lasso.pen(.moved, [try setting.place(end.0, end.1, in: pages)])
-        pages.lasso.pen(.ended, [try setting.place(end.0, end.1, in: pages)])
+        try setting.drag(start, end, in: pages)
     }
 
     // MARK: Selecting
@@ -78,11 +74,11 @@ import UIKit
         for tool in [Tool.lasso, .eraser] {
             pages.tools.tool = tool
             pages.hover.show(at: point)
-            #expect(pages.hover.shapes == [box])
+            #expect(pages.hover.items == [.shape(box)])
         }
         pages.tools.eraser = .partial
         pages.hover.show(at: point)
-        #expect(pages.hover.shapes.isEmpty)
+        #expect(pages.hover.items.isEmpty)
     }
 
     // MARK: Changing
@@ -265,23 +261,11 @@ import UIKit
 
     // MARK: Draw and hold
 
-    private func sketch(_ corners: [(Double, Double)], in pages: PagesController) throws {
-        let points = zip(corners, corners.dropFirst()).flatMap { start, end in
-            (0...20).map { step in
-                let part = Double(step) / 20
-                return (start.0 + (end.0 - start.0) * part, start.1 + (end.1 - start.1) * part)
-            }
-        }
-        let places = try points.map { try setting.place($0.0, $0.1, in: pages) }
-        pages.sketch.pen(.began, Array(places.prefix(1)))
-        pages.sketch.pen(.moved, Array(places.dropFirst()))
-    }
-
     private let box = [(100.0, 100.0), (300, 104), (298, 220), (102, 218), (101, 103)]
 
     @Test func aRestingPenMakesAShape() async throws {
         let pages = try await setting.pages()
-        try sketch(box, in: pages)
+        try setting.sketch(box, in: pages)
         for _ in 0..<200 where !pages.sketch.isHolding {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -308,7 +292,7 @@ import UIKit
 
     @Test func theSizeFollowsThePen() async throws {
         let pages = try await setting.pages()
-        try sketch(box, in: pages)
+        try setting.sketch(box, in: pages)
         #expect(pages.sketch.makeShape())
         // A quick movement arrives as one long jump.
         pages.sketch.pen(.moved, [try setting.place(51, 71, in: pages)])
@@ -322,7 +306,7 @@ import UIKit
     /// The pen is still down when someone goes back to the library with the other hand.
     @Test func aHeldShapeIsSavedWhenTheNotebookCloses() async throws {
         let pages = try await setting.pages()
-        try sketch(box, in: pages)
+        try setting.sketch(box, in: pages)
         #expect(pages.sketch.makeShape())
         #expect(await pages.session.finishWriting())
         #expect(try setting.shapes(in: pages).count == 1)
@@ -333,7 +317,7 @@ import UIKit
 
     @Test func nothingIsMadeBesideThePage() async throws {
         let pages = try await setting.pages()
-        try sketch(box.map { ($0.0 - 380, $0.1) }, in: pages)
+        try setting.sketch(box.map { ($0.0 - 380, $0.1) }, in: pages)
         #expect(!pages.sketch.makeShape())
     }
 
@@ -343,7 +327,7 @@ import UIKit
             let angle = Double(step) / 60 * 2 * .pi
             return (200 + 60 * cos(angle), 200 + 60 * sin(angle))
         }
-        try sketch(circle, in: pages)
+        try setting.sketch(circle, in: pages)
         #expect(pages.sketch.makeShape())
         for x in [270.0, 330] { pages.sketch.pen(.moved, [try setting.place(x, 200, in: pages)]) }
         pages.sketch.pen(.ended, [])
@@ -353,9 +337,9 @@ import UIKit
 
     @Test func otherStrokesStayAsTheyAre() async throws {
         let pages = try await setting.pages()
-        try sketch([(100, 100), (150, 180), (200, 100), (250, 180), (300, 100)], in: pages)
+        try setting.sketch([(100, 100), (150, 180), (200, 100), (250, 180), (300, 100)], in: pages)
         #expect(!pages.sketch.makeShape())
-        try sketch(box, in: pages)
+        try setting.sketch(box, in: pages)
         let highlighter = try #require(pages.tools.presets.first { $0.isHighlighter })
         pages.tools.tool = .pen(highlighter.id)
         #expect(!pages.sketch.makeShape())

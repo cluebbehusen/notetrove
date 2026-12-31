@@ -33,15 +33,15 @@ public enum NotebookChange: Hashable, Sendable {
         }
     }
 
-    /// The page on which the change can be seen best: the one that gets the most strokes and items. `nil` for the settings of the
-    /// notebook.
+    /// The page on which the change can be seen best: the one that gets the most. A connector that lets go of a shape is
+    /// replaced, which counts for nothing. `nil` for the settings of the notebook.
     var mainPage: PageID? {
         guard case .contents(let changes) = self else { return pages.first }
         let counts = changes.mapValues { changes in
             changes.reduce(0) { sum, change in
                 switch change {
-                case .ink(let change): sum + change.inserted.count
-                case .items(let change): sum + change.inserted.count
+                case .ink(let change): sum + change.inserted.count - change.removed.count
+                case .items(let change): sum + change.inserted.count - change.removed.count
                 }
             }
         }

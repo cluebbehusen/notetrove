@@ -1,5 +1,6 @@
 import Foundation
 import NotebookFormat
+import NotebookGeometry
 import NotebookStore
 import Testing
 
@@ -97,7 +98,26 @@ extension NotebookSession {
         return perform(.contents([page: [.items(.adding(shapes.map { .object($0.fields) }, to: loaded))]]))
     }
 
+    @discardableResult
+    func add(_ items: [PageItem], to page: PageID) -> Bool {
+        guard let loaded = pages[page]?.loaded else { return false }
+        return perform(.contents([page: [.items(.adding(items.compactMap(\.fields), to: loaded))]]))
+    }
+
     func shapes(on page: PageID) -> [PageShape] {
         pages[page]?.loaded?.editableShapes ?? []
     }
+}
+
+/// A line from the right side of one shape to the left side of another.
+func connect(_ first: PageShape, _ second: PageShape, route: PageConnector.Route = .straight) -> PageConnector {
+    var connector = PageConnector(
+        from: PagePoint(x: 0, y: 0),
+        to: PagePoint(x: 1, y: 1),
+        stroke: LineStyle(color: .black, width: 2)
+    )
+    connector.from = .attached(first.id, at: PagePoint(x: 1, y: 0.5))
+    connector.to = .attached(second.id, at: PagePoint(x: 0, y: 0.5))
+    connector.route = route
+    return connector.routed(among: [first.id: first, second.id: second])
 }

@@ -47,6 +47,31 @@ final class NotebookTests: EditorTestCase {
         expect("2 strokes", in: app)
     }
 
+    /// Undo leads back to what was drawn.
+    @MainActor
+    func testALineIsCleanWhenThePenRests() {
+        let app = launch()
+        _ = createNotebook(in: app)
+        let pages = app.scrollViews["pages"].firstMatch
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.41)),
+                withVelocity: 400,
+                thenHoldForDuration: 1
+            )
+        expect("0 strokes, 1 line", in: app)
+        app.buttons["undo"].tap()
+        expect("1 strokes", in: app)
+        app.buttons["redo"].tap()
+        expect("0 strokes, 1 line", in: app)
+        app.buttons["lasso"].tap()
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        XCTAssertTrue(app.buttons["deleteSelection"].waitForExistence(timeout: 3))
+        app.buttons["deleteSelection"].tap()
+        expect("0 strokes", in: app)
+    }
+
     @MainActor
     func testAStrokeBesideThePageIsNotKept() {
         let app = launch()

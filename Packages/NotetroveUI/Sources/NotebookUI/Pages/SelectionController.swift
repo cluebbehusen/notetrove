@@ -10,6 +10,9 @@ enum SelectionAction {
     case delete
     case duplicate
     case recolor(UInt32)
+    case route(PageConnector.Route)
+    /// Adds a head to an end of a connector, or removes it.
+    case toggleHead(atStart: Bool)
 }
 
 /// Knows which strokes and shapes are selected, and changes them.
@@ -25,8 +28,9 @@ final class SelectionController {
         let others: PageSelection
         /// In the coordinates of the page.
         let bounds: CGRect
-        /// A shape that is selected alone. Its size can be changed.
-        let shape: PageShape?
+        /// A shape or a connector that is selected alone. Only this one can be held at some places to change it.
+        let item: PageItem?
+        var shape: PageShape? { item?.shape }
         /// The state of the page for which the rest is right.
         let revision: Int
         let clock: VersionVector
@@ -35,12 +39,12 @@ final class SelectionController {
     /// Something that a touch can select.
     enum Target {
         case stroke(Stroke)
-        case shape(PageShape)
+        case item(PageItem)
 
         var selection: PageSelection {
             switch self {
             case .stroke(let stroke): PageSelection(strokes: [stroke.id])
-            case .shape(let shape): PageSelection(items: [shape.id])
+            case .item(let item): PageSelection(items: [item.id])
             }
         }
     }
@@ -54,6 +58,7 @@ final class SelectionController {
     private(set) var selection: Selection?
     private(set) lazy var mover = SelectionMover(pages)
     private lazy var sizer = ShapeSizer(pages)
+    private lazy var connectorSizer = ConnectorSizer(pages)
 
     init(_ pages: PagesController) {
         self.pages = pages
@@ -68,7 +73,7 @@ final class SelectionController {
 
     // MARK: Selecting
 
-    /// What is under a point of the content: a stroke, or else a shape.
+    /// What is under a point of the content: a stroke, or else a shape or a connector.
     func target(at point: CGPoint, includingStrokes: Bool = true) -> (page: PageView, target: Target)? {
         guard let place = pages.editablePage(at: point), place.view.bounds.contains(place.point) else { return nil }
         let point = PagePoint(place.point)
@@ -78,7 +83,7 @@ final class SelectionController {
                 && pages.traces.trace(of: stroke, on: place.view.page).isTouched(from: point, to: point, radius: radius)
         }
         if let stroke { return (place.view, .stroke(stroke)) }
-        return place.page.shape(at: point, radius: radius).map { (place.view, .shape($0)) }
+        return place.page.item(at: point, radius: radius).map { (place.view, .item($0)) }
     }
 
     /// Selects what is under a point. Between the parts of a selection, it stays as it is.
@@ -95,14 +100,14 @@ final class SelectionController {
         guard let loaded = pages.session.pages[page.page]?.loaded else { return deselect() }
         let chosen = loaded.existing(new)
         guard let bounds = loaded.bounds(of: chosen) else { return deselect() }
-        let isShape = chosen.strokes.isEmpty && chosen.items.count == 1
+        let isAlone = chosen.strokes.isEmpty && chosen.items.count == 1
         selection = Selection(
             page: page,
             chosen: chosen,
             all: loaded.includingContents(of: chosen).subtracting(others),
             others: others,
             bounds: CGRect(bounds),
-            shape: isShape ? loaded.editableShapes.first { chosen.items.contains($0.id) } : nil,
+            item: isAlone ? loaded.editableItems.first { chosen.items.contains($0.id) } : nil,
             revision: loaded.revision,
             clock: loaded.page.clock
         )
@@ -124,14 +129,31 @@ final class SelectionController {
 
     func contains(_ point: CGPoint) -> Bool {
         guard let selection else { return false }
-        return selection.bounds.insetBy(dx: -8, dy: -8).contains(selection.page.convert(point, from: pages.content))
+        let point = selection.page.convert(point, from: pages.content)
+        guard case .connector(let connector)? = selection.item else {
+            return selection.bounds.insetBy(dx: -8, dy: -8).contains(point)
+        }
+        // The box around a diagonal line is mostly empty.
+        let radius = 2 * Self.longestTap / pages.scrollView.zoomScale / selection.page.placeScale
+        return ItemTrace(connector).isTouched(from: PagePoint(point), to: PagePoint(point), radius: radius)
     }
 
     // MARK: Holding
 
     /// Whether a touch at this point would move the selection or change its size.
     func canBeHeld(at point: CGPoint) -> Bool {
-        contains(point) || handle(at: point) != nil
+        contains(point) || handle(at: point) != nil || isStart(at: point) != nil
+    }
+
+    /// Which end of a selected connector is at a point, `nil` if none is.
+    private func isStart(at point: CGPoint) -> Bool? {
+        guard let selection, let connector = selection.item?.connector else { return nil }
+        return SelectionFrame.isStart(
+            of: connector,
+            at: PagePoint(selection.page.convert(point, from: pages.content)),
+            reach: Self.handleReach,
+            scale: pages.scrollView.zoomScale * selection.page.placeScale
+        )
     }
 
     private func handle(at point: CGPoint) -> ResizeHandle? {
@@ -144,13 +166,15 @@ final class SelectionController {
         )
     }
 
-    var isHeld: Bool { mover.isMoving || sizer.isSizing }
+    var isHeld: Bool { mover.isMoving || sizer.isSizing || connectorSizer.isSizing }
 
     /// Returns `false` if there is nothing to hold at this point.
     func hold(at point: CGPoint) -> Bool {
         guard let selection else { return false }
         if let handle = handle(at: point), let shape = selection.shape {
             sizer.begin(shape, by: handle, on: selection.page, at: point)
+        } else if let isStart = isStart(at: point), let connector = selection.item?.connector {
+            connectorSizer.begin(connector, atStart: isStart, on: selection.page)
         } else if contains(point) {
             mover.begin(selection, at: point)
         } else {
@@ -164,6 +188,8 @@ final class SelectionController {
     func drag(to point: CGPoint) {
         if sizer.isSizing {
             sizer.drag(to: point)
+        } else if connectorSizer.isSizing {
+            connectorSizer.drag(to: point)
         } else {
             mover.drag(to: point)
         }
@@ -173,12 +199,15 @@ final class SelectionController {
     func release() {
         guard let selection, isHeld else { return }
         pages.heldPage = nil
-        let isCancelled = sizer.isCancelled
-        if let shape = sizer.finish() {
+        let isCancelled = sizer.isCancelled || connectorSizer.isCancelled
+        if let item = sizer.finish().map(PageItem.shape) ?? connectorSizer.finish().map(PageItem.connector) {
             if !isCancelled {
-                change(selection.chosen, on: selection.page, strokes: { [$0] }, shapes: { _ in [shape] })
+                change(selection.chosen, on: selection.page) { _ in [item] }
             }
-            selection.page.hide(PageSelection()) { [sizer] in sizer.hide() }
+            selection.page.hide(PageSelection()) { [sizer, connectorSizer] in
+                sizer.hide()
+                connectorSizer.hide()
+            }
             select(selection.chosen, besides: selection.others, on: selection.page)
         } else {
             let result = mover.finish(selection)
@@ -191,6 +220,7 @@ final class SelectionController {
         guard isHeld else { return }
         mover.cancel()
         sizer.cancel()
+        connectorSizer.cancel()
         release()
     }
 
@@ -217,8 +247,11 @@ final class SelectionController {
         let isScrolling = pages.scrollView.isDragging || pages.scrollView.isDecelerating || pages.scrollView.isZooming
         var place: CGRect?
         if let selection {
+            let zoom = pages.scrollView.zoomScale
             if let shape = sizer.shape ?? selection.shape {
-                frame.show(shape, on: selection.page, zoom: pages.scrollView.zoomScale, movedBy: mover.distance)
+                frame.show(shape, on: selection.page, zoom: zoom, movedBy: mover.distance)
+            } else if let connector = connectorSizer.connector ?? selection.item?.connector {
+                frame.show(connector, on: selection.page, zoom: zoom, movedBy: mover.distance)
             } else {
                 frame.show(around: selection.bounds, on: selection.page, movedBy: mover.distance)
             }
@@ -231,6 +264,10 @@ final class SelectionController {
         if pages.editor.selection != place {
             pages.editor.selection = place
         }
+        let connector = selection?.item?.connector
+        if pages.editor.selectedConnector != connector {
+            pages.editor.selectedConnector = connector
+        }
     }
 }
 
@@ -241,15 +278,19 @@ extension SelectionController {
         guard let selection else { return }
         let page = selection.page
         switch action {
-        case .delete: change(selection.all, on: page, strokes: { _ in [] }, shapes: { _ in [] })
+        case .delete: change(selection.all, on: page, strokes: { _ in [] }, items: { _ in [] })
         case .recolor(let color):
             let color = PageColor(rgba: color)
-            change(
-                selection.chosen,
-                on: page,
-                strokes: { [$0.colored(color)] },
-                shapes: { [$0.colored(color)] }
-            )
+            change(selection.chosen, on: page, strokes: { [$0.colored(color)] }, items: { [$0.colored(color)] })
+        case .route(let route): changeConnector { $0.route = route }
+        case .toggleHead(let isStart):
+            changeConnector { connector in
+                if isStart {
+                    connector.start = connector.start == .none ? .arrow : .none
+                } else {
+                    connector.end = connector.end == .none ? .arrow : .none
+                }
+            }
         case .duplicate:
             var (copies, all) = (PageSelection(), PageSelection())
             // At the edge of the page, the copy goes to the other side.
@@ -266,11 +307,11 @@ extension SelectionController {
                     if selection.chosen.strokes.contains(stroke.id) { copies.strokes.insert(copy.id) }
                     return [stroke, copy]
                 },
-                shapes: { shape in
-                    let copy = shape.copy(as: ItemID()).moved(by: distance)
+                items: { item in
+                    let copy = item.copy(as: ItemID()).moved(by: distance, with: selection.all.items)
                     all.items.insert(copy.id)
-                    if selection.chosen.items.contains(shape.id) { copies.items.insert(copy.id) }
-                    return [shape, copy]
+                    if selection.chosen.items.contains(item.id) { copies.items.insert(copy.id) }
+                    return [item, copy]
                 }
             )
             select(copies, onlyWith: all, on: page)
@@ -278,15 +319,29 @@ extension SelectionController {
         refresh()
     }
 
-    /// Puts others in the place of these strokes and shapes, in one step.
+    private func changeConnector(_ change: (inout PageConnector) -> Void) {
+        guard let selection, var connector = selection.item?.connector else { return }
+        change(&connector)
+        self.change(selection.chosen, on: selection.page) { _ in [.connector(connector)] }
+    }
+
+    /// Puts others in the place of these strokes and items, in one step.
     func change(
         _ selection: PageSelection,
         on page: PageView,
-        strokes: (Stroke) -> [Stroke],
-        shapes: (PageShape) -> [PageShape]
+        strokes: (Stroke) -> [Stroke] = { [$0] },
+        items: (PageItem) -> [PageItem]
     ) {
         guard let loaded = pages.session.pages[page.page]?.loaded else { return }
-        let changes = loaded.changes(of: selection, strokes: strokes, shapes: shapes)
+        perform(loaded.changes(of: selection, strokes: strokes, items: items), on: page)
+    }
+
+    func move(_ selection: PageSelection, on page: PageView, by place: PageTransform) {
+        guard let loaded = pages.session.pages[page.page]?.loaded else { return }
+        perform(loaded.moving(selection, by: place), on: page)
+    }
+
+    private func perform(_ changes: [ContentChange], on page: PageView) {
         guard !changes.isEmpty else { return }
         pages.session.perform(.contents([page.page: changes]))
         pages.show(page.page)
@@ -298,13 +353,5 @@ extension Stroke {
         var stroke = self
         stroke.color = color
         return stroke
-    }
-}
-
-extension PageShape {
-    fileprivate func colored(_ color: PageColor) -> PageShape {
-        var shape = self
-        shape.stroke?.color = color
-        return shape
     }
 }
