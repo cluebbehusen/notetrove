@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#f0a83c"/>
+<path d="M150 250L570 250L566.41 304.82Z" fill="#f0a83c"/>
+<path d="M150 250L566.41 304.82L555.69 358.7Z" fill="#e2752e"/>
+<path d="M150 250L555.69 358.7L538.03 410.73Z" fill="#f0a83c"/>
+<path d="M150 250L538.03 410.73L513.73 460Z" fill="#e2752e"/>
+<path d="M150 250L513.73 460L483.21 505.68Z" fill="#f0a83c"/>
+<path d="M150 250L483.21 505.68L446.98 546.98Z" fill="#e2752e"/>
+<path d="M150 250L446.98 546.98L405.68 583.21Z" fill="#f0a83c"/>
+<path d="M150 250L405.68 583.21L360 613.73Z" fill="#e2752e"/>
+<path d="M150 250L360 613.73L310.73 638.03Z" fill="#f0a83c"/>
+<path d="M150 250L310.73 638.03L258.7 655.69Z" fill="#e2752e"/>
+<path d="M150 250L258.7 655.69L204.82 666.41Z" fill="#f0a83c"/>
+<path d="M150 250L204.82 666.41L150 670Z" fill="#e2752e"/>
+<path d="M150 250L150 670L95.18 666.41Z" fill="#f0a83c"/>
+<path d="M150 250L95.18 666.41L41.3 655.69Z" fill="#e2752e"/>
+<path d="M150 250L41.3 655.69L-10.73 638.03Z" fill="#f0a83c"/>
+<path d="M150 250L-10.73 638.03L-60 613.73Z" fill="#e2752e"/>
+<path d="M150 250L-60 613.73L-105.68 583.21Z" fill="#f0a83c"/>
+<path d="M150 250L-105.68 583.21L-146.98 546.98Z" fill="#e2752e"/>
+<path d="M150 250L-146.98 546.98L-183.21 505.68Z" fill="#f0a83c"/>
+<path d="M150 250L-183.21 505.68L-213.73 460Z" fill="#e2752e"/>
+<path d="M150 250L-213.73 460L-238.03 410.73Z" fill="#f0a83c"/>
+<path d="M150 250L-238.03 410.73L-255.69 358.7Z" fill="#e2752e"/>
+<path d="M150 250L-255.69 358.7L-266.41 304.82Z" fill="#f0a83c"/>
+<path d="M150 250L-266.41 304.82L-270 250Z" fill="#e2752e"/>
+<path d="M150 250L-270 250L-266.41 195.18Z" fill="#f0a83c"/>
+<path d="M150 250L-266.41 195.18L-255.69 141.3Z" fill="#e2752e"/>
+<path d="M150 250L-255.69 141.3L-238.03 89.27Z" fill="#f0a83c"/>
+<path d="M150 250L-238.03 89.27L-213.73 40Z" fill="#e2752e"/>
+<path d="M150 250L-213.73 40L-183.21 -5.68Z" fill="#f0a83c"/>
+<path d="M150 250L-183.21 -5.68L-146.98 -46.98Z" fill="#e2752e"/>
+<path d="M150 250L-146.98 -46.98L-105.68 -83.21Z" fill="#f0a83c"/>
+<path d="M150 250L-105.68 -83.21L-60 -113.73Z" fill="#e2752e"/>
+<path d="M150 250L-60 -113.73L-10.73 -138.03Z" fill="#f0a83c"/>
+<path d="M150 250L-10.73 -138.03L41.3 -155.69Z" fill="#e2752e"/>
+<path d="M150 250L41.3 -155.69L95.18 -166.41Z" fill="#f0a83c"/>
+<path d="M150 250L95.18 -166.41L150 -170Z" fill="#e2752e"/>
+<path d="M150 250L150 -170L204.82 -166.41Z" fill="#f0a83c"/>
+<path d="M150 250L204.82 -166.41L258.7 -155.69Z" fill="#e2752e"/>
+<path d="M150 250L258.7 -155.69L310.73 -138.03Z" fill="#f0a83c"/>
+<path d="M150 250L310.73 -138.03L360 -113.73Z" fill="#e2752e"/>
+<path d="M150 250L360 -113.73L405.68 -83.21Z" fill="#f0a83c"/>
+<path d="M150 250L405.68 -83.21L446.98 -46.98Z" fill="#e2752e"/>
+<path d="M150 250L446.98 -46.98L483.21 -5.68Z" fill="#f0a83c"/>
+<path d="M150 250L483.21 -5.68L513.73 40Z" fill="#e2752e"/>
+<path d="M150 250L513.73 40L538.03 89.27Z" fill="#f0a83c"/>
+<path d="M150 250L538.03 89.27L555.69 141.3Z" fill="#e2752e"/>
+<path d="M150 250L555.69 141.3L566.41 195.18Z" fill="#f0a83c"/>
+<path d="M150 250L566.41 195.18L570 250Z" fill="#e2752e"/>
+<circle cx="150" cy="250" r="104" fill="#f7dfab"/>
+<circle cx="150" cy="250" r="86" fill="#e2752e"/>
+<circle cx="150" cy="250" r="66" fill="#b8432a"/>
+<circle cx="150" cy="250" r="46" fill="#f7dfab"/>
+<circle cx="150" cy="250" r="28" fill="#6b2d1f"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.12"/>
+</svg>

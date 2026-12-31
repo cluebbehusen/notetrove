@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<radialGradient id="steel" cx="0.36" cy="0.3" r="0.8">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.3" stop-color="#d6dee8"/>
+<stop offset="0.75" stop-color="#8292a8"/>
+<stop offset="1" stop-color="#51617a"/>
+</radialGradient>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#1f3154"/>
+<circle cx="158" cy="206" r="122" fill="#29406c"/>
+<ellipse cx="138" cy="317" rx="104" ry="7" fill="#16233f" opacity="0.6"/>
+<g transform="translate(6 38) scale(0.86)">
+<path d="M80 132H236M80 132V296M236 132V296" fill="none" stroke="#b98f35" stroke-width="5" stroke-linejoin="round"/>
+<path d="M93 126L102 230" stroke="#cfd8e6" stroke-width="1" fill="none"/>
+<path d="M111 131L102 230" stroke="#cfd8e6" stroke-width="0.8" fill="none" opacity="0.7"/>
+<path d="M124 126L133 230" stroke="#cfd8e6" stroke-width="1" fill="none"/>
+<path d="M142 131L133 230" stroke="#cfd8e6" stroke-width="0.8" fill="none" opacity="0.7"/>
+<path d="M155 126L164 230" stroke="#cfd8e6" stroke-width="1" fill="none"/>
+<path d="M173 131L164 230" stroke="#cfd8e6" stroke-width="0.8" fill="none" opacity="0.7"/>
+<path d="M186 126L195 230" stroke="#cfd8e6" stroke-width="1" fill="none"/>
+<path d="M204 131L195 230" stroke="#cfd8e6" stroke-width="0.8" fill="none" opacity="0.7"/>
+<path d="M203 126L276.65 206.99" stroke="#cfd8e6" stroke-width="1" fill="none"/>
+<path d="M221 131L276.65 206.99" stroke="#cfd8e6" stroke-width="0.8" fill="none" opacity="0.7"/>
+<circle cx="230.46" cy="242.55" r="15.5" fill="#cfd8e6" opacity="0.05"/>
+<circle cx="248.46" cy="238.22" r="15.5" fill="#cfd8e6" opacity="0.08"/>
+<circle cx="267.4" cy="230.19" r="15.5" fill="#cfd8e6" opacity="0.12"/>
+<circle cx="102" cy="244" r="15.5" fill="url(#steel)"/>
+<ellipse cx="97.04" cy="237.49" rx="4.03" ry="2.79" fill="#fff" opacity="0.9" transform="rotate(-30 97.04 237.49)"/>
+<circle cx="133" cy="244" r="15.5" fill="url(#steel)"/>
+<ellipse cx="128.04" cy="237.49" rx="4.03" ry="2.79" fill="#fff" opacity="0.9" transform="rotate(-30 128.04 237.49)"/>
+<circle cx="164" cy="244" r="15.5" fill="url(#steel)"/>
+<ellipse cx="159.04" cy="237.49" rx="4.03" ry="2.79" fill="#fff" opacity="0.9" transform="rotate(-30 159.04 237.49)"/>
+<circle cx="195" cy="244" r="15.5" fill="url(#steel)"/>
+<ellipse cx="190.04" cy="237.49" rx="4.03" ry="2.79" fill="#fff" opacity="0.9" transform="rotate(-30 190.04 237.49)"/>
+<circle cx="284.65" cy="218.99" r="15.5" fill="url(#steel)"/>
+<ellipse cx="279.69" cy="212.48" rx="4.03" ry="2.79" fill="#fff" opacity="0.9" transform="rotate(-30 279.69 212.48)"/>
+<path d="M70 126H226M70 126V302M226 126V302" fill="none" stroke="#e7b84c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M56 300H246L254 312H48Z" fill="#a8653b"/>
+<rect x="48" y="312" width="206" height="12" fill="#7c452a" rx="2"/>
+<rect x="48" y="312" width="206" height="3" fill="#8f5433"/>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.1"/>
+</svg>

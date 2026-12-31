@@ -56,6 +56,15 @@ nonisolated enum Wording {
         }
     }
 
+    /// `nil` if every page has only one version.
+    static func keptVersions(_ notes: [MergeNote]) -> String? {
+        switch notes.count(where: { if case .keptBoth = $0 { true } else { false } }) {
+        case 0: nil
+        case 1: "A page was changed on two devices."
+        case let count: "\(count) pages were changed on two devices."
+        }
+    }
+
     static func explanation(of reason: FileProblem.Reason) -> String {
         switch reason {
         case .unreadable(let error), .notWritable(let error): explanation(of: error)

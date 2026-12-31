@@ -31,6 +31,7 @@ let package = Package(
                 .product(name: "NotebookRender", package: "Notetrove"),
                 .product(name: "NotebookStore", package: "Notetrove"),
             ],
+            resources: [.copy("Resources/Covers")],
             swiftSettings: settings
         ),
         .testTarget(name: "NotebookUITests", dependencies: ["NotebookUI"], swiftSettings: settings),

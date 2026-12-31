@@ -8,12 +8,14 @@ public enum NotebookChange: Hashable, Sendable {
     case deletePage(PageID)
     case movePage(PageID, index: Int)
     case paper(isAlwaysLight: Bool)
+    /// `nil` stands for the first page.
+    case cover(String?)
 
     /// Whether it depends on the order of the pages.
     var changesPageList: Bool {
         switch self {
         case .insertPage, .deletePage, .movePage: true
-        case .ink, .paper: false
+        case .ink, .paper, .cover: false
         }
     }
 
@@ -27,7 +29,7 @@ public enum NotebookChange: Hashable, Sendable {
         case .ink(let changes): Set(changes.keys)
         case .deletePage(let page), .movePage(let page, _): [page]
         case .insertPage(let page, _): [page.id]
-        case .paper: []
+        case .paper, .cover: []
         }
     }
 

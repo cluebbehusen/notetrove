@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#8fc3bb"/>
+<rect x="0" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="50" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="100" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="150" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="200" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="250" y="0" width="25" height="400" fill="#85bab2"/>
+<rect x="0" y="338" width="300" height="62" fill="#b9713f"/>
+<rect x="0" y="338" width="300" height="6" fill="#d08a52"/>
+<path d="M20 344L0 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M60 344L40 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M100 344L80 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M140 344L120 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M180 344L160 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M220 344L200 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M260 344L240 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<path d="M300 344L280 400" stroke="#a3602f" stroke-width="1" fill="none"/>
+<g transform="translate(0 -4) rotate(0) scale(1 1)">
+<path d="M150 190L150 94" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="150" cy="86" r="13" fill="#dd5f3a"/>
+<circle cx="146" cy="82" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L198 106.86" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="202" cy="99.93" r="13" fill="#2f8f8b"/>
+<circle cx="198" cy="95.93" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L233.14 142" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="240.07" cy="138" r="13" fill="#e3a72f"/>
+<circle cx="236.07" cy="134" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L246 190" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="254" cy="190" r="13" fill="#26292e"/>
+<circle cx="250" cy="186" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L233.14 238" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="240.07" cy="242" r="13" fill="#dd5f3a"/>
+<circle cx="236.07" cy="238" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L198 273.14" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="202" cy="280.07" r="13" fill="#2f8f8b"/>
+<circle cx="198" cy="276.07" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L150 286" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="150" cy="294" r="13" fill="#e3a72f"/>
+<circle cx="146" cy="290" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L102 273.14" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="98" cy="280.07" r="13" fill="#26292e"/>
+<circle cx="94" cy="276.07" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L66.86 238" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="59.93" cy="242" r="13" fill="#dd5f3a"/>
+<circle cx="55.93" cy="238" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L54 190" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="46" cy="190" r="13" fill="#2f8f8b"/>
+<circle cx="42" cy="186" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L66.86 142" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="59.93" cy="138" r="13" fill="#e3a72f"/>
+<circle cx="55.93" cy="134" r="3.4" fill="#fff" opacity="0.5"/>
+<path d="M150 190L102 106.86" stroke="#c99a4b" stroke-width="3.4" fill="none"/>
+<circle cx="98" cy="99.93" r="13" fill="#26292e"/>
+<circle cx="94" cy="95.93" r="3.4" fill="#fff" opacity="0.5"/>
+<circle cx="150" cy="190" r="34" fill="#c99a4b"/>
+<circle cx="150" cy="190" r="27" fill="#f5ecd8"/>
+<path d="M150 194L146 186L150 128L154 186Z" fill="#26292e"/>
+<g transform="translate(150 190) rotate(58) scale(1 1)">
+<path d="M0 6L-4.500 -4L0 -42L4.500 -4Z" fill="#26292e"/>
+</g>
+<circle cx="150" cy="190" r="5" fill="#dd5f3a"/>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.09"/>
+</svg>

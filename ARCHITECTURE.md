@@ -27,11 +27,15 @@ The first five are in `Packages/Notetrove` and are tested on a Mac without a sim
 
 Selected strokes can move to another page. Both pages change in one step or not at all, and the page that gets the strokes is written first. If the app is stopped in between, they are on both pages.
 
-## Where the library is
+## Where the libraries are
 
-The library is in iCloud Drive, in the app's folder on this iPad, or in a folder that someone has chosen (`LibraryFolder`). Until someone chooses, it is iCloud Drive if the iPad is signed in and has no notebooks yet. If there are notebooks on the iPad, the app asks whether to move them. When iCloud Drive is turned off, the app shows the notebooks on the iPad, says why, and returns to iCloud Drive when it is back.
+There are two places for libraries: iCloud Drive, and the app's folder on this iPad (`LibraryFolder`). Every folder that is directly in one of them is a library, also if someone has made it in the Files app. A folder from anywhere else can be opened, too, and is a single library.
 
-`Library.move` moves one notebook to another library:
+A `LibraryModel` stands for a place, and everything it shows is filtered by the library that someone has chosen. The private copies belong to the place, so notebooks can move between its libraries like between folders. `AppModel` keeps one model for each place, because two would work on the same private copies.
+
+Until someone chooses, the app shows iCloud Drive if the iPad is signed in and has no notebooks yet. When iCloud Drive is turned off, the app shows the notebooks on the iPad, says why, and returns to iCloud Drive when it is back.
+
+`Library.move` moves one notebook to another place:
 
 1. An exchange brings everything into the private copy.
 2. The whole package is copied, including files that the app doesn't know. It gets its name when it is complete.
@@ -57,7 +61,8 @@ These rules protect what people have written:
 - When two versions can't be combined, both are kept, one after the other.
 - The version of a page from before a merge stays in the page history for 30 days.
 - Nothing is written into a folder whose `notebook.json` is missing or unreadable, because it could belong to another notebook.
-- A private copy is removed when its notebook is deleted, or after 30 days without use if an exchange has shown that the library has everything in it.
+- A private copy is removed when someone deletes its notebook in the app, or after 30 days without use. In both cases, only if an exchange has sent everything and found nothing damaged in the library. Otherwise the private copy of a deleted notebook stays for 30 days.
+- If the notebook is gone because someone has deleted it elsewhere, its private copy goes after 30 days, too, unless it has edits that were never sent.
 
 `UnreliableCloudTests` runs three devices against a simulated sync service that delays, reverts, and loses files.
 

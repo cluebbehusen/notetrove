@@ -14,6 +14,7 @@ struct NotebookGrid: View {
     @State private var renamed: NotebookReference?
     @State private var newTitle = ""
     @State private var deleted: NotebookReference?
+    @State private var covered: LibraryModel.Entry?
 
     private var library: LibraryModel { app.library }
     private var entries: [LibraryModel.Entry] { library.entries(in: section) }
@@ -36,7 +37,7 @@ struct NotebookGrid: View {
                         NotebookCard(entry: entry, library: library, settings: app.settings) {
                             Task { await app.open(entry.reference) }
                         }
-                        .contextMenu { menu(for: entry.reference) }
+                        .contextMenu { menu(for: entry) }
                     }
                 }
                 .padding(.horizontal, 24)
@@ -65,7 +66,7 @@ struct NotebookGrid: View {
         .onChange(of: ObjectIdentifier(library)) {
             // What these are about is in the other place.
             isAddingNotebook = false
-            (renamed, deleted) = (nil, nil)
+            (renamed, deleted, covered) = (nil, nil, nil)
         }
         .sheet(isPresented: $isAddingNotebook) {
             NewNotebookView(folder: folder, paper: app.settings.newPaper) { request in
@@ -76,6 +77,7 @@ struct NotebookGrid: View {
                 Task { await app.create(request) }
             }
         }
+        .sheet(item: $covered) { CoverSheet(app: app, entry: $0) }
         .alert("Rename Notebook", isPresented: $renamed.isPresent(), presenting: renamed) { reference in
             TextField("Name", text: $newTitle)
             Button("Cancel", role: .cancel) {}
@@ -126,11 +128,13 @@ struct NotebookGrid: View {
     }
 
     @ViewBuilder
-    private func menu(for reference: NotebookReference) -> some View {
+    private func menu(for entry: LibraryModel.Entry) -> some View {
+        let reference = entry.reference
         Button("Rename", systemImage: "pencil") {
             newTitle = reference.title
             renamed = reference
         }
+        Button("Cover", systemImage: "book.closed") { covered = entry }
         Menu("Move to", systemImage: "folder") {
             ForEach([library.root] + library.folders, id: \.self) { folder in
                 Button(library.label(for: folder)) {

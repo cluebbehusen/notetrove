@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#f7dfab"/>
+<path d="M-10 20L150 -60L310 20" fill="none" stroke="#f0a83c" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 50L150 -30L310 50" fill="none" stroke="#e2752e" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 80L150 0L310 80" fill="none" stroke="#b8432a" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 110L150 30L310 110" fill="none" stroke="#6b2d1f" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 140L150 60L310 140" fill="none" stroke="#4f8a7d" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 170L150 90L310 170" fill="none" stroke="#f7dfab" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 200L150 120L310 200" fill="none" stroke="#f0a83c" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 230L150 150L310 230" fill="none" stroke="#e2752e" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 260L150 180L310 260" fill="none" stroke="#b8432a" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 290L150 210L310 290" fill="none" stroke="#6b2d1f" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 320L150 240L310 320" fill="none" stroke="#4f8a7d" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 350L150 270L310 350" fill="none" stroke="#f7dfab" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 380L150 300L310 380" fill="none" stroke="#f0a83c" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 410L150 330L310 410" fill="none" stroke="#e2752e" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 440L150 360L310 440" fill="none" stroke="#b8432a" stroke-width="27.6" stroke-linejoin="miter"/>
+<path d="M-10 470L150 390L310 470" fill="none" stroke="#6b2d1f" stroke-width="27.6" stroke-linejoin="miter"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.12"/>
+</svg>

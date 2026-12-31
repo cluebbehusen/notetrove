@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<g transform="translate(-10 0)">
+<g transform="translate(0 0)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(80 0)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(90 40.2 40.2)">
+<path d="M18.492 0A18.492 18.492 0 0 1 0 18.492" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M36.984 0A36.984 36.984 0 0 1 0 36.984" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M55.476 0A55.476 55.476 0 0 1 0 55.476" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M73.968 0A73.968 73.968 0 0 1 0 73.968" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+</g>
+</g>
+<g transform="translate(160 0)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#5b6bd6"/>
+<g transform="rotate(90 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#ee7a8a"/>
+</g>
+</g>
+<g transform="translate(240 0)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<circle cx="40.2" cy="40.2" r="39.8" fill="#f4c95d"/>
+</g>
+</g>
+<g transform="translate(0 80)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#5b6bd6"/>
+<g transform="rotate(0 40.2 40.2)">
+<circle cx="40.2" cy="40.2" r="39.8" fill="#ee7a8a"/>
+</g>
+</g>
+<g transform="translate(80 80)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(180 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(160 80)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#f4c95d"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(240 80)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M18.492 0A18.492 18.492 0 0 1 0 18.492" fill="none" stroke="#ee7a8a" stroke-width="8.04"/>
+<path d="M36.984 0A36.984 36.984 0 0 1 0 36.984" fill="none" stroke="#ee7a8a" stroke-width="8.04"/>
+<path d="M55.476 0A55.476 55.476 0 0 1 0 55.476" fill="none" stroke="#ee7a8a" stroke-width="8.04"/>
+<path d="M73.968 0A73.968 73.968 0 0 1 0 73.968" fill="none" stroke="#ee7a8a" stroke-width="8.04"/>
+</g>
+</g>
+<g transform="translate(0 160)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(180 40.2 40.2)">
+<path d="M18.492 0A18.492 18.492 0 0 1 0 18.492" fill="none" stroke="#5b6bd6" stroke-width="8.04"/>
+<path d="M36.984 0A36.984 36.984 0 0 1 0 36.984" fill="none" stroke="#5b6bd6" stroke-width="8.04"/>
+<path d="M55.476 0A55.476 55.476 0 0 1 0 55.476" fill="none" stroke="#5b6bd6" stroke-width="8.04"/>
+<path d="M73.968 0A73.968 73.968 0 0 1 0 73.968" fill="none" stroke="#5b6bd6" stroke-width="8.04"/>
+</g>
+</g>
+<g transform="translate(80 160)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#ee7a8a"/>
+<g transform="rotate(0 40.2 40.2)">
+<circle cx="40.2" cy="40.2" r="39.8" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(160 160)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(270 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(240 160)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#f4c95d"/>
+</g>
+</g>
+<g transform="translate(0 240)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#5b6bd6"/>
+<g transform="rotate(90 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#f4c95d"/>
+</g>
+</g>
+<g transform="translate(80 240)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(180 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#ee7a8a"/>
+</g>
+</g>
+<g transform="translate(160 240)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<circle cx="40.2" cy="40.2" r="39.8" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(240 240)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M0 40.2A40.2 40.2 0 0 1 80.4 40.2Z" fill="#ee7a8a"/>
+<path d="M0 80.4A40.2 40.2 0 0 1 80.4 80.4Z" fill="#ee7a8a"/>
+</g>
+</g>
+<g transform="translate(0 320)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(0 40.2 40.2)">
+<rect x="0" y="0" width="80.4" height="6.7" fill="#f4c95d"/>
+<rect x="0" y="13.4" width="80.4" height="6.7" fill="#f4c95d"/>
+<rect x="0" y="26.8" width="80.4" height="6.7" fill="#f4c95d"/>
+<rect x="0" y="40.2" width="80.4" height="6.7" fill="#f4c95d"/>
+<rect x="0" y="53.6" width="80.4" height="6.7" fill="#f4c95d"/>
+<rect x="0" y="67" width="80.4" height="6.7" fill="#f4c95d"/>
+</g>
+</g>
+<g transform="translate(80 320)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#ee7a8a"/>
+<g transform="rotate(90 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+<g transform="translate(160 320)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#5b6bd6"/>
+<g transform="rotate(0 40.2 40.2)">
+<path d="M18.492 0A18.492 18.492 0 0 1 0 18.492" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M36.984 0A36.984 36.984 0 0 1 0 36.984" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M55.476 0A55.476 55.476 0 0 1 0 55.476" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+<path d="M73.968 0A73.968 73.968 0 0 1 0 73.968" fill="none" stroke="#f4c95d" stroke-width="8.04"/>
+</g>
+</g>
+<g transform="translate(240 320)">
+<rect x="0" y="0" width="80.4" height="80.4" fill="#1b1d2b"/>
+<g transform="rotate(180 40.2 40.2)">
+<path d="M0 0H80.4A80.4 80.4 0 0 1 0 80.4Z" fill="#5b6bd6"/>
+</g>
+</g>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.07"/>
+</svg>

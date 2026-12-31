@@ -111,6 +111,18 @@ private let right = stroke(11, x: 300, y: 100)
         await #expect(throws: (any Error).self) { try await library.openNotebook(mechanics) }
     }
 
+    /// A notebook with a cover of its own doesn't show the first page.
+    @Test func aPreviewCanDoWithoutThePage() async throws {
+        let notebook = try await createMechanics()
+        for library in [library, otherLibrary] {
+            let preview = try await library.preview(of: mechanics) { _ in false }
+            #expect(preview.firstPage == nil)
+            #expect(preview.pageList.pages.count == 2)
+        }
+        try await write(stroke(10, x: 100, y: 100), in: notebook)
+        #expect(try await library.preview(of: mechanics) { _ in false }.firstPage == nil)
+    }
+
     @Test func anOpenNotebookKnowsWhereItIs() async throws {
         let opened = try await createMechanics()
         #expect(try await library.place(of: opened) == mechanics)

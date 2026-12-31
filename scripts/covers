@@ -1,0 +1,18 @@
+#!/bin/sh
+# Draws the pictures of the covers for the app from the files in Covers. To be run after a cover has changed.
+#
+# Installs what it needs into .tools on first use.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+requirements="$root/scripts/covers-requirements.txt"
+folder="$root/.tools/covers-$(shasum -a 256 "$requirements" | cut -c 1-12)"
+
+if [ ! -x "$folder/bin/python" ] || ! "$folder/bin/python" -c "import PIL, resvg_py" 2>/dev/null; then
+    python3 -m venv --clear "$folder"
+    "$folder/bin/pip" install --quiet --disable-pip-version-check --only-binary :all: --require-hashes \
+        --requirement "$requirements"
+fi
+
+"$folder/bin/python" "$root/scripts/covers.py" "$root/Covers" \
+    "$root/Packages/NotetroveUI/Sources/NotebookUI/Resources/Covers"

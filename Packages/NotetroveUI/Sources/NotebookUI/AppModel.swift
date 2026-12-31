@@ -78,11 +78,12 @@ final class AppModel {
         await attempt("The notebook could not be created.") {
             try await library.prepareLibrary(for: request.folder)
             let reference = library.freeReference(title: request.title, folder: request.folder)
-            let notebook = Notebook.new(
+            var notebook = Notebook.new(
                 size: request.paper.size,
                 pattern: request.paper.pattern.kind,
                 by: DeviceID(value: .random(in: 1 ... .max))
             )
+            notebook.pageList.cover = request.cover
             session = await NotebookSession(
                 try await library.library.create(notebook, as: reference),
                 in: library.library

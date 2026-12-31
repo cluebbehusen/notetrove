@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<clipPath id="ball">
+<circle cx="158" cy="180" r="88"/>
+</clipPath>
+<radialGradient id="round" cx="0.36" cy="0.32" r="0.8">
+<stop offset="0.5" stop-color="#0d3550" stop-opacity="0"/>
+<stop offset="1" stop-color="#0d3550" stop-opacity="0.55"/>
+</radialGradient>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#f4dfb8"/>
+<circle cx="158" cy="180" r="118" fill="none" stroke="#e6c78f" stroke-width="1.4"/>
+<circle cx="158" cy="180" r="140" fill="none" stroke="#e6c78f" stroke-width="1.4"/>
+<circle cx="158" cy="180" r="162" fill="none" stroke="#e6c78f" stroke-width="1.4"/>
+<circle cx="158" cy="180" r="184" fill="none" stroke="#e6c78f" stroke-width="1.4"/>
+<circle cx="158" cy="180" r="206" fill="none" stroke="#e6c78f" stroke-width="1.4"/>
+<path d="M150 292V322" fill="none" stroke="#7a4a2a" stroke-width="11"/>
+<path d="M104 340C104 326 126 320 150 320C174 320 196 326 196 340Z" fill="#8f5a34"/>
+<rect x="98" y="338" width="104" height="9" fill="#6d4023" rx="3"/>
+<g transform="rotate(-20 158 180)">
+<path d="M158 76A104 104 0 0 0 158 284" fill="none" stroke="#d9a441" stroke-width="7" stroke-linecap="round"/>
+</g>
+<circle cx="158" cy="180" r="88" fill="#2b87a6"/>
+<g transform="rotate(16 158 180)" clip-path="url(#ball)">
+<path d="M96 118C112 104 140 100 152 108C160 116 148 124 142 134C150 142 140 154 130 156C122 166 128 178 118 182C106 176 100 158 90 150C84 138 86 126 96 118ZM128 190C144 186 158 196 160 210C158 226 148 236 142 254C136 262 130 254 130 242C124 226 118 204 128 190ZM190 112C206 106 228 116 238 132C244 146 236 158 224 156C214 166 204 158 196 162C186 158 192 146 184 140C178 130 180 118 190 112ZM192 176C208 170 226 178 230 192C228 210 216 226 206 238C198 236 198 218 192 208C186 198 184 182 192 176Z" fill="#9cc26a"/>
+<ellipse cx="158" cy="180" rx="0.3" ry="88" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<ellipse cx="158" cy="180" rx="34" ry="88" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<ellipse cx="158" cy="180" rx="64" ry="88" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<path d="M93.63 120H222.37" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<path d="M75.27 150H240.73" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<path d="M70 180H246" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<path d="M75.27 210H240.73" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+<path d="M93.63 240H222.37" fill="none" stroke="#cdeaf0" stroke-width="1" opacity="0.5"/>
+</g>
+<circle cx="158" cy="180" r="88" fill="url(#round)"/>
+<g transform="translate(158 180) rotate(-20) scale(1 1)">
+<circle cx="0" cy="-100" r="7" fill="#b9842c"/>
+<circle cx="0" cy="100" r="7" fill="#b9842c"/>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.09"/>
+</svg>

@@ -17,6 +17,10 @@ git config core.hooksPath .githooks   # checks formatting and lint before each c
 
 `Format/SPECIFICATION.md` defines the files. A change to the format changes the specification, the schemas, the examples, the reference tool, and the Swift code in the same pull request. Explain what it costs in bytes per page.
 
+## Covers
+
+The covers are SVG files in `Covers`, and `covers.json` says what they are called and where the title goes. The app contains pictures of them. Run `scripts/covers` after a change, because it draws them. Notebooks refer to the `id` of a cover, so never change or remove one.
+
 ## Tests
 
 - `NotebookFormat` and `NotebookGeometry` need full line and region coverage, and `NotebookStore` needs 90%. `./check` lists the places that never ran. Coverage can't tell whether a comparison such as `count > 0` was tested with both results, so check that yourself.

@@ -186,6 +186,7 @@ extension NotebookSession {
             case .deletePage(let page): delete(page)
             case .movePage(let page, let index): move(page, to: index)
             case .paper(let isAlwaysLight): setPaper(isAlwaysLight: isAlwaysLight)
+            case .cover(let name): setCover(name)
             }
         if let inverse {
             // If two pages exchanged strokes before a save, neither of them could be written first.
@@ -251,6 +252,14 @@ extension NotebookSession {
         pageList.isAlwaysLight = isAlwaysLight
         unsaved.includesPageList = true
         return .paper(isAlwaysLight: !isAlwaysLight)
+    }
+
+    private func setCover(_ name: String?) -> NotebookChange? {
+        let old = pageList.cover
+        guard name != old else { return nil }
+        pageList.cover = name
+        unsaved.includesPageList = true
+        return .cover(old)
     }
 }
 

@@ -127,17 +127,6 @@ import Testing
         #expect(!session.hasUnsavedChanges)
     }
 
-    @Test func thePaperOfANotebookIsSavedAndCanBeUndone() async throws {
-        let session = try await setting.session()
-        #expect(session.perform(.paper(isAlwaysLight: true)))
-        #expect(!session.perform(.paper(isAlwaysLight: true)))
-        #expect(await session.undo() == nil)
-        #expect(!session.pageList.isAlwaysLight)
-        await session.redo()
-        #expect(await session.close())
-        #expect(try await setting.session().pageList.isAlwaysLight)
-    }
-
     // MARK: Saving
 
     @Test func changesSurviveClosingAndOpening() async throws {

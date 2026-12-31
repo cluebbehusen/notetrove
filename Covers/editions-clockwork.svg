@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="400">
+<stop offset="0" stop-color="#f8e7ae"/>
+<stop offset="0.35" stop-color="#d9ab4a"/>
+<stop offset="0.55" stop-color="#f3d98c"/>
+<stop offset="0.8" stop-color="#c08f35"/>
+<stop offset="1" stop-color="#ecca78"/>
+</linearGradient>
+<pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse">
+<path d="M0 .5H3M0 2H3" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<path d="M.5 0V3M2 0V3" stroke="#fff" stroke-opacity=".07" stroke-width=".7"/>
+</pattern>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+<filter id="grainlight" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9"/>
+<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#5a3422"/>
+<rect x="0" y="0" width="300" height="400" fill="url(#weave)"/>
+<rect x="0" y="0" width="11" height="400" fill="#000" opacity="0.22"/>
+<rect x="11" y="0" width="1.6" height="400" fill="#fff" opacity="0.12"/>
+<rect x="20" y="20" width="260" height="360" fill="none" stroke="url(#gold)" stroke-width="2.2"/>
+<rect x="25" y="25" width="250" height="350" fill="none" stroke="url(#gold)" stroke-width="0.8"/>
+<g transform="translate(29 29) scale(1 1)">
+<path d="M0 34H12V12H34V0M0 22H4V4H22V0" fill="none" stroke="url(#gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="16" y="16" width="7" height="7" fill="url(#gold)"/>
+</g>
+<g transform="translate(271 29) scale(-1 1)">
+<path d="M0 34H12V12H34V0M0 22H4V4H22V0" fill="none" stroke="url(#gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="16" y="16" width="7" height="7" fill="url(#gold)"/>
+</g>
+<g transform="translate(29 371) scale(1 -1)">
+<path d="M0 34H12V12H34V0M0 22H4V4H22V0" fill="none" stroke="url(#gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="16" y="16" width="7" height="7" fill="url(#gold)"/>
+</g>
+<g transform="translate(271 371) scale(-1 -1)">
+<path d="M0 34H12V12H34V0M0 22H4V4H22V0" fill="none" stroke="url(#gold)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="16" y="16" width="7" height="7" fill="url(#gold)"/>
+</g>
+<circle cx="150" cy="164" r="86" fill="none" stroke="url(#gold)" stroke-width="3"/>
+<circle cx="150" cy="164" r="79" fill="none" stroke="url(#gold)" stroke-width="1"/>
+<circle cx="150" cy="164" r="58" fill="none" stroke="url(#gold)" stroke-width="1"/>
+<path d="M212 164L225 164" stroke="url(#gold)" stroke-width="4" fill="none"/>
+<path d="M203.69 195L214.95 201.5" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M181 217.69L187.5 228.95" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M150 226L150 239" stroke="url(#gold)" stroke-width="4" fill="none"/>
+<path d="M119 217.69L112.5 228.95" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M96.31 195L85.05 201.5" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M88 164L75 164" stroke="url(#gold)" stroke-width="4" fill="none"/>
+<path d="M96.31 133L85.05 126.5" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M119 110.31L112.5 99.05" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M150 102L150 89" stroke="url(#gold)" stroke-width="4" fill="none"/>
+<path d="M181 110.31L187.5 99.05" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M203.69 133L214.95 126.5" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<circle cx="232.5" cy="164" r="0.9" fill="url(#gold)"/>
+<circle cx="232.05" cy="172.62" r="0.9" fill="url(#gold)"/>
+<circle cx="230.7" cy="181.15" r="0.9" fill="url(#gold)"/>
+<circle cx="228.46" cy="189.49" r="0.9" fill="url(#gold)"/>
+<circle cx="225.37" cy="197.56" r="0.9" fill="url(#gold)"/>
+<circle cx="221.45" cy="205.25" r="0.9" fill="url(#gold)"/>
+<circle cx="216.74" cy="212.49" r="0.9" fill="url(#gold)"/>
+<circle cx="211.31" cy="219.2" r="0.9" fill="url(#gold)"/>
+<circle cx="205.2" cy="225.31" r="0.9" fill="url(#gold)"/>
+<circle cx="198.49" cy="230.74" r="0.9" fill="url(#gold)"/>
+<circle cx="191.25" cy="235.45" r="0.9" fill="url(#gold)"/>
+<circle cx="183.56" cy="239.37" r="0.9" fill="url(#gold)"/>
+<circle cx="175.49" cy="242.46" r="0.9" fill="url(#gold)"/>
+<circle cx="167.15" cy="244.7" r="0.9" fill="url(#gold)"/>
+<circle cx="158.62" cy="246.05" r="0.9" fill="url(#gold)"/>
+<circle cx="150" cy="246.5" r="0.9" fill="url(#gold)"/>
+<circle cx="141.38" cy="246.05" r="0.9" fill="url(#gold)"/>
+<circle cx="132.85" cy="244.7" r="0.9" fill="url(#gold)"/>
+<circle cx="124.51" cy="242.46" r="0.9" fill="url(#gold)"/>
+<circle cx="116.44" cy="239.37" r="0.9" fill="url(#gold)"/>
+<circle cx="108.75" cy="235.45" r="0.9" fill="url(#gold)"/>
+<circle cx="101.51" cy="230.74" r="0.9" fill="url(#gold)"/>
+<circle cx="94.8" cy="225.31" r="0.9" fill="url(#gold)"/>
+<circle cx="88.69" cy="219.2" r="0.9" fill="url(#gold)"/>
+<circle cx="83.26" cy="212.49" r="0.9" fill="url(#gold)"/>
+<circle cx="78.55" cy="205.25" r="0.9" fill="url(#gold)"/>
+<circle cx="74.63" cy="197.56" r="0.9" fill="url(#gold)"/>
+<circle cx="71.54" cy="189.49" r="0.9" fill="url(#gold)"/>
+<circle cx="69.3" cy="181.15" r="0.9" fill="url(#gold)"/>
+<circle cx="67.95" cy="172.62" r="0.9" fill="url(#gold)"/>
+<circle cx="67.5" cy="164" r="0.9" fill="url(#gold)"/>
+<circle cx="67.95" cy="155.38" r="0.9" fill="url(#gold)"/>
+<circle cx="69.3" cy="146.85" r="0.9" fill="url(#gold)"/>
+<circle cx="71.54" cy="138.51" r="0.9" fill="url(#gold)"/>
+<circle cx="74.63" cy="130.44" r="0.9" fill="url(#gold)"/>
+<circle cx="78.55" cy="122.75" r="0.9" fill="url(#gold)"/>
+<circle cx="83.26" cy="115.51" r="0.9" fill="url(#gold)"/>
+<circle cx="88.69" cy="108.8" r="0.9" fill="url(#gold)"/>
+<circle cx="94.8" cy="102.69" r="0.9" fill="url(#gold)"/>
+<circle cx="101.51" cy="97.26" r="0.9" fill="url(#gold)"/>
+<circle cx="108.75" cy="92.55" r="0.9" fill="url(#gold)"/>
+<circle cx="116.44" cy="88.63" r="0.9" fill="url(#gold)"/>
+<circle cx="124.51" cy="85.54" r="0.9" fill="url(#gold)"/>
+<circle cx="132.85" cy="83.3" r="0.9" fill="url(#gold)"/>
+<circle cx="141.38" cy="81.95" r="0.9" fill="url(#gold)"/>
+<circle cx="150" cy="81.5" r="0.9" fill="url(#gold)"/>
+<circle cx="158.62" cy="81.95" r="0.9" fill="url(#gold)"/>
+<circle cx="167.15" cy="83.3" r="0.9" fill="url(#gold)"/>
+<circle cx="175.49" cy="85.54" r="0.9" fill="url(#gold)"/>
+<circle cx="183.56" cy="88.63" r="0.9" fill="url(#gold)"/>
+<circle cx="191.25" cy="92.55" r="0.9" fill="url(#gold)"/>
+<circle cx="198.49" cy="97.26" r="0.9" fill="url(#gold)"/>
+<circle cx="205.2" cy="102.69" r="0.9" fill="url(#gold)"/>
+<circle cx="211.31" cy="108.8" r="0.9" fill="url(#gold)"/>
+<circle cx="216.74" cy="115.51" r="0.9" fill="url(#gold)"/>
+<circle cx="221.45" cy="122.75" r="0.9" fill="url(#gold)"/>
+<circle cx="225.37" cy="130.44" r="0.9" fill="url(#gold)"/>
+<circle cx="228.46" cy="138.51" r="0.9" fill="url(#gold)"/>
+<circle cx="230.7" cy="146.85" r="0.9" fill="url(#gold)"/>
+<circle cx="232.05" cy="155.38" r="0.9" fill="url(#gold)"/>
+<path d="M149.72 180.09L152.85 180.64L152.85 183.36L149.72 183.91L149 187.1L151.57 188.96L150.4 191.4L147.34 190.55L145.3 193.1L146.81 195.89L144.69 197.58L142.31 195.49L139.37 196.9L139.52 200.08L136.87 200.68L135.63 197.76L132.37 197.76L131.13 200.68L128.48 200.08L128.63 196.9L125.69 195.49L123.31 197.58L121.19 195.89L122.7 193.1L120.66 190.55L117.6 191.4L116.43 188.96L119 187.1L118.28 183.91L115.15 183.36L115.15 180.64L118.28 180.09L119 176.9L116.43 175.04L117.6 172.6L120.66 173.45L122.7 170.9L121.19 168.11L123.31 166.42L125.69 168.51L128.63 167.1L128.48 163.92L131.13 163.32L132.37 166.24L135.63 166.24L136.87 163.32L139.52 163.92L139.37 167.1L142.31 168.51L144.69 166.42L146.81 168.11L145.3 170.9L147.34 173.45L150.4 172.6L151.57 175.04L149 176.9Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="134" cy="182" r="11.16" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="134" cy="182" r="3.6" fill="url(#gold)"/>
+<path d="M137.6 182L145.16 182" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M135.8 185.12L139.58 191.66" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M132.2 185.12L128.42 191.66" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M130.4 182L122.84 182" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M132.2 178.88L128.42 172.34" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M135.8 178.88L139.58 172.34" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M175.3 182.24L177.59 182.75L177.59 185.25L175.3 185.76L174.46 188.63L176.11 190.3L174.76 192.4L172.56 191.59L170.29 193.55L170.78 195.85L168.51 196.88L167.1 195.01L164.13 195.44L163.3 197.63L160.83 197.28L160.65 194.94L157.93 193.69L156.04 195.09L154.16 193.46L155.27 191.39L153.65 188.87L151.31 189.02L150.61 186.63L152.66 185.5L152.66 182.5L150.61 181.37L151.31 178.98L153.65 179.13L155.27 176.61L154.16 174.54L156.04 172.91L157.93 174.31L160.65 173.06L160.83 170.72L163.3 170.37L164.13 172.56L167.1 172.99L168.51 171.12L170.78 172.15L170.29 174.45L172.56 176.41L174.76 175.6L176.11 177.7L174.46 179.37Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="164" cy="184" r="8.06" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="164" cy="184" r="2.6" fill="url(#gold)"/>
+<path d="M166.6 184L172.06 184" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M165.3 186.25L168.03 190.98" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M162.7 186.25L159.97 190.98" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M161.4 184L155.94 184" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M162.7 181.75L159.97 177.02" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M165.3 181.75L168.03 177.02" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M159.54 146.37L161.49 146.84L161.49 149.16L159.54 149.63L158.68 152.29L159.98 153.82L158.62 155.69L156.76 154.93L154.5 156.57L154.65 158.57L152.45 159.29L151.39 157.58L148.61 157.58L147.55 159.29L145.35 158.57L145.5 156.57L143.24 154.93L141.38 155.69L140.02 153.82L141.32 152.29L140.46 149.63L138.51 149.16L138.51 146.84L140.46 146.37L141.32 143.71L140.02 142.18L141.38 140.31L143.24 141.07L145.5 139.43L145.35 137.43L147.55 136.71L148.61 138.42L151.39 138.42L152.45 136.71L154.65 137.43L154.5 139.43L156.76 141.07L158.62 140.31L159.98 142.18L158.68 143.71Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="150" cy="148" r="6.82" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="150" cy="148" r="2.2" fill="url(#gold)"/>
+<path d="M152.2 148L156.82 148" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M151.1 149.91L153.41 153.91" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M148.9 149.91L146.59 153.91" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M147.8 148L143.18 148" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M148.9 146.09L146.59 142.09" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M151.1 146.09L153.41 142.09" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M150 170L146 160L150 104L154 160Z" fill="url(#gold)"/>
+<g transform="translate(150 164) rotate(118) scale(1 1)">
+<path d="M0 8L-5 -2L0 -46L5 -2Z" fill="url(#gold)"/>
+</g>
+<circle cx="150" cy="164" r="7" fill="url(#gold)"/>
+<circle cx="150" cy="164" r="2.6" fill="#5a3422"/>
+<path d="M141.65 293.76L146.31 294.42L146.31 297.58L141.65 298.24L140.99 301.99L145.14 304.19L144.06 307.17L139.46 306.19L137.56 309.49L140.7 312.98L138.67 315.41L134.68 312.92L131.76 315.37L133.52 319.72L130.78 321.3L127.89 317.6L124.31 318.91L124.47 323.6L121.36 324.15L119.91 319.68L116.09 319.68L114.64 324.15L111.53 323.6L111.69 318.91L108.11 317.6L105.22 321.3L102.48 319.72L104.24 315.37L101.32 312.92L97.33 315.41L95.3 312.98L98.44 309.49L96.54 306.19L91.94 307.17L90.86 304.19L95.01 301.99L94.35 298.24L89.69 297.58L89.69 294.42L94.35 293.76L95.01 290.01L90.86 287.81L91.94 284.83L96.54 285.81L98.44 282.51L95.3 279.02L97.33 276.59L101.32 279.08L104.24 276.63L102.48 272.28L105.22 270.7L108.11 274.4L111.69 273.09L111.53 268.4L114.64 267.85L116.09 272.32L119.91 272.32L121.36 267.85L124.47 268.4L124.31 273.09L127.89 274.4L130.78 270.7L133.52 272.28L131.76 276.63L134.68 279.08L138.67 276.59L140.7 279.02L137.56 282.51L139.46 285.81L144.06 284.83L145.14 287.81L140.99 290.01Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="118" cy="296" r="16.74" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="118" cy="296" r="5.4" fill="url(#gold)"/>
+<path d="M123.4 296L134.74 296" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M120.7 300.68L126.37 310.5" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M115.3 300.68L109.63 310.5" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M112.6 296L101.26 296" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M115.3 291.32L109.63 281.5" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M120.7 291.32L126.37 281.5" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M184.34 303.77L187.99 304.42L187.99 307.58L184.34 308.23L183.5 311.95L186.5 314.12L185.13 316.97L181.56 315.97L179.18 318.95L180.95 322.21L178.48 324.18L175.69 321.74L172.26 323.39L172.44 327.09L169.35 327.79L167.9 324.38L164.1 324.38L162.65 327.79L159.56 327.09L159.74 323.39L156.31 321.74L153.52 324.18L151.05 322.21L152.82 318.95L150.44 315.97L146.87 316.97L145.5 314.12L148.5 311.95L147.66 308.23L144.01 307.58L144.01 304.42L147.66 303.77L148.5 300.05L145.5 297.88L146.87 295.03L150.44 296.03L152.82 293.05L151.05 289.79L153.52 287.82L156.31 290.26L159.74 288.61L159.56 284.91L162.65 284.21L164.1 287.62L167.9 287.62L169.35 284.21L172.44 284.91L172.26 288.61L175.69 290.26L178.48 287.82L180.95 289.79L179.18 293.05L181.56 296.03L185.13 295.03L186.5 297.88L183.5 300.05Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="166" cy="306" r="13.02" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="166" cy="306" r="4.2" fill="url(#gold)"/>
+<path d="M170.2 306L179.02 306" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M168.1 309.64L172.51 317.28" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M163.9 309.64L159.49 317.28" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M161.8 306L152.98 306" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M163.9 302.36L159.49 294.72" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M168.1 302.36L172.51 294.72" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M215.04 283.97L217.68 284.56L217.68 287.44L215.04 288.03L214.07 291.35L215.97 293.27L214.42 295.69L211.88 294.76L209.26 297.02L209.82 299.67L207.21 300.86L205.57 298.71L202.15 299.2L201.19 301.73L198.35 301.32L198.14 298.62L194.99 297.19L192.82 298.79L190.64 296.91L191.93 294.53L190.06 291.62L187.36 291.8L186.55 289.04L188.91 287.73L188.91 284.27L186.55 282.96L187.36 280.2L190.06 280.38L191.93 277.47L190.64 275.09L192.82 273.21L194.99 274.81L198.14 273.38L198.35 270.68L201.19 270.27L202.15 272.8L205.57 273.29L207.21 271.14L209.82 272.33L209.26 274.98L211.88 277.24L214.42 276.31L215.97 278.73L214.07 280.65Z" fill="none" stroke="url(#gold)" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="202" cy="286" r="9.3" fill="none" stroke="url(#gold)" stroke-width="1.2"/>
+<circle cx="202" cy="286" r="3" fill="url(#gold)"/>
+<path d="M205 286L211.3 286" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M203.5 288.6L206.65 294.05" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M200.5 288.6L197.35 294.05" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M199 286L192.7 286" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M200.5 283.4L197.35 277.95" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<path d="M203.5 283.4L206.65 277.95" stroke="url(#gold)" stroke-width="1.6" fill="none"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.17"/>
+<rect width="300" height="400" filter="url(#grainlight)" opacity="0.1"/>
+</svg>

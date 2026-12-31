@@ -59,9 +59,12 @@ Distributed Systems.notetrove/
 | `deletedPages` | object | Page id → `{"clock": …, "at": "2026-12-26T12:00:00Z"}`: deletion marks, section 10. `at` is in UTC and whole seconds. A page may be listed in `pages` and have a mark; readers show every listed page |
 | `bookmarks` | array | `{"page": id, "title": string}` |
 | `tags` | array | Strings, for the notebook as a whole |
+| `cover` | string | Name of the cover, for example `kyoto-sakura`. Without it, a library shows the first page |
 | `paper` | string | `auto` (default): readers with a dark appearance MAY show dark pages. `light`: always show pages light (section 9) |
 
 `format`, `version`, `id`, `clock`, and `pages` are required.
+
+Covers are pictures that come with the software and are not in the notebook. The folder `Covers` next to this one has those of the app. Their names never change, but a picture may be drawn again. Other software SHOULD begin the names of its own covers with a reverse-DNS name, for example `com.example.waves`. Software that does not know a cover MUST keep the name when it writes the file, and SHOULD show the first page. A cover is a text that is not empty. Readers treat any other value like a cover they do not know.
 
 If a listed page has no file, the page is **missing**: it may not have been downloaded yet. Software MUST say so and MUST NOT drop it from the list. If a readable page file is not listed and no deletion mark covers it, software SHOULD list it again, after the page in its `conflictOf` or otherwise at the end, and tell the person. If `notebook.json` is lost, the pages alone are enough to rebuild the notebook apart from their order. Software MUST ask before it writes the rebuilt file.
 

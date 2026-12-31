@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse">
+<path d="M0 .5H3M0 2H3" stroke="#000" stroke-opacity=".10" stroke-width=".7"/>
+<path d="M.5 0V3M2 0V3" stroke="#fff" stroke-opacity=".09" stroke-width=".7"/>
+</pattern>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+<filter id="grainlight" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9"/>
+<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#dca79d"/>
+<rect x="0" y="0" width="38" height="400" fill="#a77f77"/>
+<rect x="38" y="0" width="1.2" height="400" fill="#80615b"/>
+<rect x="39.2" y="0" width="1.4" height="400" fill="#e2b7af"/>
+<rect x="0" y="0" width="300" height="400" fill="url(#weave)"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.16"/>
+<rect width="300" height="400" filter="url(#grainlight)" opacity="0.1"/>
+</svg>
