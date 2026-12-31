@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#2f5a55"/>
+<circle cx="150" cy="214" r="132" fill="#3b6f67"/>
+<path d="M62 118L84 214L150 170Z" fill="#d9622b"/>
+<path d="M238 118L216 214L150 170Z" fill="#d9622b"/>
+<path d="M74 136L88 194L124 172Z" fill="#3a2430"/>
+<path d="M226 136L212 194L176 172Z" fill="#3a2430"/>
+<path d="M150 156C196 156 226 190 232 234C214 270 184 300 150 318C116 300 86 270 68 234C74 190 104 156 150 156Z" fill="#ee7b36"/>
+<path d="M68 234C92 226 124 236 140 274C144 290 147 306 150 318C116 300 86 270 68 234Z" fill="#fdf3e4"/>
+<path d="M232 234C208 226 176 236 160 274C156 290 153 306 150 318C184 300 214 270 232 234Z" fill="#fdf3e4"/>
+<path d="M150 156C158 190 158 230 150 270C142 230 142 190 150 156Z" fill="#d9622b" opacity="0.55"/>
+<ellipse cx="150" cy="304" rx="13" ry="9.5" fill="#2a1b24"/>
+<ellipse cx="146" cy="300" rx="4" ry="2.4" fill="#fff" opacity="0.5"/>
+<path d="M104 228C110 220 122 220 128 228M172 228C178 220 190 220 196 228" fill="none" stroke="#2a1b24" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(34 388) rotate(-30) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#e9a94a"/>
+</g>
+<g transform="translate(74 396) rotate(20) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#d9622b"/>
+</g>
+<g transform="translate(228 394) rotate(-18) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#e9a94a"/>
+</g>
+<g transform="translate(268 386) rotate(34) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#d9622b"/>
+</g>
+<g transform="translate(30 60) rotate(150) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#e9a94a"/>
+</g>
+<g transform="translate(262 58) rotate(200) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#d9622b"/>
+</g>
+<g transform="translate(150 392) rotate(0) scale(1 1)">
+<path d="M0 0C-9 -10 -9 -26 0 -36C9 -26 9 -10 0 0Z" fill="#c98a35"/>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.1"/>
+</svg>

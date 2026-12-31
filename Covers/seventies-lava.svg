@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<linearGradient id="lava" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#e2557a"/>
+<stop offset="1" stop-color="#f2823f"/>
+</linearGradient>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#4f2a55"/>
+<circle cx="150" cy="200" r="120" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="150" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="180" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="210" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="240" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="270" fill="none" stroke="#6a3a6c" stroke-width="13"/>
+<circle cx="150" cy="200" r="100" fill="#7a4378"/>
+<path d="M112 86H188L206 300H94Z" fill="url(#lava)"/>
+<path d="M136 292C127.67 287 120.33 271.33 120 262C119.67 252.67 126.67 239.67 134 236C141.33 232.33 156.33 235 164 240C171.67 245 179 257.33 180 266C181 274.67 177.33 287.67 170 292C162.67 296.33 144.33 297 136 292Z" fill="#f9c846"/>
+<path d="M146 214C140.33 212.33 132 202.33 132 196C132 189.67 140.33 178 146 176C151.67 174 162.67 179 166 184C169.33 189 169.33 201 166 206C162.67 211 151.67 215.67 146 214Z" fill="#f9c846"/>
+<path d="M150 154C146.33 152.67 140 147 140 142C140 137 146 125.33 150 124C154 122.67 162 129.67 164 134C166 138.33 164.33 146.67 162 150C159.67 153.33 153.67 155.33 150 154Z" fill="#f9c846"/>
+<circle cx="134" cy="116" r="6" fill="#f9c846"/>
+<circle cx="174" cy="224" r="5" fill="#f9c846"/>
+<circle cx="166" cy="104" r="4" fill="#f9c846"/>
+<path d="M124 92L112 292" fill="none" stroke="#fff" stroke-width="5" opacity="0.28" stroke-linecap="round"/>
+<path d="M116 86L130 48H170L184 86Z" fill="#d9b98a"/>
+<path d="M158 48H170L184 86H166Z" fill="#b8925f"/>
+<path d="M94 300H206L190 330L214 366H86L110 330Z" fill="#d9b98a"/>
+<path d="M178 300H206L190 330L214 366H186L166 330Z" fill="#b8925f"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.12"/>
+</svg>

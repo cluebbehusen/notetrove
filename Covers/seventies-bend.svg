@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#f7e6c4"/>
+<path d="M60 410V250A172 172 0 0 1 232 78H310" fill="none" stroke="#6b2d1f" stroke-width="22.4"/>
+<path d="M82 410V250A150 150 0 0 1 232 100H310" fill="none" stroke="#b8432a" stroke-width="22.4"/>
+<path d="M104 410V250A128 128 0 0 1 232 122H310" fill="none" stroke="#e2752e" stroke-width="22.4"/>
+<path d="M126 410V250A106 106 0 0 1 232 144H310" fill="none" stroke="#f0a83c" stroke-width="22.4"/>
+<path d="M148 410V250A84 84 0 0 1 232 166H310" fill="none" stroke="#4f8a7d" stroke-width="22.4"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.11"/>
+</svg>

@@ -1,0 +1,164 @@
+{"collections": [
+ {"name": "Cloth", "covers": [
+  {"id": "cloth-navy", "name": "Navy", "title": {"place": "top", "color": "#F4EAD2"}},
+  {"id": "cloth-pine", "name": "Pine", "title": {"place": "top", "color": "#F2E8CF"}},
+  {"id": "cloth-brick", "name": "Brick", "title": {"place": "top", "color": "#F8E9D6"}},
+  {"id": "cloth-mustard", "name": "Mustard", "title": {"place": "top", "color": "#3C2A12"}},
+  {"id": "cloth-plum", "name": "Plum", "title": {"place": "top", "color": "#F3E2E6"}},
+  {"id": "cloth-slate", "name": "Slate", "title": {"place": "top", "color": "#EEF0EE"}},
+  {"id": "cloth-sand", "name": "Sand", "title": {"place": "top", "color": "#4A3D2B"}},
+  {"id": "cloth-rose", "name": "Rose", "title": {"place": "top", "color": "#5A2B27"}}
+ ]},
+ {"name": "Building Blocks", "covers": [
+  {"id": "forms-primary", "name": "Weimar"},
+  {"id": "forms-sea", "name": "Harbor"},
+  {"id": "forms-orchard", "name": "Market"},
+  {"id": "forms-night", "name": "Night Shift"},
+  {"id": "forms-clay", "name": "Adobe"},
+  {"id": "forms-mint", "name": "Pavilion"},
+  {"id": "forms-mono", "name": "Ink Trap"},
+  {"id": "forms-candy", "name": "Playground"}
+ ]},
+ {"name": "Terrain", "covers": [
+  {"id": "terrain-chart", "name": "Survey"},
+  {"id": "terrain-navy", "name": "Deep Water"},
+  {"id": "terrain-fjord", "name": "Fjord"},
+  {"id": "terrain-ember", "name": "Lava Field"},
+  {"id": "terrain-orange", "name": "Trail Map"},
+  {"id": "terrain-dusk", "name": "Badlands"},
+  {"id": "terrain-snow", "name": "Whiteout"},
+  {"id": "terrain-moss", "name": "Old Growth"}
+ ]},
+ {"name": "Horizons", "covers": [
+  {"id": "horizons-dawn", "name": "First Light", "title": {"place": "line", "color": "#5B2F45"}},
+  {"id": "horizons-dunes", "name": "Dunes", "title": {"place": "line", "color": "#5A2A1C"}},
+  {"id": "horizons-sea", "name": "Last Swim", "title": {"place": "line", "color": "#FFFFFF"}},
+  {"id": "horizons-fog", "name": "Pine Fog", "title": {"place": "line", "color": "#1F4146"}},
+  {"id": "horizons-aurora", "name": "Aurora", "title": {"place": "line", "color": "#EAFFF6"}},
+  {"id": "horizons-canyon", "name": "River Canyon", "title": {"place": "line", "color": "#6B2C2C"}},
+  {"id": "horizons-winter", "name": "Frozen Lake", "title": {"place": "line", "color": "#2C405C"}},
+  {"id": "horizons-islands", "name": "Island Hop", "title": {"place": "line", "color": "#17505C"}}
+ ]},
+ {"name": "Kyoto", "covers": [
+  {"id": "kyoto-seigaiha", "name": "Seigaiha (Waves)"},
+  {"id": "kyoto-asanoha", "name": "Asanoha (Hemp Leaf)"},
+  {"id": "kyoto-shippo", "name": "Shippo (Seven Treasures)"},
+  {"id": "kyoto-kikko", "name": "Kikko (Tortoiseshell)"},
+  {"id": "kyoto-yagasuri", "name": "Yagasuri (Arrow Feathers)"},
+  {"id": "kyoto-sakura", "name": "Sakura (Cherry Blossom)"},
+  {"id": "kyoto-karakusa", "name": "Karakusa (Winding Vine)"},
+  {"id": "kyoto-uroko", "name": "Uroko (Scales)"}
+ ]},
+ {"name": "Observatory", "covers": [
+  {"id": "observatory-phases", "name": "Moon Phases"},
+  {"id": "observatory-saturn", "name": "Saturn", "title": {"place": "line", "color": "#FBE3BD"}},
+  {"id": "observatory-orion", "name": "Orion"},
+  {"id": "observatory-eclipse", "name": "Totality", "title": {"place": "line", "color": "#FDF1D4"}},
+  {"id": "observatory-comet", "name": "Comet", "title": {"place": "line", "color": "#E9F8FF"}},
+  {"id": "observatory-orbits", "name": "Eight Planets"},
+  {"id": "observatory-trails", "name": "Star Trails", "title": {"place": "line", "color": "#FFFFFF"}},
+  {"id": "observatory-galaxy", "name": "Spiral Galaxy"}
+ ]},
+ {"name": "Herbarium", "covers": [
+  {"id": "herbarium-fern", "name": "Fern"},
+  {"id": "herbarium-monstera", "name": "Monstera"},
+  {"id": "herbarium-eucalyptus", "name": "Eucalyptus"},
+  {"id": "herbarium-ginkgo", "name": "Ginkgo"},
+  {"id": "herbarium-poppies", "name": "Poppy Field"},
+  {"id": "herbarium-lavender", "name": "Lavender"},
+  {"id": "herbarium-mushrooms", "name": "Forest Floor"},
+  {"id": "herbarium-cacti", "name": "Windowsill"}
+ ]},
+ {"name": "Composition", "covers": [
+  {"id": "composition-classic", "name": "Classic", "title": {"place": "label", "color": "#1D1D1F"}},
+  {"id": "composition-red", "name": "Red", "title": {"place": "label", "color": "#7C1A1E"}},
+  {"id": "composition-blue", "name": "Blue", "title": {"place": "label", "color": "#16316B"}},
+  {"id": "composition-green", "name": "Green", "title": {"place": "label", "color": "#184A35"}},
+  {"id": "composition-violet", "name": "Violet", "title": {"place": "label", "color": "#43295F"}},
+  {"id": "composition-sunset", "name": "Sunset", "title": {"place": "label", "color": "#93391A"}},
+  {"id": "composition-teal", "name": "Lagoon", "title": {"place": "label", "color": "#0B525A"}},
+  {"id": "composition-pink", "name": "Bubblegum", "title": {"place": "label", "color": "#96345A"}}
+ ]},
+ {"name": "Drafting Table", "covers": [
+  {"id": "drafting-gears", "name": "Gear Train"},
+  {"id": "drafting-bridge", "name": "Truss Bridge"},
+  {"id": "drafting-rocket", "name": "Sounding Rocket"},
+  {"id": "drafting-circuit", "name": "Op-Amp"},
+  {"id": "drafting-plan", "name": "Floor Plan"},
+  {"id": "drafting-bicycle", "name": "Bicycle"},
+  {"id": "drafting-lens", "name": "Camera Lens"},
+  {"id": "drafting-system", "name": "System Design"}
+ ]},
+ {"name": "Subjects", "covers": [
+  {"id": "subjects-math", "name": "Mathematics"},
+  {"id": "subjects-calculus", "name": "Calculus", "title": {"place": "line", "color": "#FFF6E3"}},
+  {"id": "subjects-physics", "name": "Physics", "title": {"place": "line", "color": "#F2C14E"}},
+  {"id": "subjects-chemistry", "name": "Chemistry"},
+  {"id": "subjects-biology", "name": "Biology"},
+  {"id": "subjects-computing", "name": "Computing"},
+  {"id": "subjects-music", "name": "Music"},
+  {"id": "subjects-history", "name": "History"},
+  {"id": "subjects-geography", "name": "Geography"},
+  {"id": "subjects-literature", "name": "Literature"}
+ ]},
+ {"name": "Orchard", "covers": [
+  {"id": "orchard-lemons", "name": "Lemons"},
+  {"id": "orchard-citrus", "name": "Citrus Slices"},
+  {"id": "orchard-cherries", "name": "Cherries"},
+  {"id": "orchard-melon", "name": "Watermelon"},
+  {"id": "orchard-avocado", "name": "Avocado"},
+  {"id": "orchard-strawberry", "name": "Strawberries"},
+  {"id": "orchard-pears", "name": "Pears"},
+  {"id": "orchard-pineapple", "name": "Pineapple"}
+ ]},
+ {"name": "Seventies", "covers": [
+  {"id": "seventies-bend", "name": "Freeway"},
+  {"id": "seventies-sunburst", "name": "Sunburst"},
+  {"id": "seventies-wave", "name": "Slow Wave"},
+  {"id": "seventies-lounge", "name": "Lounge"},
+  {"id": "seventies-daisies", "name": "Flower Power"},
+  {"id": "seventies-sundown", "name": "Sundown"},
+  {"id": "seventies-chevron", "name": "Station Wagon"},
+  {"id": "seventies-lava", "name": "Lava Lamp"}
+ ]},
+ {"name": "Creatures", "covers": [
+  {"id": "creatures-fox", "name": "Fox"},
+  {"id": "creatures-whale", "name": "Whale"},
+  {"id": "creatures-owl", "name": "Night Owl"},
+  {"id": "creatures-cat", "name": "Window Cat"},
+  {"id": "creatures-koi", "name": "Koi Pond"},
+  {"id": "creatures-bees", "name": "Honeycomb"},
+  {"id": "creatures-penguins", "name": "Penguins"},
+  {"id": "creatures-octopus", "name": "Octopus"}
+ ]},
+ {"name": "First Editions", "covers": [
+  {"id": "editions-voyage", "name": "The Voyage"},
+  {"id": "editions-moth", "name": "The Moth"},
+  {"id": "editions-summit", "name": "The Summit"},
+  {"id": "editions-key", "name": "The Key"},
+  {"id": "editions-clockwork", "name": "Clockwork"},
+  {"id": "editions-lighthouse", "name": "The Lighthouse"},
+  {"id": "editions-garden", "name": "The Garden"},
+  {"id": "editions-jazz", "name": "The Jazz Age"}
+ ]},
+ {"name": "Illusions", "covers": [
+  {"id": "illusions-bulge", "name": "Pop Out"},
+  {"id": "illusions-sway", "name": "Sway"},
+  {"id": "illusions-interference", "name": "Interference"},
+  {"id": "illusions-cubes", "name": "Tumbling Blocks"},
+  {"id": "illusions-vortex", "name": "Vortex"},
+  {"id": "illusions-eclipse", "name": "Hidden Ball"},
+  {"id": "illusions-tunnel", "name": "Down the Drain"},
+  {"id": "illusions-signal", "name": "Signal"}
+ ]},
+ {"name": "Atomic Age", "covers": [
+  {"id": "atomic-starburst", "name": "Starburst"},
+  {"id": "atomic-harlequin", "name": "Harlequin"},
+  {"id": "atomic-boomerang", "name": "Boomerang"},
+  {"id": "atomic-clock", "name": "Ball Clock"},
+  {"id": "atomic-sputnik", "name": "Sputnik Lamp"},
+  {"id": "atomic-palm", "name": "Desert Modern"},
+  {"id": "atomic-scandi", "name": "Copenhagen"},
+  {"id": "atomic-motel", "name": "Roadside"}
+ ]}
+]}

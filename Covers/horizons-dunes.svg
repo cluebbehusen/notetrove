@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#8fc7cf"/>
+<stop offset="0.5" stop-color="#f6e3b4"/>
+<stop offset="0.7" stop-color="#f8cf93"/>
+</linearGradient>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="url(#sky)"/>
+<circle cx="84" cy="112" r="26" fill="#fff7e2"/>
+<path d="M-5 236C40 214 80 198 124 196C176 200 232 224 305 238V405H-5Z" fill="#f3c07e"/>
+<path d="M124 196C176 200 232 224 305 238V300C246 290 204 272 176 252C150 232 136 214 124 196Z" fill="#d78a50"/>
+<path d="M-5 276C60 270 150 248 222 226C246 236 272 252 305 258V405H-5Z" fill="#eda75f"/>
+<path d="M222 226C246 236 272 252 305 258V352C284 340 270 322 260 300C248 274 232 252 222 226Z" fill="#b9673b"/>
+<path d="M-5 322C30 300 62 290 96 286C156 296 226 334 305 344V405H-5Z" fill="#e08d49"/>
+<path d="M96 286C156 296 226 334 305 344V405H196C212 384 176 354 144 334C120 318 106 304 96 286Z" fill="#94472f"/>
+<path d="M20 344q15.0 -4 30.0 0t30.0 0" fill="none" stroke="#fff0cf" stroke-width="0.9" opacity="0.35"/>
+<path d="M8 362q22.5 -4 45.0 0t45.0 0" fill="none" stroke="#fff0cf" stroke-width="0.9" opacity="0.35"/>
+<path d="M30 380q27.5 -4 55.0 0t55.0 0" fill="none" stroke="#fff0cf" stroke-width="0.9" opacity="0.35"/>
+<path d="M110 270q17.5 -4 35.0 0t35.0 0" fill="none" stroke="#fff0cf" stroke-width="0.9" opacity="0.35"/>
+<path d="M40 232q12.5 -4 25.0 0t25.0 0" fill="none" stroke="#fff0cf" stroke-width="0.9" opacity="0.35"/>
+<path d="M150 247l3 -7l3 7z" fill="#5a2a1c"/>
+<path d="M160 245l3 -7l3 7z" fill="#5a2a1c"/>
+<path d="M171 242l3 -7l3 7z" fill="#5a2a1c"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.1"/>
+</svg>

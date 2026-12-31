@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#fff0b8" stop-opacity="0.8"/>
+<stop offset="1" stop-color="#fff0b8" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="room" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#c8604f" stop-opacity="0.75"/>
+<stop offset="1" stop-color="#7a2e3a" stop-opacity="0"/>
+</radialGradient>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<rect x="0" y="0" width="300" height="400" fill="#7a2e3a"/>
+<circle cx="150" cy="196" r="150" fill="url(#room)"/>
+<path d="M150 0L150 180" stroke="#c99a4b" stroke-width="3" fill="none"/>
+<path d="M165.91 197.67L261.39 207.71" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="268.35" cy="208.44" r="7.5" fill="#fff3cf"/>
+<circle cx="268.35" cy="208.44" r="15" fill="url(#glow)"/>
+<path d="M164.06 203.63L223.82 236.08" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="229.97" cy="239.42" r="7.5" fill="#fff3cf"/>
+<circle cx="229.97" cy="239.42" r="15" fill="url(#glow)"/>
+<path d="M160.07 208.43L211.67 272.16" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="216.08" cy="277.6" r="7.5" fill="#fff3cf"/>
+<circle cx="216.08" cy="277.6" r="15" fill="url(#glow)"/>
+<path d="M154.54 211.34L169.88 263.12" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="171.87" cy="269.83" r="7.5" fill="#fff3cf"/>
+<circle cx="171.87" cy="269.83" r="15" fill="url(#glow)"/>
+<path d="M148.33 211.91L138.29 307.39" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="137.56" cy="314.35" r="7.5" fill="#fff3cf"/>
+<circle cx="137.56" cy="314.35" r="15" fill="url(#glow)"/>
+<path d="M142.37 210.06L109.92 269.82" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="106.58" cy="275.97" r="7.5" fill="#fff3cf"/>
+<circle cx="106.58" cy="275.97" r="15" fill="url(#glow)"/>
+<path d="M137.57 206.07L73.84 257.67" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="68.4" cy="262.08" r="7.5" fill="#fff3cf"/>
+<circle cx="68.4" cy="262.08" r="15" fill="url(#glow)"/>
+<path d="M134.66 200.54L82.88 215.88" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="76.17" cy="217.87" r="7.5" fill="#fff3cf"/>
+<circle cx="76.17" cy="217.87" r="15" fill="url(#glow)"/>
+<path d="M134.09 194.33L38.61 184.29" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="31.65" cy="183.56" r="7.5" fill="#fff3cf"/>
+<circle cx="31.65" cy="183.56" r="15" fill="url(#glow)"/>
+<path d="M135.94 188.37L76.18 155.92" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="70.03" cy="152.58" r="7.5" fill="#fff3cf"/>
+<circle cx="70.03" cy="152.58" r="15" fill="url(#glow)"/>
+<path d="M139.93 183.57L88.33 119.84" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="83.92" cy="114.4" r="7.5" fill="#fff3cf"/>
+<circle cx="83.92" cy="114.4" r="15" fill="url(#glow)"/>
+<path d="M145.46 180.66L130.12 128.88" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="128.13" cy="122.17" r="7.5" fill="#fff3cf"/>
+<circle cx="128.13" cy="122.17" r="15" fill="url(#glow)"/>
+<path d="M151.67 180.09L161.71 84.61" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="162.44" cy="77.65" r="7.5" fill="#fff3cf"/>
+<circle cx="162.44" cy="77.65" r="15" fill="url(#glow)"/>
+<path d="M157.63 181.94L190.08 122.18" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="193.42" cy="116.03" r="7.5" fill="#fff3cf"/>
+<circle cx="193.42" cy="116.03" r="15" fill="url(#glow)"/>
+<path d="M162.43 185.93L226.16 134.33" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="231.6" cy="129.92" r="7.5" fill="#fff3cf"/>
+<circle cx="231.6" cy="129.92" r="15" fill="url(#glow)"/>
+<path d="M165.34 191.46L217.12 176.12" stroke="#c99a4b" stroke-width="2.6" fill="none"/>
+<circle cx="223.83" cy="174.13" r="7.5" fill="#fff3cf"/>
+<circle cx="223.83" cy="174.13" r="15" fill="url(#glow)"/>
+<circle cx="150" cy="196" r="19" fill="#c99a4b"/>
+<circle cx="144" cy="190" r="6" fill="#f3dba0"/>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.12"/>
+</svg>

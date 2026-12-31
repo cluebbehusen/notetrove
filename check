@@ -9,11 +9,11 @@ cd "$(dirname "$0")"
 
 echo "Formatting"
 swift format lint --strict --parallel --recursive App Packages
-scripts/ruff format --quiet --check Format/reference
+scripts/ruff format --quiet --check Format/reference scripts
 
 echo "Lint"
 scripts/swiftlint lint --strict --quiet
-scripts/ruff check --quiet Format/reference
+scripts/ruff check --quiet Format/reference scripts
 
 echo "Reference tool"
 (cd Format/reference && python3 -m unittest discover --top-level-directory . --start-directory tests)

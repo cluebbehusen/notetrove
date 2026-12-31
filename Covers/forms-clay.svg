@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+<defs>
+<filter id="grain" x="0" y="0" width="1" height="1">
+<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/>
+<feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.6 -0.62"/>
+</filter>
+</defs>
+<g transform="translate(0 0)">
+<g transform="translate(0 0)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#f3dfc8"/>
+<g transform="rotate(0 75.2 75.2)">
+<path d="M0 75.2A75.2 75.2 0 0 1 150.4 75.2Z" fill="#b5532f"/>
+<path d="M0 150.4A75.2 75.2 0 0 1 150.4 150.4Z" fill="#b5532f"/>
+</g>
+</g>
+<g transform="translate(150 0)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#b5532f"/>
+<g transform="rotate(0 75.2 75.2)">
+<path d="M0 0H150.4A150.4 150.4 0 0 1 0 150.4Z" fill="#e39a5b"/>
+</g>
+</g>
+<g transform="translate(0 150)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#e39a5b"/>
+<g transform="rotate(90 75.2 75.2)">
+<path d="M0 0H150.4A150.4 150.4 0 0 1 0 150.4Z" fill="#5c2a22"/>
+</g>
+</g>
+<g transform="translate(150 150)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#5c2a22"/>
+<g transform="rotate(0 75.2 75.2)">
+<path d="M0 75.2A75.2 75.2 0 0 1 150.4 75.2Z" fill="#f3dfc8"/>
+<path d="M0 150.4A75.2 75.2 0 0 1 150.4 150.4Z" fill="#f3dfc8"/>
+</g>
+</g>
+<g transform="translate(0 300)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#f3dfc8"/>
+<g transform="rotate(0 75.2 75.2)">
+<path d="M34.592000000000006 0A34.592000000000006 34.592000000000006 0 0 1 0 34.592000000000006" fill="none" stroke="#e39a5b" stroke-width="15.04"/>
+<path d="M69.18400000000001 0A69.18400000000001 69.18400000000001 0 0 1 0 69.18400000000001" fill="none" stroke="#e39a5b" stroke-width="15.04"/>
+<path d="M103.776 0A103.776 103.776 0 0 1 0 103.776" fill="none" stroke="#e39a5b" stroke-width="15.04"/>
+<path d="M138.36800000000002 0A138.36800000000002 138.36800000000002 0 0 1 0 138.36800000000002" fill="none" stroke="#e39a5b" stroke-width="15.04"/>
+</g>
+</g>
+<g transform="translate(150 300)">
+<rect x="0" y="0" width="150.4" height="150.4" fill="#b5532f"/>
+<g transform="rotate(0 75.2 75.2)">
+<circle cx="75.2" cy="75.2" r="74.45" fill="#5c2a22"/>
+</g>
+</g>
+</g>
+<rect width="300" height="400" filter="url(#grain)" opacity="0.07"/>
+</svg>
