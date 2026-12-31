@@ -220,8 +220,10 @@ extension ItemText {
         self = changed(to: text)
     }
 
-    /// Whether there is nothing to see.
-    public var isBlank: Bool { paragraphs.allSatisfy { $0.characters.allSatisfy(\.properties.isWhitespace) } }
+    /// Whether there is nothing to see. The entry of a list can be only its marker.
+    public var isBlank: Bool {
+        paragraphs.allSatisfy { $0.marker == nil && $0.characters.allSatisfy(\.properties.isWhitespace) }
+    }
 
     /// The same text with other words, and without lines. Every line break begins a paragraph. Those that stay the same keep
     /// everything, and the others the look that they begin with.

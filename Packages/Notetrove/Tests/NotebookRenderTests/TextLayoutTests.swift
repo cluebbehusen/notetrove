@@ -75,6 +75,13 @@ import Testing
         #expect(new.label?.lines.map(\.marker) == [nil, "☐"])
         // Headings are larger, but not larger than the format allows.
         #expect(PageItem(.object(new.fields))?.shape?.label?.lines.first?.size == 10_000)
+        // Also if there is nothing else.
+        let only = old.labeled(
+            old.label?.changed(to: "").withLines([
+                .init(paragraph: 0, range: 0..<0, x: 0, baseline: 9, width: 0, marker: "☐")
+            ])
+        )
+        #expect(only.label?.isBlank == false && only.labeled(only.label).label?.lines.map(\.marker) == ["☐"])
     }
 
     /// Something that was pasted can have characters without any width.
