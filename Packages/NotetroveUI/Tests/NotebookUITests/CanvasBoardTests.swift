@@ -49,6 +49,12 @@ import UIKit
         #expect(abs(second.midX - 1200) < 1 && abs(second.midY - 1200) < 1 && second.width == first.width)
     }
 
+    @Test func aWideCanvasIsShownCompletely() async throws {
+        let pages = try await setting.canvas(width: 50_000)
+        let shown = visible(in: pages)
+        #expect(shown.minX < 1000 && shown.maxX > 51_000 && abs(shown.midY - 1200) < 100)
+    }
+
     /// One screen beyond everything is far enough.
     @Test(arguments: [0.05, 1, 4]) func nobodyGetsLost(zoom: CGFloat) async throws {
         let pages = try await setting.canvas()

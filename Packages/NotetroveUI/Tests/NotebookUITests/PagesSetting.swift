@@ -36,14 +36,14 @@ final class PagesSetting {
         return open(session)
     }
 
-    /// A canvas after a page of paper, with a box from 1000 to 1400 on it. It is open, or between the pages.
-    func canvas(isOpen: Bool = true) async throws -> PagesController {
+    /// A canvas after a page of paper, with a circle from 1000 to 1400 on it. It is open, or between the pages.
+    func canvas(isOpen: Bool = true, width: Double = 400) async throws -> PagesController {
         let session = try await session()
         let first = try #require(session.pageList.pages.first)
         let canvas = try #require(session.addCanvas(after: first))
         let box = PageShape(
             kind: .ellipse,
-            frame: PageRect(x: 1000, y: 1000, width: 400, height: 400),
+            frame: PageRect(x: 1000, y: 1000, width: width, height: 400),
             stroke: LineStyle(color: .black, width: 2)
         )
         let loaded = try #require(session.pages[canvas]?.loaded)

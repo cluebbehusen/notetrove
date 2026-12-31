@@ -103,6 +103,8 @@ final class CanvasBoard {
         let scale = zoomForEverything
         // The bars cover more at the top than at the bottom.
         let middle = CGPoint(x: extent.midX, y: extent.midY - (inset.top - inset.bottom) / 2 / scale)
+        // The scroll view would keep the zoom above it otherwise.
+        scrollView.minimumZoomScale = min(scale, Self.leastZoom)
         let show = { [self] in
             scrollView.zoomScale = scale
             updateLimits()
