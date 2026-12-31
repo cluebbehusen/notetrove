@@ -46,7 +46,8 @@ public struct PageConnector: Hashable, Sendable {
             self.label = label.moved(by: PageTransform(a: 1, b: 0, c: 0, d: 1, e: distance.x, f: distance.y))
         }
     }
-    public private(set) var label: ItemText? {
+    /// Its lines have to be where the text is drawn.
+    public var label: ItemText? {
         didSet { fields.change("text", to: label.map { .object($0.fields) }) }
     }
     public var isLocked: Bool {

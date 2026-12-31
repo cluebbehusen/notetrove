@@ -131,6 +131,8 @@ extension PageGestures: UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // Someone moves the cursor, or writes into the text.
+        guard !pages.selection.labels.contains(touch) else { return false }
         if gestureRecognizer === open {
             return pages.canvasPreview(at: touch.location(in: pages.content)) != nil
         }

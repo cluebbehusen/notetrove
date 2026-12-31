@@ -48,7 +48,7 @@ struct PencilPalette: View {
             } symbol: {
                 Image(systemName: "arrow.uturn.backward")
             }
-            .disabled(!session.canUndo)
+            .disabled(!session.canUndo && !session.isTyping)
         }
         .font(.system(size: 19))
         .accessibilityElement(children: .contain)

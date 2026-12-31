@@ -97,6 +97,10 @@ extension PageRect {
         )
     }
 
+    public func contains(_ point: PagePoint) -> Bool {
+        x <= point.x && point.x <= x + width && y <= point.y && point.y <= y + height
+    }
+
     public func intersects(_ other: PageRect) -> Bool {
         x <= other.x + other.width && other.x <= x + width && y <= other.y + other.height && other.y <= y + height
     }

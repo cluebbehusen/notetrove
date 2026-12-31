@@ -98,6 +98,13 @@ public struct PagePicture: Sendable {
 
     /// Makes a bitmap for a part of a page, and lets `draw` fill it in the coordinates of the page.
     @InkRendering static func image(of rect: CGRect, scale: CGFloat, draw: (CGContext) -> Void) -> CGImage? {
+        guard let context = context(for: rect, scale: scale) else { return nil }
+        draw(context)
+        return context.makeImage()
+    }
+
+    /// An empty bitmap for a part of a page, in the coordinates of the page.
+    static func context(for rect: CGRect, scale: CGFloat) -> CGContext? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
             let context = CGContext(
                 data: nil,
@@ -112,8 +119,7 @@ public struct PagePicture: Sendable {
         context.translateBy(x: 0, y: CGFloat(context.height))
         context.scaleBy(x: scale, y: -scale)
         context.translateBy(x: -rect.minX, y: -rect.minY)
-        draw(context)
-        return context.makeImage()
+        return context
     }
 
     /// Draws into a context whose origin is the top left corner of the page.

@@ -97,6 +97,12 @@ class PageView: UIView, AXCustomContentProvider {
         overrideUserInterfaceStyle = isDark ? .dark : .light
     }
 
+    /// How many pixels of the screen a point of the page has.
+    var pixelScale: CGFloat {
+        let size = convert(CGRect(x: 0, y: 0, width: 1, height: 1), to: nil).width
+        return max(size, placeScale) * traitCollection.displayScale
+    }
+
     /// Leads from the coordinates of the page to those of the content.
     var placeInContent: CGAffineTransform {
         CGAffineTransform(

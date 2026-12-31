@@ -61,7 +61,11 @@ final class ShapeSizer {
             let box = PageRect(x: goal.x, y: goal.y, width: 0, height: 0)
             goal = goal + guides.distance(for: box, on: drag.page, besides: drag.all, along: axes.compactMap(\.self))
         }
-        let new = drag.original.resized(moving: drag.handle, to: goal)
+        // A text that no longer fits keeps the shape from getting smaller.
+        let side: ResizeHandle = drag.handle.position.y == 0 ? .top : .bottom
+        let size = drag.original.resized(moving: drag.handle, to: goal)
+        guard size.canHold(drag.original.label) else { return }
+        let new = size.labeled(drag.original.label, moving: side)
         shape = new
         preview.show([.shape(new)] + followers(of: new, on: drag.page), on: drag.page, isSheer: true)
     }

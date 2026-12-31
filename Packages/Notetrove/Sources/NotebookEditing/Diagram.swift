@@ -218,6 +218,15 @@ extension PageItem {
         }
     }
 
+    /// Whether it can have a text. An open line has no inside for it, and isn't a connector.
+    public var canHaveText: Bool {
+        switch self {
+        case .shape(let shape): if case .polyline = shape.kind { false } else { true }
+        case .connector: true
+        case .group, .ink, .other: false
+        }
+    }
+
     /// With other lines. In a group, all shapes and connectors change, and the ink stays as it is.
     public func lined(_ change: (inout LineStyle) -> Void) -> PageItem {
         switch self {

@@ -39,6 +39,8 @@ A group is one item with others in it. Strokes that lie inside of a shape stay i
 
 While something moves, `Guides` finds places at which it lines up with other shapes or has equal gaps, and `GuideLines` shows them. The outlines are compared, however thick their lines are. `Arranging` contains everything else that changes the places, the order, and the locks of items.
 
+Shapes and connectors can have a text. Its lines are stored with their places, because other software has other fonts. `labeled` breaks a text into lines, and makes a shape taller if there isn't enough room in it (`TextLayout`). On a connector, the text is beside the line (`TextPlace`). While someone types, `LabelEditor` shows a text view where the text will be, and the page gets the text in one step at the end. Paragraphs that someone doesn't change keep what other software has given them, such as lists and bold words.
+
 A selection can move to another page. Both pages change in one step or not at all, and the page that gets the strokes and shapes is written first. If the app is stopped in between, they are on both pages.
 
 ## Canvases

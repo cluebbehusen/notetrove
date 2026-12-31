@@ -14,7 +14,7 @@ extension PageConnector {
             case .curve: .curve(from: start, through: bends, to: end)
             case .orthogonal: .polygon(rightAngles(from: start, to: end), isClosed: false)
             }
-        return new
+        return new.placingLabel(as: self)
     }
 
     private func rightAngles(from start: RouteEnd, to end: RouteEnd) -> [PagePoint] {

@@ -22,6 +22,7 @@ extension PagesController: UIScrollViewDelegate {
         canvas.place()
         board?.move()
         hover.hide()
+        selection.labels.place()
         selection.updateAppearance()
     }
 

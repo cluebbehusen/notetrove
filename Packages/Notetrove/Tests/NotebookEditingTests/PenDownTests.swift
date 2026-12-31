@@ -39,6 +39,20 @@ import Testing
         #expect(two.pages[page]?.loaded?.layers.flatMap(\.strokes).count == 1)
     }
 
+    /// Someone types in a shape of the page.
+    @Test(.timeLimit(.minutes(1))) func aPageIsNotReplacedWhileSomeoneTypes() async throws {
+        let one = try await setting.session("one")
+        let two = try await setting.session("two")
+        try one.write(try stroke(1))
+        await one.exchange()
+        two.isTyping = true
+        await two.exchange()
+        #expect(try two.ids().isEmpty)
+        two.isTyping = false
+        while try two.ids().isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(try two.ids() == [1])
+    }
+
     @Test(.timeLimit(.minutes(1))) func undoCanWaitForThePen() async throws {
         let session = try await setting.session()
         session.isPenDown = true

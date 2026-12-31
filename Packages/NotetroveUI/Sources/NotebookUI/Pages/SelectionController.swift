@@ -45,6 +45,7 @@ final class SelectionController {
         }
     }
 
+    private static let longestDoubleTap = Duration.milliseconds(400)
     /// How far the pen can move, in points of the screen, and still have tapped.
     static let longestTap: CGFloat = 8
     private static let handleReach: CGFloat = 20
@@ -55,6 +56,8 @@ final class SelectionController {
     private(set) lazy var mover = SelectionMover(pages)
     private lazy var sizer = ShapeSizer(pages)
     private lazy var connectorSizer = ConnectorSizer(pages)
+    private(set) lazy var labels = LabelEditor(pages)
+    private var lastTap: (time: ContinuousClock.Instant, point: CGPoint)?
 
     init(_ pages: PagesController) {
         self.pages = pages
@@ -82,17 +85,43 @@ final class SelectionController {
         return place.page.item(at: point, radius: radius).map { (place.view, .item($0)) }
     }
 
-    /// Selects what is under a point. Between the parts of a selection, it stays as it is.
+    /// Selects what is under a point. Between the parts of a selection, it stays as it is. A second tap begins to type.
     func tap(at point: CGPoint, includingStrokes: Bool = true) {
+        endTyping()
+        let now = ContinuousClock.now
+        let isSecond = lastTap.map { last in
+            now - last.time < Self.longestDoubleTap
+                && hypot(point.x - last.point.x, point.y - last.point.y) * pages.scrollView.zoomScale < 2
+                    * Self.handleReach
+        }
+        lastTap = (now, point)
         if let (page, target) = target(at: point, includingStrokes: includingStrokes) {
+            if isSecond == true, case .item(let item) = target, item.id == selection?.item?.id, item.canHaveText {
+                return type()
+            }
             select(target.selection, on: page)
         } else if !contains(point) {
             deselect()
         }
     }
 
+    /// Someone does something else with the shape now, and needs it with its text.
+    private func endTyping() {
+        guard labels.isTyping else { return }
+        labels.finish()
+        refresh()
+    }
+
+    /// Lets someone type in the shape or on the connector that is selected.
+    func type() {
+        guard let selection, let item = selection.item, item.canHaveText else { return }
+        labels.begin(item, on: selection.page)
+        showFrame()
+    }
+
     /// Selects these strokes and shapes as far as they are still on the page.
     func select(_ new: PageSelection, besides others: PageSelection = PageSelection(), on page: PageView) {
+        labels.finish()
         guard let loaded = pages.session.pages[page.page]?.loaded else { return deselect() }
         let chosen = loaded.existing(new)
         guard let bounds = loaded.bounds(of: chosen) else { return deselect() }
@@ -134,6 +163,7 @@ final class SelectionController {
     }
 
     func deselect() {
+        labels.finish()
         guard selection != nil else { return }
         cancel()
         selection = nil
@@ -183,6 +213,7 @@ final class SelectionController {
 
     /// Returns `false` if there is nothing to hold at this point.
     func hold(at point: CGPoint) -> Bool {
+        endTyping()
         guard let selection else { return false }
         if let handle = handle(at: point), let shape = selection.shape {
             sizer.begin(shape, with: selection.all, by: handle, on: selection.page, at: point)
@@ -241,7 +272,7 @@ final class SelectionController {
 
     /// Follows changes of the page that come from somewhere else, such as undo.
     func refresh() {
-        guard let selection else { return }
+        guard let selection, !labels.isTyping else { return }
         let loaded = pages.session.pages[selection.page.page]?.loaded
         if isHeld {
             // Someone can undo with the keyboard while the pen still holds the selection.
@@ -261,14 +292,14 @@ final class SelectionController {
         var place: CGRect?
         if let selection {
             let zoom = pages.scrollView.zoomScale
-            if let shape = sizer.shape ?? selection.shape {
+            if let shape = sizer.shape ?? labels.item?.shape ?? selection.shape {
                 frame.show(shape, on: selection.page, zoom: zoom, movedBy: mover.distance)
             } else if let connector = connectorSizer.connector ?? selection.item?.connector {
                 frame.show(connector, on: selection.page, zoom: zoom, movedBy: mover.distance)
             } else {
                 frame.show(around: selection.bounds, on: selection.page, movedBy: mover.distance)
             }
-            if !isHeld, !isScrolling {
+            if !isHeld, !isScrolling, !labels.isTyping {
                 place = selection.page.convert(selection.bounds, to: pages.view)
             }
         } else {
