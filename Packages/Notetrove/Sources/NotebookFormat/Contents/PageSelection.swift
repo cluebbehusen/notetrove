@@ -10,13 +10,17 @@ public struct PageSelection: Hashable, Sendable {
 
     public var isEmpty: Bool { strokes.isEmpty && items.isEmpty }
 
+    public func union(_ other: PageSelection) -> PageSelection {
+        PageSelection(strokes: strokes.union(other.strokes), items: items.union(other.items))
+    }
+
     public func subtracting(_ other: PageSelection) -> PageSelection {
         PageSelection(strokes: strokes.subtracting(other.strokes), items: items.subtracting(other.items))
     }
 }
 
 extension PageContents {
-    /// Only these strokes and items. Groups are left out.
+    /// Only these strokes and items.
     public func keeping(_ selection: PageSelection) -> PageContents {
         filtered(strokes: { selection.strokes.contains($0.id) }, items: { selection.items.contains($0) })
     }

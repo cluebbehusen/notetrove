@@ -12,6 +12,7 @@ final class TouchWatcher: UIGestureRecognizer {
     /// Where something has touched the pages last, in the view of the recognizer.
     private(set) var lastPosition: CGPoint?
     private var down: Set<UITouch> = []
+    var count: Int { down.count }
 
     init() {
         super.init(target: nil, action: nil)

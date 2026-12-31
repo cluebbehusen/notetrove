@@ -25,7 +25,7 @@ public struct ItemChange: Hashable, Sendable {
     }
 
     public static func adding(_ items: [PageItem], to page: LoadedPage) -> ItemChange {
-        adding(items.compactMap(\.fields), to: page)
+        adding(items.compactMap(\.json), to: page)
     }
 
     /// Adds items on top of the other shapes. They lie directly below the ink, because a fill would cover writing.

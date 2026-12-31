@@ -13,6 +13,8 @@ public struct PagePicture: Sendable {
     private let background: Background
     /// What is on the paper, from bottom to top.
     private let parts: [Part]
+    /// Around everything but the ink that isn't in a group.
+    private let boxes: [ItemID: CGRect]
 
     private enum Part {
         /// The number of an ink layer.
@@ -32,6 +34,10 @@ public struct PagePicture: Sendable {
         let frame = Self.frame(of: contents.background, on: size).map(Part.frame)
         parts = [frame].compactMap(\.self) + Self.parts(of: contents.items, layers: &layers)
         ink = InkPicture(contents, reusing: old?.ink)
+        boxes = contents.items.reduce(into: [:]) { boxes, item in
+            if case .ink = item { return }
+            boxes[item.id] = item.bounds.map { CGRect($0) }
+        }
     }
 
     /// The place of a PDF or an image behind the page, which this version of the app can't draw either.
@@ -55,16 +61,9 @@ public struct PagePicture: Sendable {
         }
     }
 
-    /// Where some strokes, shapes, and connectors can be seen, or `nil` if none of them is here.
+    /// Where some strokes, shapes, connectors, and groups can be seen, or `nil` if none of them is here.
     public func bounds(of selection: PageSelection) -> CGRect? {
-        let boxes = parts.compactMap { part -> CGRect? in
-            switch part {
-            case .shape(let shape, let box): selection.items.contains(shape.id) ? box : nil
-            case .connector(let connector, let box): selection.items.contains(connector.id) ? box : nil
-            case .ink, .frame: nil
-            }
-        }
-        let all = boxes + [ink.bounds(of: selection.strokes)].compactMap(\.self)
+        let all = selection.items.compactMap { boxes[$0] } + [ink.bounds(of: selection.strokes)].compactMap(\.self)
         return all.dropFirst().reduce(all.first) { $0?.union($1) }
     }
 

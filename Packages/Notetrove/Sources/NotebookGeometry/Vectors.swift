@@ -101,6 +101,15 @@ extension PageRect {
         x <= other.x + other.width && other.x <= x + width && y <= other.y + other.height && other.y <= y + height
     }
 
+    /// `nil` if they have nothing in common.
+    public func intersection(_ other: PageRect) -> PageRect? {
+        let (left, top) = (max(x, other.x), max(y, other.y))
+        let right = min(x + width, other.x + other.width)
+        let bottom = min(y + height, other.y + other.height)
+        guard left <= right, top <= bottom else { return nil }
+        return PageRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
     public func union(_ other: PageRect) -> PageRect {
         let (left, top) = (min(x, other.x), min(y, other.y))
         let right = max(x + width, other.x + other.width)

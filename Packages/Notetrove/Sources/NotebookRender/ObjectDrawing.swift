@@ -15,7 +15,7 @@ extension PageShape {
 
     /// `nil` if nothing is filled.
     public func fillColor(isDark: Bool) -> CGColor? {
-        canBeFilled ? fill.map { (isDark ? $0.asDarkPaper : $0).cgColor } : nil
+        canBeFilled ? fill?.fillColor(isDark: isDark) : nil
     }
 
     func draw(isDark: Bool, in context: CGContext) {
@@ -76,9 +76,21 @@ extension CGContext {
     }
 }
 
+extension PageColor {
+    /// The color of an area that is filled with it.
+    public func fillColor(isDark: Bool) -> CGColor {
+        (isDark ? asDarkPaper : self).cgColor
+    }
+}
+
 extension LineStyle {
     public func color(isDark: Bool) -> CGColor {
         (isDark ? color.asDarkInk : color).cgColor
+    }
+
+    /// Of a dash and of the gap after it, or nothing for a solid line.
+    public var dashLengths: [CGFloat] {
+        dash.lengths.map { $0 * width }
     }
 
     /// A line with more dashes takes too long to draw, and nobody could tell them apart.
@@ -88,8 +100,8 @@ extension LineStyle {
     fileprivate func dashes(along path: PathData) -> [CGFloat] {
         let points = path.points
         let length = zip(points, points.dropFirst()).map { $0.distance(to: $1) }.reduce(0, +)
-        let dashes = dash.lengths.map { $0 * width }
-        return length < dashes.reduce(0, +) * Self.mostDashes ? dashes.map { CGFloat($0) } : []
+        let dashes = dashLengths
+        return length < dashes.reduce(0, +) * Self.mostDashes ? dashes : []
     }
 }
 

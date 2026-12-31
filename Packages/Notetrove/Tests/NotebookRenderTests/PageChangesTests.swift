@@ -30,7 +30,7 @@ import Testing
             background: Background(),
             items: [
                 ink(.numbered(1), 0, strokes),
-                .group(PageGroup(id: .numbered(2), items: [ink(.numbered(3), 0, grouped)])),
+                .group(PageGroup(id: .numbered(2), fields: [:], members: [], items: [ink(.numbered(3), 0, grouped)])),
                 .other(.numbered(4), frame: PageRect(x: 0, y: 0, width: frame, height: 20)),
             ],
             damage: []
@@ -44,10 +44,11 @@ import Testing
         #expect(new.changes(since: new) == PageSelection())
     }
 
-    @Test func otherChangesNeedTheWholePage() throws {
+    @Test func aGroupIsDrawnAsAWhole() throws {
         let old = contents([try stroke(1)], grouped: [try stroke(2)])
-        #expect(contents([try stroke(1)], grouped: []).changes(since: old) == nil)
-        #expect(contents([try stroke(1)], grouped: [try stroke(2, x: 50)]).changes(since: old) == nil)
+        let group = PageSelection(items: [.numbered(2)])
+        #expect(contents([try stroke(1)], grouped: []).changes(since: old) == group)
+        #expect(contents([try stroke(1)], grouped: [try stroke(2, x: 50)]).changes(since: old) == group)
         #expect(contents([try stroke(1)], grouped: [try stroke(2)], frame: 200).changes(since: old) == nil)
     }
 
@@ -90,5 +91,7 @@ import Testing
         #expect(picture.bounds(of: PageSelection(items: [.numbered(2)])) == CGRect(x: 50, y: 0, width: 20, height: 20))
         #expect(picture.bounds(of: PageSelection(items: [.numbered(1), .numbered(2)]))?.width == 70)
         #expect(picture.bounds(of: PageSelection(items: [.numbered(7)])) == nil)
+        let grouped = PagePicture(page(PageGroup.json(id: .numbered(4), members: [shape(1), shape(2, x: 50)]), ink))
+        #expect(grouped.bounds(of: PageSelection(items: [.numbered(4)]))?.width == 70)
     }
 }

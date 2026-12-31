@@ -17,12 +17,9 @@ final class SelectionMover {
         var isCancelled = false
     }
 
-    /// A large selection at a high zoom would need hundreds of megabytes otherwise.
-    private static let mostPixels: CGFloat = 16_000_000
-
     private unowned let pages: PagesController
-    /// The selection while it is being moved.
-    private let floating = CALayer()
+    private let floating: FloatingPicture
+    private let guides: GuideLines
     private let followers: ItemPreview
     private var drag: Drag?
     /// Where the pen is on the screen.
@@ -33,10 +30,8 @@ final class SelectionMover {
         self.pages = pages
         scroller = EdgeScroller(pages.scrollView)
         followers = ItemPreview(in: pages.content.layer)
-        floating.actions = ["position": NSNull(), "contents": NSNull(), "bounds": NSNull(), "hidden": NSNull()]
-        floating.isHidden = true
-        floating.zPosition = 9
-        pages.content.layer.addSublayer(floating)
+        floating = FloatingPicture(in: pages.content.layer)
+        guides = GuideLines(pages)
         scroller.onScroll = { [weak self] in self?.followPen() }
     }
 
@@ -47,20 +42,9 @@ final class SelectionMover {
         let new = Drag(selection: selection, start: point, page: selection.page)
         drag = new
         guard let loaded = pages.session.pages[selection.page.page]?.loaded else { return }
-        // What belongs to a shape can reach out of it, such as a line that comes back to the same shape.
-        let bounds = CGRect(loaded.bounds(of: selection.all) ?? PageRect(x: 0, y: 0, width: 0, height: 0))
-            .union(selection.bounds).insetBy(dx: -4, dy: -4)
-        let sharp = pages.scrollView.zoomScale * pages.traitCollection.displayScale
-        let scale = min(sharp, (Self.mostPixels / max(bounds.width * bounds.height, 1)).squareRoot())
-        let isDark = selection.page.isDark
-        Task {
-            let picture = PagePicture(loaded.contents.keeping(selection.all))
-            let image = await picture.objectsImage(of: bounds, scale: scale, isDark: isDark)
-            guard let image, let drag, drag.id == new.id else { return }
-            floating.contents = image
-            floating.frame = bounds.applying(selection.page.placeInContent)
-                .offsetBy(dx: drag.distance.x, dy: drag.distance.y)
-            floating.isHidden = false
+        let scale = pages.scrollView.zoomScale * pages.traitCollection.displayScale
+        floating.show(selection.all, of: loaded, on: selection.page, scale: scale) { [self] in
+            guard let drag, drag.id == new.id else { return }
             var hidden = selection.all
             hidden.items.formUnion(showFollowers(of: drag).map(\.id))
             selection.page.hide(hidden)
@@ -88,16 +72,33 @@ final class SelectionMover {
         let middle = CGPoint(x: bounds.midX + point.x - old.start.x, y: bounds.midY + point.y - old.start.y)
         let target = pages.editablePage(at: middle)?.view ?? old.page
         let page = target.frame
-        let distance = CGPoint(
+        var distance = CGPoint(
             x: min(max(middle.x, page.minX), page.maxX) - bounds.midX,
             y: min(max(middle.y, page.minY), page.maxY) - bounds.midY
         )
+        if let outline = old.selection.outline {
+            let snap = snap(of: outline, in: old.selection, on: target, movedBy: distance)
+            distance = CGPoint(x: distance.x + snap.x, y: distance.y + snap.y)
+        }
         drag?.page = target
-        floating.position.x += distance.x - old.distance.x
-        floating.position.y += distance.y - old.distance.y
         drag?.distance = distance
-        // The floating picture isn't there yet at the very beginning.
-        if !floating.isHidden, let drag { showFollowers(of: drag) }
+        floating.move(by: distance)
+        // The page still shows the connectors before the picture is there.
+        if floating.isShown, let drag { showFollowers(of: drag) }
+    }
+
+    /// How much further something has to move to line up with other shapes.
+    private func snap(
+        of outline: PageRect,
+        in selection: SelectionController.Selection,
+        on page: PageView,
+        movedBy distance: CGPoint
+    ) -> CGPoint {
+        let place = place(of: selection, on: page, movedBy: distance)
+        let corner = place.applied(to: PagePoint(x: outline.x, y: outline.y))
+        let box = PageRect(x: corner.x, y: corner.y, width: outline.width * place.a, height: outline.height * place.d)
+        let snap = guides.distance(for: box, on: page, besides: selection.all)
+        return CGPoint(x: snap.x * page.placeScale, y: snap.y * page.placeScale)
     }
 
     /// Connectors to what is being moved keep up with it.
@@ -111,9 +112,9 @@ final class SelectionMover {
             x: isStaying ? 0 : drag.distance.x / page.placeScale,
             y: isStaying ? 0 : drag.distance.y / page.placeScale
         )
-        let shapes = loaded.editableShapes.filter { drag.selection.all.items.contains($0.id) }
-        let connectors = loaded.followers(of: shapes.map { $0.moved(by: distance) }, besides: drag.selection.all)
-            .map(PageItem.connector)
+        let nested = loaded.nestedIDs(of: drag.selection.all)
+        let moved = loaded.editableItems.filter { drag.selection.all.items.contains($0.id) }
+        let connectors = loaded.followers(of: moved.map { $0.moved(by: distance, with: nested) })
         followers.show(connectors, on: page)
         return connectors
     }
@@ -130,6 +131,8 @@ final class SelectionMover {
         var result = (page: selection.page, chosen: selection.chosen, all: selection.all)
         guard let drag else { return result }
         self.drag = nil
+        floating.stop()
+        guides.hide()
         penPosition = nil
         scroller.stop()
         let place = place(of: selection, on: drag.page, movedBy: drag.distance)
@@ -149,8 +152,7 @@ final class SelectionMover {
     private func showAfterMoving(on page: PageView) {
         page.hide(PageSelection()) { [self] in
             guard drag == nil else { return }
-            floating.isHidden = true
-            floating.contents = nil
+            floating.hide()
             followers.hide()
         }
     }

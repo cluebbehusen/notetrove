@@ -22,7 +22,7 @@ extension PageShape {
     /// the line comes from. A line that is completely inside has nothing to do with the shape.
     public func attachment(near point: PagePoint, from other: PagePoint, reach: Double) -> AttachmentPoint? {
         let trace = ItemTrace(self)
-        let nearest = trace.nearestPoint(to: point)
+        let nearest = outline.map(turn.applied).sides.nearestPoint(to: point)
         let distance = nearest.distance(to: point)
         guard distance <= reach else {
             return trace.contains(point) && !trace.contains(other) ? middles.nearest(to: other) : nil
@@ -90,5 +90,13 @@ extension FloatingPointSign {
 extension [AttachmentPoint] {
     fileprivate func nearest(to point: PagePoint) -> AttachmentPoint {
         dropFirst().reduce(self[0]) { $1.point.distance(to: point) < $0.point.distance(to: point) ? $1 : $0 }
+    }
+}
+
+extension [Segment] {
+    fileprivate func nearestPoint(to point: PagePoint) -> PagePoint {
+        map { $0.nearestPoint(to: point) }.reduce(self[0].start) {
+            $1.distance(to: point) < $0.distance(to: point) ? $1 : $0
+        }
     }
 }

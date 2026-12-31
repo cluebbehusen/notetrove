@@ -164,11 +164,16 @@ struct EditorView: View {
             GeometryReader { geometry in
                 let origin = geometry.frame(in: .global).origin
                 let place = selection.offsetBy(dx: -origin.x, dy: -origin.y)
-                let bar = SelectionBar(isDark: isDark, connector: editor.selectedConnector) {
-                    editor.selectionActions?($0)
+                let bar = SelectionBar(isDark: isDark, style: editor.selectionStyle) { editor.selectionActions?($0) }
+                // In a very narrow window, the buttons scroll.
+                ViewThatFits(in: .horizontal) {
+                    bar.fixedSize()
+                    ScrollView(.horizontal) { bar.fixedSize() }
+                        .scrollIndicators(.hidden)
+                        .clipShape(.capsule)
                 }
-                bar.fixedSize()
-                    .position(bar.position(for: place, in: geometry.size, tools: app.settings.railEdge))
+                .frame(maxWidth: geometry.size.width - 16, maxHeight: SelectionBar.height)
+                .position(bar.position(for: place, in: geometry.size, tools: app.settings.railEdge))
             }
             .transition(.opacity)
         }

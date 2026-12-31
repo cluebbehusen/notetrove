@@ -133,7 +133,7 @@ import UIKit
         try connect()
         try setting.drag((250, 131), in: pages)
         #expect(pages.selection.selection?.item?.id == (try connector.id))
-        #expect(pages.editor.selectedConnector == (try connector))
+        #expect(pages.editor.selectionStyle?.connector == (try connector))
         try setting.drag((348, 130), (250, 300), in: pages)
         #expect(try connector.to == .free(PagePoint(x: 250, y: 300)))
         // Back to the lower side of the same box.
@@ -182,22 +182,22 @@ import UIKit
 
     @Test func theBarChangesTheWayAndTheHeads() async throws {
         try connect()
-        #expect(pages.editor.selectedConnector == nil)
+        #expect(pages.editor.selectionStyle?.connector == nil)
         try setting.drag((250, 131), in: pages)
-        pages.selection.perform(.toggleHead(atStart: false))
+        pages.selection.perform(.look(.toggleHead(atStart: false)))
         #expect(try connector.end == .arrow)
-        pages.selection.perform(.toggleHead(atStart: true))
-        pages.selection.perform(.toggleHead(atStart: false))
+        pages.selection.perform(.look(.toggleHead(atStart: true)))
+        pages.selection.perform(.look(.toggleHead(atStart: false)))
         #expect(try connector.start == .arrow && connector.end == .none)
-        pages.selection.perform(.route(.orthogonal))
+        pages.selection.perform(.look(.route(.orthogonal)))
         #expect(try connector.route == .orthogonal)
-        #expect(pages.editor.selectedConnector == (try connector))
+        #expect(pages.editor.selectionStyle?.connector == (try connector))
         // With right angles it goes around when a box is moved.
         pages.selection.deselect()
         try setting.drag((350, 110), in: pages)
         try setting.drag((400, 130), (400, 330), in: pages)
         #expect(try connector.path.text == "M150 130L250 130L250 330L350 330")
-        #expect(pages.editor.selectedConnector == nil)
+        #expect(pages.editor.selectionStyle?.connector == nil)
     }
 
     @Test func aDeletedBoxLeavesItsConnector() throws {

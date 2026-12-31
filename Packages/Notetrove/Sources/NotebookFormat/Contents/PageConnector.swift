@@ -49,7 +49,10 @@ public struct PageConnector: Hashable, Sendable {
     public private(set) var label: ItemText? {
         didSet { fields.change("text", to: label.map { .object($0.fields) }) }
     }
-    public var isLocked: Bool { fields["locked"] == .bool(true) }
+    public var isLocked: Bool {
+        get { fields["locked"] == .bool(true) }
+        set { fields.change("locked", to: newValue ? .bool(true) : nil) }
+    }
 
     /// A straight line. Its path is right as long as both ends are free.
     public init(id: ItemID = ItemID(), from: PagePoint, to: PagePoint, stroke: LineStyle, end: Head = .none) {

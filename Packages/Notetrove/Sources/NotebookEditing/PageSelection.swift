@@ -4,26 +4,27 @@ import NotebookGeometry
 extension LoadedPage {
     /// What a tap selects: the topmost shape or connector whose line is there, or else the smallest shape around the point.
     public func item(at point: PagePoint, radius: Double) -> PageItem? {
-        let items = editableItems
-        if let touched = items.last(where: { $0.trace?.isTouched(from: point, to: point, radius: radius) == true }) {
-            return touched
+        let items = selectableItems.map { (item: $0, trace: ItemTrace($0)) }
+        if let touched = items.last(where: { $0.trace.isTouched(from: point, to: point, radius: radius) }) {
+            return touched.item
         }
-        return items.compactMap(\.shape).filter { ItemTrace($0).contains(point) }
-            .min { $0.frame.area < $1.frame.area }.map(PageItem.shape)
+        return items.filter { $0.trace.contains(point) }.map(\.item)
+            .min { ($0.bounds?.area ?? 0) < ($1.bounds?.area ?? 0) }
     }
 
     /// What is left of a selection after the page has changed.
     public func existing(_ selection: PageSelection) -> PageSelection {
         PageSelection(
             strokes: selection.strokes.intersection(editableLayers.flatMap(\.strokes).map(\.id)),
-            items: selection.items.intersection(editableItems.map(\.id))
+            items: selection.items.intersection(selectableItems.map(\.id))
         )
     }
 
     /// Also what lies completely inside of the selected shapes, as if it was drawn on them, and connectors between them.
     public func includingContents(of selection: PageSelection) -> PageSelection {
         let items = editableItems
-        let holders = items.compactMap(\.shape).filter { selection.items.contains($0.id) }.map(ItemTrace.init)
+        let holders = items.filter { selection.items.contains($0.id) }.flatMap(\.nested).compactMap(\.shape)
+            .map(ItemTrace.init)
         guard !holders.isEmpty else { return selection }
         let strokes = editableLayers.flatMap(\.strokes).filter { stroke in
             guard !selection.strokes.contains(stroke.id) else { return false }
@@ -36,15 +37,15 @@ extension LoadedPage {
             strokes: selection.strokes.union(strokes.map(\.id)),
             items: selection.items.union(items.filter { isInside($0, holders) }.map(\.id))
         )
-        all.items.formUnion(
-            items.compactMap(\.connector).filter { connects($0, all.items, holders) }.map(\.id)
-        )
+        let nested = nestedIDs(of: all)
+        all.items.formUnion(items.compactMap(\.connector).filter { connects($0, nested, holders) }.map(\.id))
         return all
     }
 
     private func isInside(_ item: PageItem, _ holders: [ItemTrace]) -> Bool {
         // What a connector is attached to decides about it, and not where it runs.
-        guard item.connector?.items.isEmpty != false, let trace = item.trace else { return false }
+        guard item.connector?.items.isEmpty != false else { return false }
+        let trace = ItemTrace(item)
         return holders.contains { $0.contains(trace) }
     }
 
@@ -58,26 +59,29 @@ extension LoadedPage {
 
     /// The box around everything in a selection.
     public func bounds(of selection: PageSelection) -> PageRect? {
-        let boxes = boxes(of: selection)
-        return boxes.dropFirst().reduce(boxes.first) { $0?.union($1) }
+        boxes(of: selection).union
     }
 
     /// The boxes around everything in a selection, one by one.
     public func boxes(of selection: PageSelection) -> [PageRect] {
         let strokes = editableLayers.flatMap(\.strokes).filter { selection.strokes.contains($0.id) }
-        let items = editableItems.filter { selection.items.contains($0.id) }
-        return strokes.compactMap { StrokeTrace($0).bounds } + items.compactMap(\.shape).map(\.drawnBounds)
-            + items.compactMap(\.connector).map(\.bounds)
+        let items = selectableItems.filter { selection.items.contains($0.id) }
+        return strokes.compactMap { StrokeTrace($0).bounds } + items.compactMap(\.bounds)
     }
 
-    /// The boxes around everything that can be seen of a selection. The one around a connector can be mostly empty.
+    /// The boxes around everything that can be seen of a selection. Those around a connector, a group, or its ink can be
+    /// mostly empty.
     public func visibleBoxes(of selection: PageSelection) -> [PageRect] {
-        let connectors = editableItems.compactMap(\.connector).filter { selection.items.contains($0.id) }
-        let rest = PageSelection(
-            strokes: selection.strokes,
-            items: selection.items.subtracting(connectors.map(\.id))
-        )
-        return boxes(of: rest) + connectors.flatMap(\.sideBoxes)
+        let parts = selectableItems.filter { selection.items.contains($0.id) }.flatMap(\.nested)
+        return boxes(of: PageSelection(strokes: selection.strokes))
+            + parts.flatMap { part -> [PageRect] in
+                switch part {
+                case .connector(let connector): connector.sideBoxes
+                case .shape(let shape): [shape.drawnBounds]
+                case .ink(let layer): layer.strokes.compactMap { StrokeTrace($0).bounds }
+                case .group, .other: []
+                }
+            }
     }
 
     /// Puts others in the place of the selected strokes and items, or nothing where the list is empty. Connectors follow.
@@ -100,16 +104,17 @@ extension LoadedPage {
         let new = connecting(selected.reduce(into: [:]) { $0[$1.id] = items($1) }).filter { $0.value != old[$0.key] }
         // Items come last, because layers of ink are found by their place among them.
         return ink.map(ContentChange.ink)
-            + [ItemChange.replacing(new.mapValues { $0.compactMap(\.fields) }, on: self)].compactMap(\.self)
+            + [ItemChange.replacing(new.mapValues { $0.compactMap(\.json) }, on: self)].compactMap(\.self)
             .map(ContentChange.items)
     }
 
     /// Moves a selection on its page.
     public func moving(_ selection: PageSelection, by place: PageTransform) -> [ContentChange] {
-        changes(
+        let others = nestedIDs(of: selection)
+        return changes(
             of: selection,
             strokes: { [$0.moved(by: place)] },
-            items: { [$0.moved(by: place, with: selection.items)] }
+            items: { [$0.moved(by: place, with: others)] }
         )
     }
 }

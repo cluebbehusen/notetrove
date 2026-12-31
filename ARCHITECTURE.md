@@ -7,7 +7,7 @@ This describes how the app works today. The files themselves are described in [F
 | Module | Contents | Runs on |
 |---|---|---|
 | `NotebookFormat` | Pages, page lists, reading and writing files, clocks, and merging | iPad, Mac, Linux |
-| `NotebookGeometry` | Outlines of shapes and connectors, recognizing drawn shapes, and what a pen touches or a lasso encloses | iPad, Mac, Linux |
+| `NotebookGeometry` | Outlines of shapes and connectors, recognizing drawn shapes, what a pen touches or a lasso encloses, and lining things up | iPad, Mac, Linux |
 | `NotebookStore` | Libraries, private copies, saving, and the exchange with a shared folder | iPad, Mac |
 | `NotebookRender` | Conversion to and from PencilKit, and pages as images | iPad, Mac |
 | `NotebookEditing` | An open notebook: changes, undo, and when to save | iPad, Mac |
@@ -34,6 +34,10 @@ When the pen rests at the end of a stroke, `SketchController` asks `ShapeSketch`
 `SelectionController` knows what is selected. The pen reaches it through the lasso, and a finger through `PageGestures`. What lies completely inside of a selected shape moves with it. This is decided when the shape is selected, and nothing about it is stored.
 
 A line or an arrow becomes a connector. Its ends attach to shapes that they are near (`AttachmentPoint`), and its finished line is stored, so that other software doesn't have to find a way. Every change of shapes goes through `LoadedPage.changes`, which also draws the attached connectors anew (`Diagram`, `ConnectorRoute`). While something is dragged, `ItemPreview` shows the connectors that follow. A connector outlives its shapes with a free end, and a line that still fits isn't touched, because other software may have drawn it in its own way.
+
+A group is one item with others in it. Strokes that lie inside of a shape stay in their ink layer when it is grouped, because they belong to the shape anyway and can be erased there. Only strokes outside of all shapes go into an ink layer in the group. Connectors follow across the borders of groups.
+
+While something moves, `Guides` finds places at which it lines up with other shapes or has equal gaps, and `GuideLines` shows them. The outlines are compared, however thick their lines are. `Arranging` contains everything else that changes the places, the order, and the locks of items.
 
 A selection can move to another page. Both pages change in one step or not at all, and the page that gets the strokes and shapes is written first. If the app is stopped in between, they are on both pages.
 

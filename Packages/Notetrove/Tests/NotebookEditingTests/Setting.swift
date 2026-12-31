@@ -101,7 +101,7 @@ extension NotebookSession {
     @discardableResult
     func add(_ items: [PageItem], to page: PageID) -> Bool {
         guard let loaded = pages[page]?.loaded else { return false }
-        return perform(.contents([page: [.items(.adding(items.compactMap(\.fields), to: loaded))]]))
+        return perform(.contents([page: [.items(.adding(items.compactMap(\.json), to: loaded))]]))
     }
 
     func shapes(on page: PageID) -> [PageShape] {

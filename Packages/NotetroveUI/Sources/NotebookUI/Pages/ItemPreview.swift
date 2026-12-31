@@ -12,8 +12,9 @@ final class ItemPreview {
         self.parent = parent
     }
 
-    func show(_ items: [PageItem], on page: PageView) {
-        let marks = items.flatMap { Mark.marks(of: $0, isDark: page.isDark) }
+    /// Writing can be seen through a sheer fill. It would come back only when the pen is lifted otherwise.
+    func show(_ items: [PageItem], on page: PageView, isSheer: Bool = false) {
+        let marks = items.flatMap { Mark.marks(of: $0, isDark: page.isDark, isSheer: isSheer) }
         while layers.count < marks.count {
             layers.append(addLayer())
         }
@@ -53,14 +54,15 @@ private struct Mark {
     var width: CGFloat = 0
     var dashes: [CGFloat] = []
 
-    static func marks(of item: PageItem, isDark: Bool) -> [Mark] {
+    static func marks(of item: PageItem, isDark: Bool, isSheer: Bool) -> [Mark] {
         switch item {
         case .shape(let shape):
+            let fill = shape.fillColor(isDark: isDark)
             return [
                 Mark(
                     path: shape.path,
                     stroke: shape.stroke?.color(isDark: isDark),
-                    fill: shape.fillColor(isDark: isDark),
+                    fill: isSheer ? fill.flatMap { $0.copy(alpha: $0.alpha / 2) } : fill,
                     width: shape.stroke?.width ?? 0,
                     dashes: shape.dashes
                 )
@@ -73,7 +75,17 @@ private struct Mark {
                 + outline.heads.map { head in
                     Mark(path: .make(head.path), stroke: color, fill: head.isFilled ? color : nil, width: width)
                 }
-        case .ink, .group, .other: return []
+        case .group(let group): return group.items.flatMap { marks(of: $0, isDark: isDark, isSheer: isSheer) }
+        case .ink(let layer):
+            // Only in a group that a line leads to. Its real look comes back when the pen is lifted.
+            return layer.strokes.map { stroke in
+                let points = stroke.points.map { stroke.transform.applied(to: PagePoint(x: $0.x, y: $0.y)) }
+                let path = CGMutablePath()
+                path.addLines(between: points.map { CGPoint($0) })
+                let style = LineStyle(color: stroke.color, width: stroke.points.map(\.width).max() ?? 0)
+                return Mark(path: path, stroke: style.color(isDark: isDark), width: style.width)
+            }
+        case .other: return []
         }
     }
 }

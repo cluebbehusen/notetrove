@@ -5,16 +5,6 @@ import NotebookRender
 import NotebookStore
 import UIKit
 
-/// What someone can do with a selection.
-enum SelectionAction {
-    case delete
-    case duplicate
-    case recolor(UInt32)
-    case route(PageConnector.Route)
-    /// Adds a head to an end of a connector, or removes it.
-    case toggleHead(atStart: Bool)
-}
-
 /// Knows which strokes and shapes are selected, and changes them.
 final class SelectionController {
     struct Selection {
@@ -31,6 +21,12 @@ final class SelectionController {
         /// A shape or a connector that is selected alone. Only this one can be held at some places to change it.
         let item: PageItem?
         var shape: PageShape? { item?.shape }
+        /// The outlines of selected shapes, which can line up with others. `nil` for writing and lines.
+        let outline: PageRect?
+        /// A locked item can only be unlocked.
+        let isLocked: Bool
+        /// What the bar above the selection needs to know.
+        let style: SelectionStyle
         /// The state of the page for which the rest is right.
         let revision: Int
         let clock: VersionVector
@@ -53,7 +49,7 @@ final class SelectionController {
     static let longestTap: CGFloat = 8
     private static let handleReach: CGFloat = 20
 
-    private unowned let pages: PagesController
+    unowned let pages: PagesController
     private let frame: SelectionFrame
     private(set) var selection: Selection?
     private(set) lazy var mover = SelectionMover(pages)
@@ -100,24 +96,41 @@ final class SelectionController {
         guard let loaded = pages.session.pages[page.page]?.loaded else { return deselect() }
         let chosen = loaded.existing(new)
         guard let bounds = loaded.bounds(of: chosen) else { return deselect() }
-        let isAlone = chosen.strokes.isEmpty && chosen.items.count == 1
+        let all = loaded.includingContents(of: chosen).subtracting(others)
+        let items = loaded.selectableItems.filter { chosen.items.contains($0.id) }
+        let isLocked = items.contains(where: \.isLocked)
         selection = Selection(
             page: page,
             chosen: chosen,
-            all: loaded.includingContents(of: chosen).subtracting(others),
+            all: all,
             others: others,
             bounds: CGRect(bounds),
-            item: isAlone ? loaded.editableItems.first { chosen.items.contains($0.id) } : nil,
+            item: chosen.strokes.isEmpty && items.count == 1 && !isLocked ? items.first : nil,
+            outline: loaded.units(of: chosen).compactMap(\.outlineBounds).union,
+            isLocked: isLocked,
+            style: SelectionStyle(
+                items: items,
+                isAlone: chosen.strokes.isEmpty && items.count == 1,
+                isLocked: isLocked,
+                units: loaded.units(of: chosen).count,
+                canGroup: loaded.canGroup(all)
+            ),
             revision: loaded.revision,
             clock: loaded.page.clock
         )
         showFrame()
     }
 
-    /// Selects these strokes and shapes, and nothing else belongs to them but what is in `all`.
-    private func select(_ new: PageSelection, onlyWith all: PageSelection, on page: PageView) {
+    /// Selects these strokes and shapes, and nothing else belongs to them but what is in `all`. What hasn't belonged to
+    /// them before still doesn't, because an undo can bring them back there.
+    func select(
+        _ new: PageSelection,
+        onlyWith all: PageSelection,
+        besides others: PageSelection = PageSelection(),
+        on page: PageView
+    ) {
         let inside = pages.session.pages[page.page]?.loaded?.includingContents(of: new)
-        select(new, besides: inside?.subtracting(all) ?? PageSelection(), on: page)
+        select(new, besides: others.union(inside?.subtracting(all) ?? PageSelection()), on: page)
     }
 
     func deselect() {
@@ -128,7 +141,7 @@ final class SelectionController {
     }
 
     func contains(_ point: CGPoint) -> Bool {
-        guard let selection else { return false }
+        guard let selection, !selection.isLocked else { return false }
         let point = selection.page.convert(point, from: pages.content)
         guard case .connector(let connector)? = selection.item else {
             return selection.bounds.insetBy(dx: -8, dy: -8).contains(point)
@@ -172,7 +185,7 @@ final class SelectionController {
     func hold(at point: CGPoint) -> Bool {
         guard let selection else { return false }
         if let handle = handle(at: point), let shape = selection.shape {
-            sizer.begin(shape, by: handle, on: selection.page, at: point)
+            sizer.begin(shape, with: selection.all, by: handle, on: selection.page, at: point)
         } else if let isStart = isStart(at: point), let connector = selection.item?.connector {
             connectorSizer.begin(connector, atStart: isStart, on: selection.page)
         } else if contains(point) {
@@ -264,94 +277,8 @@ final class SelectionController {
         if pages.editor.selection != place {
             pages.editor.selection = place
         }
-        let connector = selection?.item?.connector
-        if pages.editor.selectedConnector != connector {
-            pages.editor.selectedConnector = connector
+        if pages.editor.selectionStyle != selection?.style {
+            pages.editor.selectionStyle = selection?.style
         }
-    }
-}
-
-// MARK: - Actions
-
-extension SelectionController {
-    func perform(_ action: SelectionAction) {
-        guard let selection else { return }
-        let page = selection.page
-        switch action {
-        case .delete: change(selection.all, on: page, strokes: { _ in [] }, items: { _ in [] })
-        case .recolor(let color):
-            let color = PageColor(rgba: color)
-            change(selection.chosen, on: page, strokes: { [$0.colored(color)] }, items: { [$0.colored(color)] })
-        case .route(let route): changeConnector { $0.route = route }
-        case .toggleHead(let isStart):
-            changeConnector { connector in
-                if isStart {
-                    connector.start = connector.start == .none ? .arrow : .none
-                } else {
-                    connector.end = connector.end == .none ? .arrow : .none
-                }
-            }
-        case .duplicate:
-            var (copies, all) = (PageSelection(), PageSelection())
-            // At the edge of the page, the copy goes to the other side.
-            let distance = PageTransform.translation(
-                x: selection.bounds.midX + 14 < page.bounds.maxX ? 14 : -14,
-                y: selection.bounds.midY + 14 < page.bounds.maxY ? 14 : -14
-            )
-            change(
-                selection.all,
-                on: page,
-                strokes: { stroke in
-                    let copy = stroke.copy(as: .random()).moved(by: distance)
-                    all.strokes.insert(copy.id)
-                    if selection.chosen.strokes.contains(stroke.id) { copies.strokes.insert(copy.id) }
-                    return [stroke, copy]
-                },
-                items: { item in
-                    let copy = item.copy(as: ItemID()).moved(by: distance, with: selection.all.items)
-                    all.items.insert(copy.id)
-                    if selection.chosen.items.contains(item.id) { copies.items.insert(copy.id) }
-                    return [item, copy]
-                }
-            )
-            select(copies, onlyWith: all, on: page)
-        }
-        refresh()
-    }
-
-    private func changeConnector(_ change: (inout PageConnector) -> Void) {
-        guard let selection, var connector = selection.item?.connector else { return }
-        change(&connector)
-        self.change(selection.chosen, on: selection.page) { _ in [.connector(connector)] }
-    }
-
-    /// Puts others in the place of these strokes and items, in one step.
-    func change(
-        _ selection: PageSelection,
-        on page: PageView,
-        strokes: (Stroke) -> [Stroke] = { [$0] },
-        items: (PageItem) -> [PageItem]
-    ) {
-        guard let loaded = pages.session.pages[page.page]?.loaded else { return }
-        perform(loaded.changes(of: selection, strokes: strokes, items: items), on: page)
-    }
-
-    func move(_ selection: PageSelection, on page: PageView, by place: PageTransform) {
-        guard let loaded = pages.session.pages[page.page]?.loaded else { return }
-        perform(loaded.moving(selection, by: place), on: page)
-    }
-
-    private func perform(_ changes: [ContentChange], on page: PageView) {
-        guard !changes.isEmpty else { return }
-        pages.session.perform(.contents([page.page: changes]))
-        pages.show(page.page)
-    }
-}
-
-extension Stroke {
-    fileprivate func colored(_ color: PageColor) -> Stroke {
-        var stroke = self
-        stroke.color = color
-        return stroke
     }
 }

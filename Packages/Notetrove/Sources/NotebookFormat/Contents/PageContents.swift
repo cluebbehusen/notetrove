@@ -29,15 +29,9 @@ public enum PageItem: Hashable, Sendable {
     }
 }
 
-/// Items that belong together. They are drawn at the place of the group.
-public struct PageGroup: Hashable, Sendable {
-    public let id: ItemID
-    public let items: [PageItem]
-}
-
 /// Strokes from bottom to top.
 public struct InkLayer: Hashable, Sendable {
-    public let id: ItemID
+    public internal(set) var id: ItemID
     /// The position among the items of the page or group.
     public fileprivate(set) var index: Int
     /// Whether new highlighter strokes go here instead of notes.
@@ -45,7 +39,7 @@ public struct InkLayer: Hashable, Sendable {
     /// Whether the layer is multiplied with what lies beneath it.
     public let isMultiplied: Bool
     /// Whether editors must leave the layer as it is.
-    public let isLocked: Bool
+    public internal(set) var isLocked: Bool
     public internal(set) var strokes: [Stroke]
 }
 
@@ -89,13 +83,20 @@ extension PageContents {
             width: width,
             height: height,
             background: background,
-            items: items.enumerated().map { index, item in
-                guard case .ink(var layer) = item else { return item }
-                layer.index = index
-                return .ink(layer)
-            },
+            items: items.numbered,
             damage: damage
         )
+    }
+}
+
+extension [PageItem] {
+    /// Every layer of ink knows its place.
+    var numbered: [PageItem] {
+        enumerated().map { index, item in
+            guard case .ink(var layer) = item else { return item }
+            layer.index = index
+            return .ink(layer)
+        }
     }
 }
 
@@ -205,7 +206,7 @@ private struct ContentsReader {
             damage.append(DamageError(place: "group \(id)", field: "items"))
             return nil
         }
-        return .group(PageGroup(id: id, items: readItems(members, depth: depth + 1)))
+        return .group(PageGroup(id: id, fields: item, members: members, items: readItems(members, depth: depth + 1)))
     }
 }
 
