@@ -87,16 +87,16 @@ final class CoverStore {
                 aspectRatio: 612 / 792
             )
         }
-        let picture = PagePicture(page.contents)
-        let image = picture.image(
-            of: CGRect(origin: .zero, size: picture.size),
-            scale: pixelWidth / picture.size.width,
+        let part = PageLayout.Region(of: page.contents).rect
+        let image = PagePicture(page.contents).image(
+            of: part,
+            scale: pixelWidth / part.width,
             isDark: isDark && !preview.pageList.isAlwaysLight
         )
         return Cover(
             image: image,
             pageCount: preview.pageList.pages.count,
-            aspectRatio: picture.size.width / picture.size.height
+            aspectRatio: part.width / part.height
         )
     }
 }

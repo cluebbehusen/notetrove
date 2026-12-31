@@ -41,6 +41,14 @@ While something moves, `Guides` finds places at which it lines up with other sha
 
 A selection can move to another page. Both pages change in one step or not at all, and the page that gets the strokes and shapes is written first. If the app is stopped in between, they are on both pages.
 
+## Canvases
+
+A canvas is a page without a size, and its items can be anywhere. Between the other pages, it is a picture of everything on it (`CanvasPreviewView`), as wide as they are. A tap opens it on top of the pages in a second `PagesController`, which has only this page and no edges. Nothing is drawn below it in the meantime.
+
+An open canvas is too large for one picture, so `CanvasPageView` draws it in tiles of 512 pixels, and only near what can be seen (`TileGrid`). The tiles of the last zoom stay until the new ones are there. The dots are only shown and aren't in the file. `CanvasBoard` decides how far someone can zoom and move: one screen beyond everything on the canvas.
+
+PencilKit only takes strokes at positive coordinates and isn't precise at large ones. The `PKCanvasView` therefore gets coordinates that begin a little before what can be seen, on canvases and on pages.
+
 ## Where the libraries are
 
 There are two places for libraries: iCloud Drive, and the app's folder on this iPad (`LibraryFolder`). Every folder that is directly in one of them is a library, also if someone has made it in the Files app. A folder from anywhere else can be opened, too, and is a single library.

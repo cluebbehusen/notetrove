@@ -10,13 +10,13 @@ import UIKit
 ///
 /// A picture of the whole page lies at the bottom. A changed part gets a small picture on top, because drawing it takes a
 /// few milliseconds and the whole page many. At high zoom, a sharper picture covers what can be seen.
-final class PageView: UIView, AXCustomContentProvider {
+class PageView: UIView, AXCustomContentProvider {
     /// With more of these, drawing the page once is cheaper.
     private static let mostPatches = 24
 
     let page: PageID
-    private var loaded: LoadedPage?
-    private var picture: PagePicture?
+    private(set) var loaded: LoadedPage?
+    var picture: PagePicture?
     private let base = LayeredImage()
     private let detail = LayeredImage()
     private let message = PageMessageView()
@@ -74,16 +74,21 @@ final class PageView: UIView, AXCustomContentProvider {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        base.layer.frame = bounds
-        detail.layer.frame = bounds
+        for layer in [base.layer, detail.layer] {
+            layer.bounds = bounds
+            layer.frame = bounds
+        }
         message.frame = bounds
     }
 
     /// The view keeps the size of the page as its own coordinates.
     func place(_ place: PageLayout.Place) {
         placeScale = place.scale
-        let size = CGSize(width: place.frame.width / place.scale, height: place.frame.height / place.scale)
-        if bounds.size != size { bounds.size = size }
+        if bounds != place.region {
+            bounds = place.region
+            // A canvas shows more or less than before.
+            if loaded != nil { redraw() }
+        }
         transform = CGAffineTransform(scaleX: place.scale, y: place.scale)
         center = CGPoint(x: place.frame.midX, y: place.frame.midY)
     }
@@ -94,7 +99,14 @@ final class PageView: UIView, AXCustomContentProvider {
 
     /// Leads from the coordinates of the page to those of the content.
     var placeInContent: CGAffineTransform {
-        CGAffineTransform(a: placeScale, b: 0, c: 0, d: placeScale, tx: frame.minX, ty: frame.minY)
+        CGAffineTransform(
+            a: placeScale,
+            b: 0,
+            c: 0,
+            d: placeScale,
+            tx: frame.minX - bounds.minX * placeScale,
+            ty: frame.minY - bounds.minY * placeScale
+        )
     }
 
     // MARK: Contents
@@ -150,11 +162,16 @@ final class PageView: UIView, AXCustomContentProvider {
 
     // MARK: Drawing
 
-    private func redraw() {
+    func redraw() {
         draw(changed: nil, then: nil)
     }
 
-    private func draw(changed: PageSelection?, then: (() -> Void)?) {
+    /// What is shown somewhere else.
+    var shownElsewhere: PageSelection {
+        PageSelection(strokes: moved.strokes.union(canvasStrokes), items: moved.items)
+    }
+
+    func draw(changed: PageSelection?, then: (() -> Void)?) {
         guard let loaded else {
             then?()
             return
@@ -162,7 +179,8 @@ final class PageView: UIView, AXCustomContentProvider {
         let request = PageDrawing(
             contents: loaded.contents,
             changed: base.patches.count + pendingDrawings < Self.mostPatches ? changed : nil,
-            hidden: PageSelection(strokes: moved.strokes.union(canvasStrokes), items: moved.items),
+            hidden: shownElsewhere,
+            region: bounds,
             scale: baseScale,
             isDark: isDark
         )
@@ -178,7 +196,7 @@ final class PageView: UIView, AXCustomContentProvider {
         }
     }
 
-    private func enqueue(_ work: @escaping (PageView) async -> Void) {
+    func enqueue(_ work: @escaping (PageView) async -> Void) {
         let previous = drawing
         pendingDrawings += 1
         // The view stays until everything is drawn, even if it was scrolled away. The canvas waits for the end.
@@ -212,7 +230,7 @@ final class PageView: UIView, AXCustomContentProvider {
         if let patch = result.detailPatch { detail.add(patch) }
     }
 
-    private static func withoutAnimation(_ change: () -> Void) {
+    static func withoutAnimation(_ change: () -> Void) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         change()
@@ -237,6 +255,7 @@ final class PageView: UIView, AXCustomContentProvider {
                 contents: loaded.contents,
                 changed: nil,
                 hidden: PageSelection(),
+                region: view.bounds,
                 scale: new.scale,
                 isDark: view.isDark
             )

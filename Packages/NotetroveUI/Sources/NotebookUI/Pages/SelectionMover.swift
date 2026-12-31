@@ -55,7 +55,7 @@ final class SelectionMover {
         let position = pages.view.convert(point, from: pages.content)
         penPosition = position
         move(to: point)
-        scroller.hold(at: position.y)
+        scroller.hold(at: position)
     }
 
     /// The pages have moved under the pen.

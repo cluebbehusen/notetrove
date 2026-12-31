@@ -28,6 +28,30 @@ final class PagesSetting {
 
     /// A page of paper, and one in landscape below it, which is shown smaller.
     func pages() async throws -> PagesController {
+        let session = try await session()
+        let first = try #require(session.pageList.pages.first)
+        // The most common width decides about the size of the others.
+        session.addPage(after: first)
+        session.addPage(after: first, size: PaperSize.letter.turned, pattern: .blank)
+        return open(session)
+    }
+
+    /// A canvas after a page of paper, with a box from 1000 to 1400 on it. It is open, or between the pages.
+    func canvas(isOpen: Bool = true) async throws -> PagesController {
+        let session = try await session()
+        let first = try #require(session.pageList.pages.first)
+        let canvas = try #require(session.addCanvas(after: first))
+        let box = PageShape(
+            kind: .ellipse,
+            frame: PageRect(x: 1000, y: 1000, width: 400, height: 400),
+            stroke: LineStyle(color: .black, width: 2)
+        )
+        let loaded = try #require(session.pages[canvas]?.loaded)
+        #expect(session.perform(.contents([canvas: [.items(.adding([.shape(box)], to: loaded))]])))
+        return open(session, canvas: isOpen ? canvas : nil)
+    }
+
+    private func session() async throws -> NotebookSession {
         let root = folder.appending(path: "Library")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let library = Library(FolderLocation(root), privateCopies: folder.appending(path: "Private"))
@@ -36,18 +60,19 @@ final class PagesSetting {
             try await library.create(new, as: NotebookReference(title: "Notes")),
             in: library
         )
-        let first = try #require(session.pageList.pages.first)
-        await session.load(first)
-        // The most common width decides about the size of the others.
-        session.addPage(after: first)
-        session.addPage(after: first, size: PaperSize.letter.turned, pattern: .blank)
+        await session.load(try #require(session.pageList.pages.first))
+        return session
+    }
+
+    private func open(_ session: NotebookSession, canvas: PageID? = nil) -> PagesController {
         let pages = PagesController(
             session: session,
             tools: ToolModel(store),
             settings: AppSettings(store),
-            editor: EditorState()
+            editor: EditorState(),
+            canvas: canvas
         )
-        pages.view.frame = CGRect(x: 0, y: 0, width: 800, height: 2400)
+        pages.view.frame = CGRect(x: 0, y: 0, width: 800, height: canvas == nil ? 2400 : 1000)
         pages.view.layoutIfNeeded()
         pages.updateProperties()
         return pages

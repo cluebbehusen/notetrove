@@ -52,7 +52,8 @@ final class ShapeSizer {
         guard let drag, !drag.isCancelled else { return }
         let area = drag.page.bounds
         let pen = drag.page.convert(point, from: pages.content)
-        var goal = PagePoint(x: min(max(pen.x, 0), area.maxX), y: min(max(pen.y, 0), area.maxY)) + drag.offset
+        var goal =
+            PagePoint(x: min(max(pen.x, area.minX), area.maxX), y: min(max(pen.y, area.minY), area.maxY)) + drag.offset
         // The sides of a turned shape don't line up with anything.
         if drag.original.rotation == 0 {
             let position = drag.handle.position

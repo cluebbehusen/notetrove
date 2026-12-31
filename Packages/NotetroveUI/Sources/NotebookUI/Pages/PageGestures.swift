@@ -15,6 +15,8 @@ final class PageGestures: NSObject {
     /// Moves what is selected.
     private let finger = PenGesture(.takesDrags)
     private let tap = UITapGestureRecognizer()
+    /// Opens a canvas, whatever the tool.
+    private let open = UITapGestureRecognizer()
     /// The tool that the current movement began with. It can be changed on the way.
     private var usedTool: Tool?
     /// Whether a finger moves the selection.
@@ -35,7 +37,8 @@ final class PageGestures: NSObject {
         // One of two fingers can be on the selection while they zoom.
         finger.canBegin = { [weak self] in self?.pages.touches.isTwoFingerGesture == false }
         tap.addTarget(self, action: #selector(select))
-        for recognizer in [pen, sketch, finger, tap] {
+        open.addTarget(self, action: #selector(openCanvas))
+        for recognizer in [pen, sketch, finger, tap, open] {
             recognizer.delegate = self
             pages.scrollView.addGestureRecognizer(recognizer)
         }
@@ -107,6 +110,11 @@ final class PageGestures: NSObject {
         pages.selection.deselect()
     }
 
+    @objc private func openCanvas() {
+        guard let page = pages.canvasPreview(at: open.location(in: pages.content)) else { return }
+        pages.editor.requestedCanvas = page
+    }
+
     @objc private func select() {
         guard !pages.session.isPenDown else { return }
         pages.selection.tap(at: tap.location(in: pages.content), includingStrokes: false)
@@ -123,6 +131,9 @@ extension PageGestures: UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === open {
+            return pages.canvasPreview(at: touch.location(in: pages.content)) != nil
+        }
         guard gestureRecognizer === finger else { return true }
         return !pages.session.isPenDown && pages.selection.canBeHeld(at: touch.location(in: pages.content))
     }

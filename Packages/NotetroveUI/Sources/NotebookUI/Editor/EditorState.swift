@@ -21,6 +21,14 @@ final class EditorState {
 
     /// Opens the palette, or closes it.
     @ObservationIgnored var togglePalette: (() -> Void)?
+    /// A canvas that someone has tapped between the pages.
+    var requestedCanvas: PageID?
+    /// Whether the open canvas isn't there anymore.
+    var isCanvasGone = false
     @ObservationIgnored var showPage: ((PageID) -> Void)?
+    /// Scrolls to a page only if it can't be seen.
+    @ObservationIgnored var revealPage: ((PageID) -> Void)?
+    /// Zooms out until everything on a canvas can be seen.
+    @ObservationIgnored var showEverything: (() -> Void)?
     @ObservationIgnored var selectionActions: ((SelectionAction) -> Void)?
 }

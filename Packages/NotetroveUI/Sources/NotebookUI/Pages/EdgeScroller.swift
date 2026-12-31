@@ -1,8 +1,8 @@
 import UIKit
 
-/// Scrolls while someone holds something near the upper or lower edge of the screen.
+/// Scrolls while someone holds something near an edge of the screen.
 final class EdgeScroller {
-    /// How fast to scroll, in points of the screen per second. Negative values scroll up.
+    /// How fast to scroll, in points of the screen per second. Negative values scroll up or to the left.
     ///
     /// Something that is picked up near an edge stays there until it is moved toward the edge.
     static func speed(at position: CGFloat, from start: CGFloat, in visible: ClosedRange<CGFloat>) -> CGFloat {
@@ -23,8 +23,8 @@ final class EdgeScroller {
 
     private let scrollView: UIScrollView
     private var link: CADisplayLink?
-    private var speed: CGFloat = 0
-    private var start: CGFloat?
+    private var speed = CGPoint.zero
+    private var start: CGPoint?
     /// Runs after each step, because what is held has to follow.
     var onScroll: (() -> Void)?
 
@@ -32,20 +32,33 @@ final class EdgeScroller {
         self.scrollView = scrollView
     }
 
-    /// `position` is the height on the screen, in the coordinates of the view around the scroll view.
-    func hold(at position: CGFloat) {
-        let inset = scrollView.adjustedContentInset
-        let visible = (scrollView.frame.minY + inset.top)...(scrollView.frame.maxY - inset.bottom)
+    /// `position` is in the coordinates of the view around the scroll view.
+    func hold(at position: CGPoint) {
         let start = start ?? position
         self.start = start
-        speed = Self.speed(at: position, from: start, in: visible)
-        if speed != 0, link == nil {
+        speed = CGPoint(
+            x: Self.speed(at: position.x, from: start.x, in: visible.minX...visible.maxX),
+            y: Self.speed(at: position.y, from: start.y, in: visible.minY...visible.maxY)
+        )
+        if speed != .zero, link == nil {
             let link = CADisplayLink(target: self, selector: #selector(step))
             link.add(to: .main, forMode: .common)
             self.link = link
-        } else if speed == 0 {
+        } else if speed == .zero {
             pause()
         }
+    }
+
+    /// What nothing covers. On a canvas, the insets only say how far someone can go.
+    private var visible: CGRect {
+        let (inset, safe) = (scrollView.adjustedContentInset, scrollView.safeAreaInsets)
+        let covered = UIEdgeInsets(
+            top: max(inset.top, safe.top),
+            left: max(inset.left, safe.left),
+            bottom: max(inset.bottom, safe.bottom),
+            right: max(inset.right, safe.right)
+        )
+        return scrollView.frame.inset(by: covered)
     }
 
     func stop() {
@@ -61,12 +74,23 @@ final class EdgeScroller {
     @objc private func step(_ link: CADisplayLink) {
         // The notebook can be closed while the pen is down.
         guard scrollView.window != nil else { return stop() }
-        let inset = scrollView.adjustedContentInset
-        let last = max(scrollView.contentSize.height + inset.bottom - scrollView.bounds.height, -inset.top)
-        let way = speed * (link.targetTimestamp - link.timestamp)
-        let offset = min(max(scrollView.contentOffset.y + way, -inset.top), last)
-        guard offset != scrollView.contentOffset.y else { return }
-        scrollView.contentOffset.y = offset
+        let time = link.targetTimestamp - link.timestamp
+        let offset = offset(movedBy: CGPoint(x: speed.x * time, y: speed.y * time))
+        guard offset != scrollView.contentOffset else { return }
+        scrollView.contentOffset = offset
         onScroll?()
+    }
+
+    /// Not beyond the end of the pages.
+    func offset(movedBy way: CGPoint) -> CGPoint {
+        let (inset, size, bounds) = (scrollView.adjustedContentInset, scrollView.contentSize, scrollView.bounds)
+        func moved(_ start: CGFloat, by way: CGFloat, from first: CGFloat, to last: CGFloat) -> CGFloat {
+            // Pages that are narrower than the screen stay in its middle.
+            way == 0 || last <= first ? start : min(max(start + way, first), last)
+        }
+        return CGPoint(
+            x: moved(bounds.minX, by: way.x, from: -inset.left, to: size.width + inset.right - bounds.width),
+            y: moved(bounds.minY, by: way.y, from: -inset.top, to: size.height + inset.bottom - bounds.height)
+        )
     }
 }
