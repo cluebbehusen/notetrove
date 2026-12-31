@@ -135,7 +135,8 @@ extension PagesController {
         guard view.bounds.width > 0 else { return }
         let visible = layout.pages(in: visibleRect.insetBy(dx: 0, dy: -visibleRect.height / 2))
         let wanted = Set(order[visible]).union(heldPage.map { [$0] } ?? [])
-        for (id, view) in pageViews where !wanted.contains(id) {
+        // PencilKit reports a stroke a little after the pen is lifted, and its page has to be there then.
+        for (id, view) in pageViews where !wanted.contains(id) && !session.isPenDown {
             view.removeFromSuperview()
             pageViews[id] = nil
         }

@@ -62,4 +62,20 @@ import UIKit
             #expect(abs(point.x - 100) < 0.5 && abs(point.y - 150) < 0.5, "stroke \(number)")
         }
     }
+
+    /// Someone scrolls on before PencilKit has reported the stroke.
+    @Test func aLateStrokeIsKept() throws {
+        pages.view.frame.size.height = 400
+        pages.view.layoutIfNeeded()
+        pages.updateProperties()
+        let (start, end) = (try setting.place(100, 150, in: pages), try setting.place(300, 150, in: pages))
+        pages.session.isPenDown = true
+        pages.scrollView.contentOffset.y = pages.scrollView.contentSize.height - 400
+        pages.updateProperties()
+        report(from: start, to: end)
+        #expect(try setting.strokes(on: 0, in: pages).count == 1)
+        #expect(!pages.editor.hasLostStroke)
+        pages.updateProperties()
+        #expect(pages.pageViews[pages.session.pageList.pages[0]] == nil)
+    }
 }
