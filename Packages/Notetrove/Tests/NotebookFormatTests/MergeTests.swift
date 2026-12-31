@@ -261,6 +261,15 @@ private func mergedBothWays(_ a: Notebook, _ b: Notebook) throws -> (Notebook, n
         #expect(merged.mergeRules == 1)
     }
 
+    /// Which of the two stays is not important, as long as both devices agree.
+    @Test func twoDevicesAgreeOnACover() throws {
+        var (a, b) = (notebook(1, 2), notebook(1, 2))
+        a.editPageList(by: "a") { $0.cover = "kyoto-sakura" }
+        b.editPageList(by: "b") { $0.cover = "observatory-orion" }
+        let cover = try mergedBothWays(a, b).0.pageList.cover
+        #expect(["kyoto-sakura", "observatory-orion"].contains(cover))
+    }
+
     @Test func bookmarksOfDeletedPagesDisappear() throws {
         var a = notebook(1, 2)
         a.pageList.bookmarks = [1, 2].map { PageList.Bookmark(page: .numbered($0), title: "") }

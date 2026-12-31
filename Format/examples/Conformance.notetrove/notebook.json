@@ -6,6 +6,7 @@
  "writer":{"name":"notetrove reference tools","version":"0.1"},
  "clock":{"f08db22f":1},
  "defaults":{"size":[612,792],"pattern":{"type":"ruled","spacing":24,"origin":[0,96]}},
+ "cover":"observatory-orion",
  "pages":[
   "b24555e9-66e3-41d9-b214-39f8c89d1ce9"
  ],

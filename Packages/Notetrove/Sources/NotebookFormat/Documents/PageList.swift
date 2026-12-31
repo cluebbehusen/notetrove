@@ -125,6 +125,12 @@ public struct PageList: Hashable, Sendable {
         set { fields["paper"] = newValue ? .string("light") : nil }
     }
 
+    /// The name of the cover, `nil` for the first page. It can be one that this version of the app doesn't know.
+    public var cover: String? {
+        get { fields["cover"]?.string }
+        set { fields["cover"] = newValue.map(JSONValue.string) }
+    }
+
     /// Whether page files are compressed. People who keep notebooks in version control can turn it off.
     public var storesPagesCompressed: Bool {
         fields["pageFiles"]?.string != "plain"
