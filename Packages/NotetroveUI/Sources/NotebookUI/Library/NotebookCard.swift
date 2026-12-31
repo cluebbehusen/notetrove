@@ -43,30 +43,13 @@ struct NotebookCard: View {
         let isDark: Bool
     }
 
+    @ViewBuilder
     private var picture: some View {
-        ZStack {
-            Theme.paper
-            if case .ready(let cover) = cover, let image = cover.image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-            } else if problem != nil {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.title2)
-                    .foregroundStyle(Theme.margin)
-            }
+        if case .ready(let cover) = cover, let design = cover.design {
+            CoverView(design: design, title: entry.reference.title)
+        } else {
+            FirstPageView(state: cover)
         }
-        .aspectRatio(aspectRatio, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 5))
-        .overlay {
-            // On a dark desk a shadow doesn't separate a dark page.
-            RoundedRectangle(cornerRadius: 5)
-                .strokeBorder(.white.opacity(isDark ? 0.14 : 0), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(isDark ? 0 : 0.16), radius: 5, y: 2)
-    }
-
-    private var aspectRatio: CGFloat {
-        if case .ready(let cover) = cover { cover.aspectRatio } else { 612 / 792 }
     }
 
     private var details: String {
@@ -78,12 +61,48 @@ struct NotebookCard: View {
         }
     }
 
+    private var problem: String? { cover?.problem }
+}
+
+extension CoverStore.State {
     /// Something that can't be shown never looks like an empty page.
-    private var problem: String? {
-        switch cover {
+    var problem: String? {
+        switch self {
         case .ready(let cover): cover.problem
         case .unavailable(let reason): reason
-        case nil: nil
         }
+    }
+}
+
+/// The first page of a notebook, lying on the desk.
+struct FirstPageView: View {
+    /// `nil` until the notebook was read.
+    let state: CoverStore.State?
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            Theme.paper
+            if case .ready(let cover) = state, let image = cover.image {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+            } else if state?.problem != nil {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.title2)
+                    .foregroundStyle(Theme.margin)
+            }
+        }
+        .aspectRatio(aspectRatio, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 5))
+        .overlay {
+            // On a dark desk a shadow doesn't separate a dark page.
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.14 : 0), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.16), radius: 5, y: 2)
+    }
+
+    private var aspectRatio: CGFloat {
+        if case .ready(let cover) = state { cover.aspectRatio } else { 612 / 792 }
     }
 }

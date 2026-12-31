@@ -4,8 +4,10 @@ import NotebookFormat
 import NotebookRender
 import NotebookStore
 
-/// A notebook as the library shows it: its first page, and how many there are.
+/// A notebook as the library shows it: its cover or its first page, and how many pages there are.
 struct Cover {
+    /// `nil` if the first page is shown.
+    var design: CoverDesign?
     let image: CGImage?
     /// Why there is no image, `nil` if the notebook has no pages.
     var problem: String?
@@ -44,7 +46,7 @@ final class CoverStore {
         if let state = known[key] { return state }
         let state: State
         do {
-            let preview = try await library.preview(of: entry.reference)
+            let preview = try await library.preview(of: entry.reference) { CoverCatalog.design($0.cover) == nil }
             state = .ready(await Self.draw(preview, isDark: isDark))
         } catch {
             state = .unavailable(Wording.explanation(of: error))
@@ -56,8 +58,27 @@ final class CoverStore {
         return state
     }
 
+    /// The first page, also if the notebook has a cover.
+    func firstPage(of entry: LibraryModel.Entry, isDark: Bool) async -> State {
+        do {
+            var preview = try await library.preview(of: entry.reference)
+            preview.pageList.cover = nil
+            return .ready(await Self.draw(preview, isDark: isDark))
+        } catch {
+            return .unavailable(Wording.explanation(of: error))
+        }
+    }
+
     @InkRendering
     private static func draw(_ preview: NotebookPreview, isDark: Bool) -> Cover {
+        if let design = CoverCatalog.design(preview.pageList.cover) {
+            return Cover(
+                design: design,
+                image: nil,
+                pageCount: preview.pageList.pages.count,
+                aspectRatio: CoverView.aspectRatio
+            )
+        }
         guard case .ready(let page)? = preview.firstPage else {
             return Cover(
                 image: nil,

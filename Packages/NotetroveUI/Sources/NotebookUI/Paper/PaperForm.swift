@@ -112,22 +112,20 @@ private struct PatternButton: View {
     let size: PaperSize
     let isSelected: Bool
     let select: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var image: CGImage?
 
     var body: some View {
         Button(action: select) {
             VStack(spacing: 6) {
-                ZStack {
-                    Theme.paper
-                    if let image { Image(decorative: image, scale: 1).resizable() }
-                }
-                .frame(width: shape.width, height: shape.height)
-                .clipShape(.rect(cornerRadius: 6))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(isSelected ? Theme.accent : .gray.opacity(0.35), lineWidth: isSelected ? 3 : 1)
-                }
+                EmptyPageView(pattern: pattern, size: size)
+                    .frame(width: shape.width, height: shape.height)
+                    .clipShape(.rect(cornerRadius: 6))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(
+                                isSelected ? Theme.accent : .gray.opacity(0.35),
+                                lineWidth: isSelected ? 3 : 1
+                            )
+                    }
                 Text(name)
                     .font(.footnote.weight(isSelected ? .semibold : .regular))
             }
@@ -135,20 +133,12 @@ private struct PatternButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .task(id: Request(size: size, isDark: colorScheme == .dark)) {
-            image = await Self.draw(pattern, size, isDark: colorScheme == .dark)
-        }
     }
 
     /// The shape of the page, as large as the box allows.
     private var shape: CGSize {
         let scale = min(Self.box.width / size.width, Self.box.height / size.height)
         return CGSize(width: size.width * scale, height: size.height * scale)
-    }
-
-    private struct Request: Hashable {
-        let size: PaperSize
-        let isDark: Bool
     }
 
     private var name: LocalizedStringKey {
@@ -158,6 +148,31 @@ private struct PatternButton: View {
         case .grid: "Grid"
         case .dots: "Dots"
         }
+    }
+}
+
+/// A page before anything is written on it.
+struct EmptyPageView: View {
+    let pattern: PaperChoice.Pattern
+    let size: PaperSize
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack {
+            Theme.paper
+            if let image { Image(decorative: image, scale: 1).resizable() }
+        }
+        .aspectRatio(size.width / size.height, contentMode: .fit)
+        .task(id: Request(pattern: pattern, size: size, isDark: colorScheme == .dark)) {
+            image = await Self.draw(pattern, size, isDark: colorScheme == .dark)
+        }
+    }
+
+    private struct Request: Hashable {
+        let pattern: PaperChoice.Pattern
+        let size: PaperSize
+        let isDark: Bool
     }
 
     @InkRendering

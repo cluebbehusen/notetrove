@@ -1,4 +1,6 @@
 import Foundation
+import NotebookEditing
+import NotebookFormat
 import NotebookStore
 import Observation
 
@@ -208,6 +210,33 @@ final class LibraryModel {
         if FolderPath.isSame(folder, orInside: root) { try await addMissingLibrary(of: folder) }
         try await library.rename(reference, to: freeReference(named: reference.title, in: folder))
         await refreshAfterChange()
+    }
+
+    /// `nil` stands for the first page. Returns what has happened to pages that were changed on two devices.
+    func setCover(_ cover: String?, of reference: NotebookReference) async throws -> [MergeNote] {
+        let notebook = try await library.openNotebook(reference)
+        let session = await NotebookSession(notebook, in: library)
+        // Another device can have changed the cover since the notebook was open here.
+        await session.exchange()
+        if let error = session.exchangeError {
+            switch error {
+            case .sharedNotebookIsGone, .differentNotebook, .unreadablePageList:
+                await library.close(notebook)
+                throw error
+            case .file, .changesNotSent, .notWritable, .keepsChanging:
+                // It can be out of reach for a while. The cover waits in the private copy then, like writing does.
+                break
+            }
+        }
+        session.perform(.cover(cover))
+        guard await session.close() else {
+            await library.close(notebook)
+            throw session.saveError ?? CocoaError(.fileWriteUnknown)
+        }
+        // Without a new revision, the card would keep its picture.
+        revisions[reference, default: 0] += 1
+        await refreshAfterChange()
+        return session.notes
     }
 
     func delete(_ reference: NotebookReference) async throws {

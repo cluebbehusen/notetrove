@@ -1,3 +1,5 @@
+import NotebookStore
+
 /// Changing what is in the library. What doesn't work is reported in `failure`.
 extension AppModel {
     /// Returns the path of the new folder.
@@ -29,6 +31,17 @@ extension AppModel {
             try await $0.deleteFolder(path)
             return true
         } ?? false
+    }
+
+    /// `nil` stands for the first page.
+    func setCover(_ cover: String?, of reference: NotebookReference) async {
+        let notes = await change("The cover of “\(reference.title)” could not be changed.") {
+            try await $0.setCover(cover, of: reference)
+        }
+        // The editor would say so, but it only hears about what happens while the notebook is open.
+        if let notice = notes.flatMap(Wording.keptVersions) {
+            failure = Failure(title: notice, message: "Both versions were kept.")
+        }
     }
 
     /// Nothing can be opened meanwhile. A notebook that still exchanges its last changes would write to its old place, so

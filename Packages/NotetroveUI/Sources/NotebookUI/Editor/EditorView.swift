@@ -240,12 +240,7 @@ private struct EditorNotice: View {
             return "This notebook cannot be synced. " + Wording.explanation(of: error)
         default: break
         }
-        let copies = session.notes.count { if case .keptBoth = $0 { true } else { false } }
-        if copies > 0 {
-            return copies == 1
-                ? "A page was changed on two devices. Both versions were kept."
-                : "\(copies) pages were changed on two devices. Both versions were kept."
-        }
+        if let kept = Wording.keptVersions(session.notes) { return kept + " Both versions were kept." }
         let hasCombined = session.notes.contains { if case .combined = $0 { true } else { false } }
         return hasCombined ? "Writing from another device was added." : nil
     }

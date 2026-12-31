@@ -11,7 +11,7 @@ public struct OpenNotebook: Sendable {
 
 /// What the library shows of a notebook without opening it.
 public struct NotebookPreview: Sendable {
-    public let pageList: PageList
+    public var pageList: PageList
     /// `nil` if the notebook has no pages, or if the page isn't needed.
     public let firstPage: PageState?
 }
