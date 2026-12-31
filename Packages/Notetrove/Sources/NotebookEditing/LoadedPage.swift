@@ -50,7 +50,10 @@ public struct LoadedPage: Hashable, Sendable {
 
     /// Makes the change in both forms of the page.
     mutating func apply(_ change: InkChange) throws(OutdatedChangeError) {
-        guard isEditable, let layer = editableLayers.first(where: { $0.index == change.layer }) else {
+        guard isEditable, let layer = editableLayers.first(where: { $0.index == change.layer }),
+            // Nobody could read a stroke that was moved too far.
+            change.inserted.allSatisfy(\.element.transform.canBeStored)
+        else {
             throw OutdatedChangeError()
         }
         let strokes = try change.applied(to: layer.strokes)

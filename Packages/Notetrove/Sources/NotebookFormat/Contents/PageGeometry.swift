@@ -54,6 +54,9 @@ public struct PageTransform: Hashable, Sendable {
         self.init(a: numbers[0], b: numbers[1], c: numbers[2], d: numbers[3], e: numbers[4], f: numbers[5])
     }
 
+    /// Whether the numbers are in the range that a file can have.
+    public var canBeStored: Bool { [a, b, c, d, e, f].allSatisfy { $0.magnitude <= JSONValue.largestCoordinate } }
+
     /// Rounds the numbers that differ from `old`. The others stay as they are in the file.
     func json(replacing old: PageTransform) -> JSONValue {
         let pairs = zip([a, b, c, d, e, f], [old.a, old.b, old.c, old.d, old.e, old.f])

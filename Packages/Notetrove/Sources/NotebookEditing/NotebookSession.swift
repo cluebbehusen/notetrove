@@ -167,7 +167,10 @@ extension NotebookSession {
     /// Takes back the latest change, and returns the page it was on.
     @discardableResult
     public func undo() async -> PageID? {
+        let count = history.undoSteps.count
         await prepare(history.undoSteps.last)
+        // Someone can have written something while the page was read. It isn't what they want to take back.
+        guard history.undoSteps.count == count else { return nil }
         let page = history.undoSteps.last?.mainPage
         var history = history
         let isDone = history.undo(apply)
@@ -178,7 +181,9 @@ extension NotebookSession {
     /// Makes a change again that was taken back, and returns the page it was on.
     @discardableResult
     public func redo() async -> PageID? {
+        let count = history.redoSteps.count
         await prepare(history.redoSteps.last)
+        guard history.redoSteps.count == count else { return nil }
         let page = history.redoSteps.last?.mainPage
         var history = history
         let isDone = history.redo(apply)

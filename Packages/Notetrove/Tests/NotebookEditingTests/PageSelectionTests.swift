@@ -134,6 +134,17 @@ import Testing
         #expect(one == [.items(try #require(ItemChange.replacing([small.id: []], on: try page)))])
     }
 
+    /// Nobody could read a page with numbers that the format doesn't allow.
+    @Test func nothingGoesTooFarAway() throws {
+        let id = try #require(session.pageList.pages.first)
+        let before = try #require(session.pages[id]?.loaded)
+        let all = PageSelection(strokes: Set(before.layers.flatMap(\.strokes).map(\.id)))
+        #expect(!all.isEmpty)
+        let far = before.moving(all, by: .translation(x: 1_000_001, y: 0))
+        #expect(!session.perform(.contents([id: far])) && session.pages[id]?.loaded == before)
+        #expect(session.perform(.contents([id: before.moving(all, by: .translation(x: 999_000, y: 0))])))
+    }
+
     @Test func outdatedChangesAreRefused() throws {
         let page = try page
         let change = try #require(ItemChange.replacing([large.id: []], on: page))
