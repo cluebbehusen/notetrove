@@ -2,11 +2,11 @@ import Foundation
 public import NotebookFormat
 
 extension PagePoint {
-    static func + (left: PagePoint, right: PagePoint) -> PagePoint {
+    public static func + (left: PagePoint, right: PagePoint) -> PagePoint {
         PagePoint(x: left.x + right.x, y: left.y + right.y)
     }
 
-    static func - (left: PagePoint, right: PagePoint) -> PagePoint {
+    public static func - (left: PagePoint, right: PagePoint) -> PagePoint {
         PagePoint(x: left.x - right.x, y: left.y - right.y)
     }
 

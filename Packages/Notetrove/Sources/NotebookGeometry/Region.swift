@@ -2,8 +2,6 @@ public import NotebookFormat
 
 /// An area enclosed by straight lines.
 public struct Region: Sendable {
-    private static let stepsPerCurve = 12
-
     private let outlines: [[PagePoint]]
     private let usesEvenOddRule: Bool
     public let bounds: PageRect?
@@ -14,23 +12,12 @@ public struct Region: Sendable {
     }
 
     init(_ mask: StrokeMask) {
-        var outlines: [[PagePoint]] = []
-        var current: [PagePoint] = []
-        for element in mask.path.elements {
-            switch element {
-            case .move(let point):
-                outlines.append(current)
-                current = [point]
-            case .line(let point): current.append(point)
-            case .quadratic(let control, let end): current += Self.curve(current.suffix(1) + [control, end])
-            case .cubic(let first, let second, let end):
-                current += Self.curve(current.suffix(1) + [first, second, end])
-            case .close:
-                outlines.append(current)
-                current = Array(current.prefix(1))
-            }
-        }
-        self.init(outlines: outlines + [current], usesEvenOddRule: mask.usesEvenOddRule)
+        self.init(outlines: mask.path.flattened, usesEvenOddRule: mask.usesEvenOddRule)
+    }
+
+    /// The area inside a path.
+    public init(_ path: PathData) {
+        self.init(outlines: path.flattened, usesEvenOddRule: false)
     }
 
     private init(outlines: [[PagePoint]], usesEvenOddRule: Bool) {
@@ -56,6 +43,31 @@ public struct Region: Sendable {
             }
         }
         return windings
+    }
+}
+
+extension PathData {
+    private static let stepsPerCurve = 12
+
+    /// The parts of the path as points with straight lines between them. A closed part doesn't repeat its start.
+    var flattened: [[PagePoint]] {
+        var outlines: [[PagePoint]] = []
+        var current: [PagePoint] = []
+        for element in elements {
+            switch element {
+            case .move(let point):
+                outlines.append(current)
+                current = [point]
+            case .line(let point): current.append(point)
+            case .quadratic(let control, let end): current += Self.curve(current.suffix(1) + [control, end])
+            case .cubic(let first, let second, let end):
+                current += Self.curve(current.suffix(1) + [first, second, end])
+            case .close:
+                outlines.append(current)
+                current = Array(current.prefix(1))
+            }
+        }
+        return (outlines + [current]).filter { !$0.isEmpty }
     }
 
     /// Points on a Bézier curve, without its start.

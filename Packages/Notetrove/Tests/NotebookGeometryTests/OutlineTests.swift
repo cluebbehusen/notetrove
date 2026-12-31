@@ -1,5 +1,6 @@
 import NotebookFormat
 import NotebookGeometry
+import TestSupport
 import Testing
 
 private let frame = PageRect(x: 10, y: 20, width: 100, height: 40)

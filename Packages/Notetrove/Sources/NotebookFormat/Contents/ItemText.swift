@@ -31,25 +31,26 @@ public struct ItemText: Hashable, Sendable {
 
     /// A line as it is drawn.
     public struct Line: Hashable, Sendable {
+        fileprivate var fields: JSONObject
         /// The place of the paragraph in the text.
         public let paragraph: Int
         /// The code points of the paragraph.
         public let range: Range<Int>
-        public let x: Double
-        public let baseline: Double
-        public let width: Double
+        public fileprivate(set) var x: Double
+        public fileprivate(set) var baseline: Double
+        public fileprivate(set) var width: Double
         /// `nil` for the size of the text.
-        public let size: Double?
+        public fileprivate(set) var size: Double?
         /// For example a bullet, left of the line.
         public let marker: String?
     }
 
-    public let fields: JSONObject
-    public let size: Double
+    public private(set) var fields: JSONObject
+    public private(set) var size: Double
     public let font: Font
     public let color: PageColor
     public let paragraphs: [Paragraph]
-    public let lines: [Line]
+    public private(set) var lines: [Line]
 
     private static let sizes = 0.1...10_000
 
@@ -87,6 +88,18 @@ public struct ItemText: Hashable, Sendable {
             }
             return characters[position...].allSatisfy(\.properties.isWhitespace)
         }
+    }
+
+    /// The same text at another place. The transform moves and scales, and doesn't turn.
+    public func moved(by transform: PageTransform) -> ItemText {
+        var text = self
+        text.lines = lines.map { $0.moved(by: transform) }
+        text.fields["lines"] = JSONValue(text.lines.map { .object($0.fields) })
+        if transform.a != 1 {
+            text.size *= transform.a
+            text.fields["size"] = .rounded(text.size)
+        }
+        return text
     }
 
     /// The text without its layout, for people who can't see it.
@@ -132,6 +145,7 @@ extension ItemText.Line {
             (fields["marker"] == nil) == (fields["marker"]?.string == nil)
         else { return nil }
         self.init(
+            fields: fields,
             paragraph: paragraph,
             range: from..<to,
             x: position[0],
@@ -140,6 +154,23 @@ extension ItemText.Line {
             size: fields["size"]?.number,
             marker: fields["marker"]?.string
         )
+    }
+}
+
+extension ItemText.Line {
+    fileprivate func moved(by transform: PageTransform) -> Self {
+        var line = self
+        let place = transform.applied(to: PagePoint(x: x, y: baseline))
+        (line.x, line.baseline) = (place.x, place.y)
+        line.fields["x"] = .rounded(place.x)
+        line.fields["baseline"] = .rounded(place.y)
+        if transform.a != 1 {
+            line.width *= transform.a
+            line.size = size.map { $0 * transform.a }
+            line.fields["width"] = .rounded(line.width)
+            line.fields["size"] = line.size.map(JSONValue.rounded)
+        }
+        return line
     }
 }
 
