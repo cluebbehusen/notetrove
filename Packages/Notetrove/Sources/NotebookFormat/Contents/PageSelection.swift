@@ -16,7 +16,7 @@ public struct PageSelection: Hashable, Sendable {
 }
 
 extension PageContents {
-    /// Only these strokes and items. Groups are left out.
+    /// Only these strokes and items.
     public func keeping(_ selection: PageSelection) -> PageContents {
         filtered(strokes: { selection.strokes.contains($0.id) }, items: { selection.items.contains($0) })
     }

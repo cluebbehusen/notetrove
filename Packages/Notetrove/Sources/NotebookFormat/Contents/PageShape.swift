@@ -40,7 +40,10 @@ public struct PageShape: Hashable, Sendable {
         didSet { fields.change("text", to: label.map { .object($0.fields) }) }
     }
 
-    public var isLocked: Bool { fields["locked"] == .bool(true) }
+    public var isLocked: Bool {
+        get { fields["locked"] == .bool(true) }
+        set { fields.change("locked", to: newValue ? .bool(true) : nil) }
+    }
 
     public init(id: ItemID = ItemID(), kind: Kind, frame: PageRect, stroke: LineStyle?, fill: PageColor? = nil) {
         self.id = id
