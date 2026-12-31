@@ -15,3 +15,12 @@ extension PageID {
         return id
     }
 }
+
+extension ItemID {
+    public static func numbered(_ number: Int) -> ItemID {
+        guard let id = ItemID("eeeeeeee-0000-4000-8000-00000000000\(number)") else {
+            preconditionFailure("needs a single digit")
+        }
+        return id
+    }
+}

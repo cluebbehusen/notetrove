@@ -41,8 +41,8 @@ public struct InkPicture: Sendable {
         items.flatMap { item -> [InkLayer] in
             switch item {
             case .ink(let layer): [layer]
-            case .group(let members): inkLayers(in: members)
-            case .other: []
+            case .group(let group): inkLayers(in: group.items)
+            case .shape, .connector, .other: []
             }
         }
     }
@@ -62,21 +62,27 @@ public struct InkPicture: Sendable {
 
     /// Draws the part of the ink in `rect` into a context with page coordinates.
     @InkRendering func draw(_ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
-        for layer in layers {
-            let strokes = layer.marks.filter { $0.bounds.intersects(rect) }.map(\.stroke)
-            guard !strokes.isEmpty,
-                let image = PKDrawing(strokes: strokes).cgImage(from: rect, scale: scale, isDark: isDark)
-            else { continue }
-            context.saveGState()
-            if layer.isMultiplied {
-                context.setBlendMode(isDark ? .normal : .multiply)
-                context.setAlpha(isDark ? Self.darkHighlightOpacity : 1)
-            }
-            context.translateBy(x: 0, y: rect.minY + rect.maxY)
-            context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: rect)
-            context.restoreGState()
+        for index in layers.indices {
+            drawLayer(index, rect, scale: scale, isDark: isDark, in: context)
         }
+    }
+
+    /// The layers are counted from bottom to top, including those in groups.
+    @InkRendering func drawLayer(_ index: Int, _ rect: CGRect, scale: CGFloat, isDark: Bool, in context: CGContext) {
+        let layer = layers[index]
+        let strokes = layer.marks.filter { $0.bounds.intersects(rect) }.map(\.stroke)
+        guard !strokes.isEmpty,
+            let image = PKDrawing(strokes: strokes).cgImage(from: rect, scale: scale, isDark: isDark)
+        else { return }
+        context.saveGState()
+        if layer.isMultiplied {
+            context.setBlendMode(isDark ? .normal : .multiply)
+            context.setAlpha(isDark ? Self.darkHighlightOpacity : 1)
+        }
+        context.translateBy(x: 0, y: rect.minY + rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: rect)
+        context.restoreGState()
     }
 }
 

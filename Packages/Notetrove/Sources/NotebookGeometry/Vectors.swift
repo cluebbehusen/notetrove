@@ -61,6 +61,11 @@ extension PageRect {
     /// The smallest rectangle around some points, or `nil` if there are none.
     init?(around points: some Collection<PagePoint>, margin: Double = 0) {
         guard let first = points.first else { return nil }
+        self.init(around: first, points, margin: margin)
+    }
+
+    /// The smallest rectangle around a point and some others.
+    init(around first: PagePoint, _ points: some Collection<PagePoint>, margin: Double = 0) {
         var (left, top, right, bottom) = (first.x, first.y, first.x, first.y)
         for point in points {
             left = min(left, point.x)

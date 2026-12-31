@@ -1,3 +1,4 @@
+import Accessibility
 import NotebookEditing
 import NotebookFormat
 import NotebookRender
@@ -9,7 +10,7 @@ import UIKit
 ///
 /// A picture of the whole page lies at the bottom. A changed part gets a small picture on top, because drawing it takes a
 /// few milliseconds and the whole page many. At high zoom, a sharper picture covers what can be seen.
-final class PageView: UIView {
+final class PageView: UIView, AXCustomContentProvider {
     /// With more of these, drawing the page once is cheaper.
     private static let mostPatches = 24
 
@@ -28,6 +29,14 @@ final class PageView: UIView {
     private var movedStrokes: Set<StrokeID> = []
     /// Strokes that are still shown by the canvas. A highlight would look darker if it were here too.
     private var canvasStrokes: Set<StrokeID> = []
+
+    /// The text in shapes and on connectors.
+    private var labels: [String] = []
+    /// Read out on request.
+    var accessibilityCustomContent: [AXCustomContent]? {
+        get { labels.map { AXCustomContent(label: "Label", value: $0) } }
+        set { _ = newValue }
+    }
 
     /// How large one point of the page is in the content.
     private(set) var placeScale: CGFloat = 1
@@ -95,6 +104,7 @@ final class PageView: UIView {
             base.show(nil)
             showDetail(nil)
             accessibilityValue = nil
+            labels = []
             then?()
             return
         }
@@ -104,6 +114,7 @@ final class PageView: UIView {
             return
         }
         loaded = new
+        labels = new.contents.labels
         accessibilityValue = "\(new.layers.reduce(0) { $0 + $1.strokes.count }) strokes"
         draw(changed: old.flatMap { new.contents.changedStrokes(since: $0.contents) }, then: then)
     }

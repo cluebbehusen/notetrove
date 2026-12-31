@@ -7,7 +7,7 @@ This describes how the app works today. The files themselves are described in [F
 | Module | Contents | Runs on |
 |---|---|---|
 | `NotebookFormat` | Pages, page lists, reading and writing files, clocks, and merging | iPad, Mac, Linux |
-| `NotebookGeometry` | Touching strokes, and selecting them with a lasso | iPad, Mac, Linux |
+| `NotebookGeometry` | Outlines of shapes and connectors, touching strokes, and selecting them with a lasso | iPad, Mac, Linux |
 | `NotebookStore` | Libraries, private copies, saving, and the exchange with a shared folder | iPad, Mac |
 | `NotebookRender` | Conversion to and from PencilKit, and pages as images | iPad, Mac |
 | `NotebookEditing` | An open notebook: changes, undo, and when to save | iPad, Mac |

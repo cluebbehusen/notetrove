@@ -1,22 +1,35 @@
 public import CoreGraphics
 public import NotebookFormat
+import NotebookGeometry
 
-/// A page with its paper and finished ink.
+/// A page with its paper, finished ink, and objects.
 public struct PagePicture: Sendable {
-    private static let darkPaper = PageColor(rgba: 0x1D1D_1DFF)
     private static let mostMarks = 100_000.0
 
     public let size: CGSize
     public let ink: InkPicture
     private let background: Background
-    private let frames: [CGRect]
+    /// What is on the paper, from bottom to top.
+    private let parts: [Part]
+
+    private enum Part {
+        /// The number of an ink layer.
+        case ink(Int)
+        /// With the box around it, so that a small part of a full page is drawn quickly.
+        case shape(PageShape, CGRect)
+        case connector(PageConnector, CGRect)
+        /// The place of something that this version of the app can't draw.
+        case frame(CGRect)
+    }
 
     /// `old` is an earlier picture of the same page. What hasn't changed is taken from there. Strokes in `hidden` are
     /// left out, because they are shown elsewhere for the moment.
     public init(_ contents: PageContents, reusing old: PagePicture? = nil, hiding hidden: Set<StrokeID> = []) {
         size = CGSize(width: contents.width, height: contents.height)
         background = contents.background
-        frames = Self.frames(in: contents.items) + [Self.frame(of: contents.background, on: size)].compactMap(\.self)
+        var layers = 0
+        let frame = Self.frame(of: contents.background, on: size).map(Part.frame)
+        parts = [frame].compactMap(\.self) + Self.parts(of: contents.items, layers: &layers)
         ink = InkPicture(contents, reusing: old?.ink, hiding: hidden)
     }
 
@@ -27,13 +40,16 @@ public struct PagePicture: Sendable {
         return (asset.rect.map(CGRect.init) ?? CGRect(origin: .zero, size: size)).insetBy(dx: 6, dy: 6)
     }
 
-    /// The frames of items that this version of the app can't draw.
-    private static func frames(in items: [PageItem]) -> [CGRect] {
-        items.flatMap { item -> [CGRect] in
+    private static func parts(of items: [PageItem], layers: inout Int) -> [Part] {
+        items.flatMap { item -> [Part] in
             switch item {
-            case .other(let frame): frame.map { [CGRect($0)] } ?? []
-            case .group(let members): frames(in: members)
-            case .ink: []
+            case .ink:
+                layers += 1
+                return [.ink(layers - 1)]
+            case .shape(let shape): return [.shape(shape, CGRect(shape.drawnBounds))]
+            case .connector(let connector): return [.connector(connector, CGRect(connector.bounds))]
+            case .group(let group): return parts(of: group.items, layers: &layers)
+            case .other(_, let frame): return frame.map { [.frame(CGRect($0))] } ?? []
             }
         }
     }
@@ -72,21 +88,30 @@ public struct PagePicture: Sendable {
         context.saveGState()
         context.clip(to: visible)
         drawPaper(rect, isDark: isDark, in: context)
-        drawFrames(isDark: isDark, in: context)
-        ink.draw(rect, scale: scale, isDark: isDark, in: context)
+        for part in parts {
+            switch part {
+            case .ink(let layer): ink.drawLayer(layer, rect, scale: scale, isDark: isDark, in: context)
+            case .shape(let shape, let box) where box.insetBy(dx: -1, dy: -1).intersects(rect):
+                shape.draw(isDark: isDark, in: context)
+            case .connector(let connector, let box) where box.insetBy(dx: -1, dy: -1).intersects(rect):
+                connector.draw(isDark: isDark, in: context)
+            case .shape, .connector: break
+            case .frame(let frame): drawFrame(frame, isDark: isDark, in: context)
+            }
+        }
         context.restoreGState()
     }
 
     // MARK: Paper
 
     private func drawPaper(_ rect: CGRect, isDark: Bool, in context: CGContext) {
-        let color = isDark ? Self.dark(background.color) : background.color
+        let color = isDark ? background.color.asDarkPaper : background.color
         context.setFillColor(color.cgColor)
         context.fill(rect)
         drawPattern(rect, isDark: isDark, in: context)
         if let margin = background.pattern.margin {
             let color = background.pattern.marginColor
-            context.setFillColor((isDark ? Self.dark(color) : color).cgColor)
+            context.setFillColor((isDark ? color.asDarkPaper : color).cgColor)
             context.fill(CGRect(x: margin - 0.35, y: 0, width: 0.7, height: size.height))
         }
     }
@@ -106,7 +131,7 @@ public struct PagePicture: Sendable {
     private func drawPattern(_ rect: CGRect, isDark: Bool, in context: CGContext) {
         guard hasDrawablePattern else { return }
         let pattern = background.pattern
-        context.setFillColor((isDark ? Self.dark(pattern.color) : pattern.color).cgColor)
+        context.setFillColor((isDark ? pattern.color.asDarkPaper : pattern.color).cgColor)
         switch pattern.kind {
         case .blank: break
         case .ruled: fillRows(rect, in: context)
@@ -143,25 +168,29 @@ public struct PagePicture: Sendable {
         return (Int(first)...Int(last)).map { origin + Double($0) * pattern.spacing }
     }
 
-    private func drawFrames(isDark: Bool, in context: CGContext) {
+    private func drawFrame(_ frame: CGRect, isDark: Bool, in context: CGContext) {
+        context.saveGState()
         context.setStrokeColor(CGColor(gray: isDark ? 0.6 : 0.5, alpha: 1))
         context.setLineWidth(1)
         context.setLineDash(phase: 0, lengths: [4, 3])
-        for frame in frames {
-            context.stroke(frame)
-        }
+        context.stroke(frame)
+        context.restoreGState()
     }
+}
 
-    /// Paper turns dark, and lines on it get as much lighter than the paper as they were darker before.
-    private static func dark(_ color: PageColor) -> PageColor {
-        let parts = [24, 16, 8].map { Double(color.rgba >> $0 & 0xFF) / 255 }
-        let paper = [24, 16, 8].map { Double(darkPaper.rgba >> $0 & 0xFF) / 255 }
+extension PageColor {
+    private static let darkPaper = PageColor(rgba: 0x1D1D_1DFF)
+
+    /// Paper turns dark, and lines and areas on it get as much lighter than the paper as they were darker before.
+    var asDarkPaper: PageColor {
+        let parts = [24, 16, 8].map { Double(rgba >> $0 & 0xFF) / 255 }
+        let paper = [24, 16, 8].map { Double(Self.darkPaper.rgba >> $0 & 0xFF) / 255 }
         let lightness = parts.reduce(0, +) / 3
         let mixed = zip(parts, paper).map { part, paper in
             paper + (1 - lightness) * 0.8 + (part - lightness) * 0.4
         }
         return PageColor(
-            rgba: mixed.reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) } << 8 | color.rgba & 0xFF
+            rgba: mixed.reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) } << 8 | rgba & 0xFF
         )
     }
 }

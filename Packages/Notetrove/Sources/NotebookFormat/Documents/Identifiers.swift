@@ -71,6 +71,15 @@ public struct NotebookID: LongIdentifier {
     }
 }
 
+/// An item among the items of its page, such as a layer of ink or a shape.
+public struct ItemID: LongIdentifier {
+    public let uuid: UUID
+
+    public init(uuid: UUID = UUID()) {
+        self.uuid = uuid
+    }
+}
+
 public struct PageID: LongIdentifier {
     public let uuid: UUID
 

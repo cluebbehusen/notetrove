@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import NotebookFormat
@@ -10,16 +11,26 @@ import Testing
     }
 
     private func contents(_ strokes: [Stroke], grouped: [Stroke] = [], frame: Double = 100) -> PageContents {
-        func ink(_ index: Int, _ strokes: [Stroke]) -> PageItem {
-            .ink(InkLayer(index: index, isForHighlights: false, isMultiplied: false, isLocked: false, strokes: strokes))
+        func ink(_ id: ItemID, _ index: Int, _ strokes: [Stroke]) -> PageItem {
+            .ink(
+                InkLayer(
+                    id: id,
+                    index: index,
+                    isForHighlights: false,
+                    isMultiplied: false,
+                    isLocked: false,
+                    strokes: strokes
+                )
+            )
         }
         return PageContents(
             width: 600,
             height: 800,
             background: Background(),
             items: [
-                ink(0, strokes), .group([ink(0, grouped)]),
-                .other(frame: PageRect(x: 0, y: 0, width: frame, height: 20)),
+                ink(.numbered(1), 0, strokes),
+                .group(PageGroup(id: .numbered(2), items: [ink(.numbered(3), 0, grouped)])),
+                .other(.numbered(4), frame: PageRect(x: 0, y: 0, width: frame, height: 20)),
             ],
             damage: []
         )

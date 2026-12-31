@@ -57,7 +57,7 @@ extension LoadedPage {
         items.reduce(into: []) { ids, item in
             switch item {
             case .ink(let layer): ids.formUnion(layer.strokes.map(\.id))
-            case .group(let members): ids.formUnion(strokeIDs(in: members))
+            case .group(let group): ids.formUnion(strokeIDs(in: group.items))
             default: break
             }
         }

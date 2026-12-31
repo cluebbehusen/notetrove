@@ -14,6 +14,18 @@ private func item(_ number: Int, _ fields: JSONObject) -> JSONValue {
     return .object(item)
 }
 
+/// A connector with everything it needs, and some changes.
+func connector(_ changes: JSONObject) -> JSONObject {
+    var fields: JSONObject = [
+        "type": "connector", "from": ["point": [10, 20]], "to": ["point": [30, 40]], "path": "M10 20 L30 40",
+        "stroke": ["color": "#112233FF", "width": 2],
+    ]
+    for key in changes.keys {
+        fields[key] = changes[key] == .null ? nil : changes[key]
+    }
+    return fields
+}
+
 private func contents(_ items: JSONValue...) -> PageContents {
     Page(id: .numbered(1), width: 600, height: 800, items: items).contents
 }
@@ -41,8 +53,8 @@ private func contents(_ items: JSONValue...) -> PageContents {
         #expect(page.width == 600)
         #expect(page.height == 800)
         #expect(page.damage.isEmpty)
-        guard case .ink(let notes) = page.items[0], case .group(let members) = page.items[1],
-            case .ink(let highlights) = members[0]
+        guard case .ink(let notes) = page.items[0], case .group(let group) = page.items[1],
+            case .ink(let highlights) = group.items[0]
         else {
             Issue.record("wrong items")
             return
@@ -52,7 +64,7 @@ private func contents(_ items: JSONValue...) -> PageContents {
         #expect(highlights.isForHighlights)
         #expect(highlights.isMultiplied)
         #expect(highlights.strokes.map(\.id) == [StrokeID(value: 1)])
-        #expect(members[1] == .other(frame: PageRect(x: 1, y: 2, width: 3, height: 4)))
+        #expect(group.items[1] == .other(.numbered(2), frame: PageRect(x: 1, y: 2, width: 3, height: 4)))
     }
 
     @Test func aLockedLayerStaysLocked() throws {
@@ -124,18 +136,6 @@ private func contents(_ items: JSONValue...) -> PageContents {
             ("asset", ["type": "image", "frame": [0, 0, 1, 1], "asset": "../../secret.png"]),
             ("kind", ["type": "shape", "frame": [0, 0, 1, 1]]),
             ("frame", ["type": "shape", "kind": "ellipse", "frame": [0, 0, 1, 2_000_000]]),
-            ("path", ["type": "connector", "stroke": [:], "path": "L0 0"]),
-            ("stroke", ["type": "connector", "path": "M0 0"]),
-            ("from", ["type": "connector", "stroke": [:], "path": "M0 0"]),
-            ("from", ["type": "connector", "stroke": [:], "path": "M0 0", "from": [:]]),
-            (
-                "from",
-                ["type": "connector", "stroke": [:], "path": "M0 0", "from": ["item": .string(asset), "at": [0, 0]]]
-            ),
-            (
-                "to",
-                ["type": "connector", "stroke": [:], "path": "M0 0", "from": ["point": [0, 0]], "to": ["point": [0]]]
-            ),
             ("strokes", ["type": "ink", "strokes": nil]),
             ("items", ["type": "group"]),
         ] as [(String, JSONObject)]
@@ -146,10 +146,21 @@ private func contents(_ items: JSONValue...) -> PageContents {
         #expect(page.damage.map(\.field) == [field])
     }
 
+    @Test func everyItemHasAnID() {
+        let page = contents(
+            item(1, ["type": "ink", "strokes": []]),
+            item(2, ["type": "shape", "kind": "ellipse", "frame": [0, 0, 1, 1]]),
+            item(3, connector([:])),
+            item(4, ["type": "group", "items": []]),
+            item(5, ["type": "future"])
+        )
+        #expect(page.items.map(\.id) == (1...5).map(ItemID.numbered))
+    }
+
     @Test func itemsNeedTheirOwnID() {
         let one = item(1, ["type": "future"])
         let page = contents(one, one, 7, ["type": "future", "id": "1"], item(2, [:]))
-        #expect(page.items == [.other(frame: nil)])
+        #expect(page.items == [.other(.numbered(1), frame: nil)])
         #expect(page.damage.count == 4)
     }
 

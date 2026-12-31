@@ -13,13 +13,20 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 LECTURE = EXAMPLES / "Distributed Systems.notetrove"
 
 TEXT = {"type": "text", "id": "eeeeeeee-0000-4000-8000-000000000001", "frame": [0, 0, 9, 9], "paragraphs": []}
+SHAPE = {
+    "type": "shape",
+    "id": "aaaaaaaa-0000-4000-8000-000000000093",
+    "kind": "rectangle",
+    "frame": [0, 0, 100, 50],
+    "stroke": {"color": "#000000FF", "width": 1},
+}
 CONNECTOR = {
     "type": "connector",
     "id": "eeeeeeee-0000-4000-8000-000000000002",
     "from": {"point": [0, 0]},
     "to": {"point": [9, 0]},
     "stroke": {"color": "#33415CFF", "width": 1.5},
-    "path": "M0 0 L 4.5,0 C5 1 6 -1 9 0 Z",
+    "path": "M0 0 L 4.5,0 C5 1 6 -1 9 0",
 }
 
 
@@ -151,6 +158,62 @@ class DamageTests(unittest.TestCase):
 
     def test_valid_items_are_accepted(self):
         self.assertEqual(self.errors_after(lambda page: page["items"].extend([TEXT, CONNECTOR])), [])
+
+    def test_invalid_shapes(self):
+        line = {"p": 0, "from": 0, "to": 3, "x": 0, "baseline": 0, "width": 20}
+        label = {"paragraphs": [{"runs": [{"text": "Box"}]}], "lines": [line]}
+        valid = {**SHAPE, "radius": 4, "rotation": -15, "fill": {"color": "#FFFFFFFF"}, "text": label}
+        self.assertEqual(self.errors_after(lambda page: page["items"].append(valid)), [])
+        for changes in (
+            {"kind": None},
+            {"kind": "polygon"},
+            {"kind": "polyline", "points": [[0, 0], [1]]},
+            {"radius": -1},
+            {"rotation": "left"},
+            {"stroke": {"color": "#000000FF"}},
+            {"stroke": {"color": "red", "width": 1}},
+            {"stroke": None},
+            {"fill": {}},
+            {"text": 1},
+            {"text": {"paragraphs": label["paragraphs"]}},
+            {"text": {**label, "size": 0}},
+            {"text": {**label, "color": "red"}},
+            {"text": {**label, "lines": [{**line, "to": 4}]}},
+            {"text": {**label, "lines": [{**line, "to": 2}]}},
+            {"text": {**label, "lines": []}},
+            {"text": {**label, "lines": {}}},
+            {"text": {**label, "lines": [{**line, "width": 0}]}},
+            {"text": {**label, "lines": [{**line, "size": 1e300}]}},
+            {"text": {**label, "paragraphs": [{"runs": [{"text": "Box\n"}]}]}},
+            {"text": {**label, "lines": [{**line, "marker": 1}]}},
+            {"frame": [0, 0, -1, 1]},
+            {"text": {**label, "paragraphs": [{"runs": [{"text": ["B", "o", "x"]}]}]}},
+            {"kind": "polygon", "points": [[0, 0], [3, 1]]},
+            {"text": {**label, "lines": [{**line, "p": 1}]}},
+            {"text": {**label, "lines": [{**line, "x": None}]}},
+            {"text": {**label, "lines": [7]}},
+        ):
+            with self.subTest(changes):
+                shape = {**SHAPE, **changes}
+                self.assertNotEqual(
+                    self.errors_after(lambda page, item=shape: page["items"].append(item)), []
+                )
+
+    def test_invalid_connectors_and_groups(self):
+        for changes in (
+            {"bends": [[1]]},
+            {"path": "M0 0"},
+            {"path": "M0 0 L1 1 Z"},
+            {"path": "M0 0 L1 1 M2 2 L3 3"},
+            {"path": "M0,,0 L1 1"},
+            {"path": "M0 0 L1000001 0"},
+            {"to": {"item": "bad", "at": [0, 0]}},
+            {"type": "group"},
+            {"type": "group", "items": {}},
+        ):
+            with self.subTest(changes):
+                item = {**CONNECTOR, **changes}
+                self.assertNotEqual(self.errors_after(lambda page, i=item: page["items"].append(i)), [])
 
     def test_a_second_file_of_a_page_is_checked_too(self):
         self.path.with_suffix("").write_text("{}")
