@@ -190,6 +190,23 @@ import Testing
         #expect(app.session != nil)
     }
 
+    /// The library is empty at first, and then only these notebooks could be seen.
+    @Test func aMovedLibraryIsShownBesideOldNotebooks() async throws {
+        await createOnDevice("One", "Two")
+        let cloud = folder.appending(path: "Cloud")
+        try FileManager.default.createDirectory(at: cloud, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            at: folder.appending(path: "iPad/Notebooks/Two.notetrove"),
+            to: cloud.appending(path: "Old.notetrove")
+        )
+        let app = await start()
+        let moving = Task { await app.moveLibraryToCloud() }
+        while app.library.place.kind != .cloud { await Task.yield() }
+        await app.library.refresh()
+        await moving.value
+        #expect(app.library.section == .recents && app.library.entries.count == 2)
+    }
+
     /// An empty folder is part of how someone has organized the library.
     @Test(arguments: ["paper.pdf", ".hidden"]) func movesFoldersAndLeavesOtherFiles(_ name: String) async throws {
         await createOnDevice("One")

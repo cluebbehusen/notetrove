@@ -37,6 +37,11 @@ extension LibraryModel {
         section = .recents
     }
 
+    /// While a library was still empty, the app may have changed to what isn't in one.
+    func showLibrary() {
+        if section == .loose { section = .recents }
+    }
+
     /// Another device can have added, renamed, or deleted a library. The one that someone has used last is shown as soon as
     /// it is there.
     func settle() {
