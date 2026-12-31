@@ -39,6 +39,10 @@ extension JSONValue {
         .number(number.rounded(toDecimals: 3))
     }
 
+    init(_ point: PagePoint) {
+        self.init([.rounded(point.x), .rounded(point.y)])
+    }
+
     /// A position from 0 to 1. It is multiplied by the size of something, so it needs more decimals.
     init(relative point: PagePoint) {
         self.init([point.x, point.y].map { .number($0.rounded(toDecimals: 6)) })
