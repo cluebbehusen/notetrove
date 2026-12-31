@@ -31,16 +31,17 @@ public struct PageTransfer: Sendable {
             guard let addition = target.adding(arriving, forHighlights: isHighlight) else { return nil }
             ink.append(addition)
         }
-        let taken = target.contents.items.nestedIDs
+        let taken = Set(target.contents.items.flatMap(\.nested).map(\.id))
         let leaving = source.editableItems.filter { selection.items.contains($0.id) }
         let names = Dictionary(
-            uniqueKeysWithValues: leaving.map { ($0.id, taken.contains($0.id) ? ItemID() : $0.id) }
+            uniqueKeysWithValues: leaving.flatMap(\.nested).map { ($0.id, taken.contains($0.id) ? ItemID() : $0.id) }
         )
         let removed = source.changes(of: selection, strokes: { _ in [] }, items: { _ in [] })
         guard !removed.isEmpty else { return nil }
+        var newIDs = StrokeNames(on: target, besides: Set(strokes.values))
         let items = leaving.compactMap { item in
-            let moved = item.moved(by: place, with: selection.items)
-            return moved.copy(as: names[item.id, default: item.id], renaming: names).fields
+            let moved = item.moved(by: place, with: Set(names.keys))
+            return moved.copy(as: names[item.id, default: item.id], renaming: names) { newIDs.next() }.json
         }
         let inserted = ink + (items.isEmpty ? [] : [.items(.adding(items, to: target))])
         change = .contents([source.page.id: removed, target.page.id: inserted])
@@ -69,12 +70,17 @@ extension LoadedPage {
     /// The same id if it is free on this page, and another one otherwise. An erased stroke still has its id, or the new
     /// one would be erased by the next merge.
     public func freeID(for id: StrokeID, besides others: Set<StrokeID> = []) -> StrokeID {
-        let taken = Self.strokeIDs(in: contents.items).union(page.erasedStrokes).union(others)
+        let taken = takenStrokeIDs.union(others)
         var id = id
         while taken.contains(id) {
             id = .random()
         }
         return id
+    }
+
+    /// Also of strokes that were erased, or a new one would be erased by the next merge.
+    fileprivate var takenStrokeIDs: Set<StrokeID> {
+        Self.strokeIDs(in: contents.items).union(page.erasedStrokes)
     }
 
     private static func strokeIDs(in items: [PageItem]) -> Set<StrokeID> {
@@ -88,13 +94,20 @@ extension LoadedPage {
     }
 }
 
-extension [PageItem] {
-    /// The ids of all items, also of those in groups.
-    fileprivate var nestedIDs: Set<ItemID> {
-        reduce(into: []) { ids, item in
-            ids.insert(item.id)
-            if case .group(let group) = item { ids.formUnion(group.items.nestedIDs) }
+/// Gives new strokes ids that no other stroke of the page has or had. Two strokes with the same id would damage the page.
+public struct StrokeNames {
+    private var taken: Set<StrokeID>
+
+    public init(on page: LoadedPage, besides others: Set<StrokeID> = []) {
+        taken = page.takenStrokeIDs.union(others)
+    }
+
+    public mutating func next() -> StrokeID {
+        var id = StrokeID.random()
+        while !taken.insert(id).inserted {
+            id = .random()
         }
+        return id
     }
 }
 

@@ -57,6 +57,10 @@ import Testing
         #expect(!group.isLocked)
         group.isLocked = true
         #expect(group.isLocked && PageItem(.object(group.fields)) == .group(group))
+        let ink = try self.group(ink).map { item in
+            if case .ink(let layer) = item { .ink(layer.locked(true)) } else { item }
+        }
+        #expect(ink.members[0].object?["locked"] == true && PageItem(.object(ink.fields)) == .group(ink))
         var line = PageConnector(
             from: PagePoint(x: 0, y: 0),
             to: PagePoint(x: 9, y: 9),

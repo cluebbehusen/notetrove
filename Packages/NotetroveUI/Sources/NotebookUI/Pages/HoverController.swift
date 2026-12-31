@@ -94,12 +94,18 @@ final class HoverController: NSObject {
             path.addPath(Self.outline(of: pages.traces.trace(of: stroke, on: page.page), margin: margin))
         }
         for item in items {
-            switch item {
-            case .shape(let shape):
-                path.addPath(Self.band(along: shape.path, radius: (shape.stroke?.width ?? 0) / 2 + margin))
-            case .connector(let connector):
-                path.addPath(Self.band(along: .make(connector.path), radius: connector.stroke.width / 2 + margin))
-            case .ink, .group, .other: break
+            for part in item.nested {
+                switch part {
+                case .shape(let shape):
+                    path.addPath(Self.band(along: shape.path, radius: (shape.stroke?.width ?? 0) / 2 + margin))
+                case .connector(let connector):
+                    path.addPath(Self.band(along: .make(connector.path), radius: connector.stroke.width / 2 + margin))
+                case .ink(let layer):
+                    for stroke in layer.strokes {
+                        path.addPath(Self.outline(of: StrokeTrace(stroke), margin: margin))
+                    }
+                case .group, .other: break
+                }
             }
         }
         var place = page.placeInContent

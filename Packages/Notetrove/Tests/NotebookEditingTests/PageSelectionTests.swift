@@ -152,19 +152,17 @@ import Testing
         #expect(try self.page == before)
     }
 
-    /// This version can't change what is in a group yet, so a connector there couldn't follow.
-    @Test func whatAGroupHoldsAndLockedShapesStayWhereTheyAre() throws {
-        let connector = JSONValue.object(connect(large, small).fields)
-        let group: JSONObject = [
-            "type": .string("group"), "id": .string(ItemID().description), "items": JSONValue([connector]),
+    @Test func lockedItemsCanOnlyBeSelected() throws {
+        var locked = circle
+        locked.isLocked = true
+        let future = JSONValue.object(["type": .string("future"), "id": .string(ItemID().description)])
+        let items = [
+            .object(large.fields), .object(locked.fields), PageGroup.json(members: [.object(small.fields)]),
+            PageGroup.json(members: [future]), future,
         ]
-        var locked = circle.fields
-        locked["locked"] = .bool(true)
-        locked["id"] = .string(ItemID().description)
-        let free = shape(x: 0, y: 0, width: 20, height: 20)
-        let items = [large.fields, small.fields, locked, free.fields, group].map(JSONValue.object)
         let page = LoadedPage(Page(id: PageID(), width: 600, height: 800, items: items))
-        #expect(page.isEditable)
-        #expect(page.editableShapes == [free])
+        #expect(page.selectableItems.map(\.id) == page.contents.items.prefix(3).map(\.id))
+        #expect(page.editableItems.map(\.id) == [large.id, page.contents.items[2].id])
+        #expect(page.item(at: PagePoint(x: 450, y: 100), radius: 4)?.id == circle.id)
     }
 }

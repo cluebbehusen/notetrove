@@ -102,7 +102,9 @@ final class EraserController {
 
     private func items(on page: LoadedPage, along way: [PagePoint], radius: CGFloat) -> [PageItem] {
         page.editableItems.filter { item in
-            guard let trace = item.trace else { return false }
+            // A group could be far larger than what the eraser is on.
+            if case .group = item { return false }
+            let trace = ItemTrace(item)
             return zip(way, way.dropFirst()).contains { trace.isTouched(from: $0, to: $1, radius: radius) }
         }
     }

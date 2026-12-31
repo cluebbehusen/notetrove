@@ -54,9 +54,15 @@ final class PagesSetting {
     }
 
     @discardableResult
-    func write(_ number: UInt32, x: Double = 100, y: Double, in pages: PagesController) throws -> Stroke {
+    func write(
+        _ number: UInt32,
+        x: Double = 100,
+        y: Double,
+        width: Double = 200,
+        in pages: PagesController
+    ) throws -> Stroke {
         let id = pages.session.pageList.pages[0]
-        let points = [StrokePoint(x: x, y: y, width: 4), StrokePoint(x: x + 200, y: y, width: 4)]
+        let points = [StrokePoint(x: x, y: y, width: 4), StrokePoint(x: x + width, y: y, width: 4)]
         let stroke = try #require(Stroke(id: StrokeID(value: number), ink: .pen, color: .black, points: points))
         let layer = try #require(pages.session.pages[id]?.loaded?.layer(forHighlights: false))
         #expect(pages.session.perform(.ink(id, [.adding(stroke, to: layer)])))

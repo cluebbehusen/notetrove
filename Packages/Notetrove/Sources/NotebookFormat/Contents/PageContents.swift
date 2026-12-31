@@ -39,7 +39,7 @@ public struct InkLayer: Hashable, Sendable {
     /// Whether the layer is multiplied with what lies beneath it.
     public let isMultiplied: Bool
     /// Whether editors must leave the layer as it is.
-    public let isLocked: Bool
+    public internal(set) var isLocked: Bool
     public internal(set) var strokes: [Stroke]
 }
 

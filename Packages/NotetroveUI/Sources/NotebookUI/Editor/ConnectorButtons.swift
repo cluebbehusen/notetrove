@@ -9,7 +9,7 @@ struct ConnectorButtons: View {
     var body: some View {
         let isStraight = connector.route == .straight
         Button {
-            perform(.route(isStraight ? .orthogonal : .straight))
+            perform(.look(.route(isStraight ? .orthogonal : .straight)))
         } label: {
             RouteSymbol(isStraight: isStraight)
                 .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
@@ -21,7 +21,7 @@ struct ConnectorButtons: View {
         .accessibilityAddTraits(isStraight ? [] : .isSelected)
         ForEach(heads, id: \.isStart) { head in
             Button {
-                perform(.toggleHead(atStart: head.isStart))
+                perform(.look(.toggleHead(atStart: head.isStart)))
             } label: {
                 Image(systemName: head.symbol)
                     .frame(width: 34, height: 34)

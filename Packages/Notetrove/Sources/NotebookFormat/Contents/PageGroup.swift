@@ -46,6 +46,7 @@ extension PageItem {
     fileprivate func json(replacing old: JSONValue) -> JSONValue {
         guard case .ink(let layer) = self, var fields = old.object else { return fields.map(JSONValue.object) ?? old }
         fields["id"] = .string(layer.id.description)
+        fields["locked"] = layer.isLocked ? .bool(true) : nil
         fields["strokes"] = JSONValue(layer.strokes.map { .object($0.fields) })
         return .object(fields)
     }
@@ -75,6 +76,12 @@ extension PageItem {
 }
 
 extension InkLayer {
+    public func locked(_ isLocked: Bool) -> InkLayer {
+        var layer = self
+        layer.isLocked = isLocked
+        return layer
+    }
+
     /// The same layer under another id and with other strokes.
     public func copy(as id: ItemID, strokes: [Stroke]) -> InkLayer {
         var layer = self

@@ -149,7 +149,7 @@ import UIKit
         let box = try setting.addBox(PageRect(x: 60, y: 60, width: 400, height: 300), in: pages)
         let line = try setting.write(1, x: 120, y: 160, in: pages)
         try tap(60, 110, in: pages)
-        pages.selection.perform(.recolor(0xC23B_2CFF))
+        pages.selection.perform(.look(.color(0xC23B_2CFF)))
         // The writing keeps its color. It wasn't selected.
         #expect(try setting.shapes(in: pages).first?.stroke?.color == PageColor(rgba: 0xC23B_2CFF))
         #expect(try setting.strokes(on: 0, in: pages) == [line])
@@ -241,7 +241,7 @@ import UIKit
         let pages = try await setting.pages()
         try setting.addBox(frame, in: pages)
         try tap(100, 110, in: pages)
-        pages.selection.perform(.recolor(0x0000_00FF))
+        pages.selection.perform(.look(.color(0x0000_00FF)))
         await pages.session.undo()
         #expect(try setting.shapes(in: pages).isEmpty)
     }

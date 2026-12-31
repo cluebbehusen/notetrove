@@ -10,6 +10,10 @@ public struct PageSelection: Hashable, Sendable {
 
     public var isEmpty: Bool { strokes.isEmpty && items.isEmpty }
 
+    public func union(_ other: PageSelection) -> PageSelection {
+        PageSelection(strokes: strokes.union(other.strokes), items: items.union(other.items))
+    }
+
     public func subtracting(_ other: PageSelection) -> PageSelection {
         PageSelection(strokes: strokes.subtracting(other.strokes), items: items.subtracting(other.items))
     }

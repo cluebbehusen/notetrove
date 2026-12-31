@@ -1,11 +1,11 @@
 public import NotebookFormat
 
 extension PageContents {
-    /// The strokes, shapes, and connectors that differ from an earlier state of the page, or `nil` if anything else
+    /// The strokes, shapes, connectors, and groups that differ from an earlier state of the page, or `nil` if anything else
     /// differs too.
     ///
-    /// Drawing their places again is much quicker than drawing the whole page. It isn't enough if something in a group has
-    /// changed, or the order of the items.
+    /// Drawing their places again is much quicker than drawing the whole page. It isn't enough if the order of the items
+    /// has changed.
     public func changes(since old: PageContents) -> PageSelection? {
         guard old.width == width, old.height == height, old.background == background, old.damage == damage else {
             return nil
@@ -20,8 +20,8 @@ extension PageContents {
             switch (before[id], after[id]) {
             case (.ink(let old)?, .ink(let new)?) where old.isLike(new):
                 changed.strokes.formUnion(new.changes(since: old))
-            case (.shape?, .shape?), (.connector?, .connector?), (.shape?, nil), (nil, .shape?), (.connector?, nil),
-                (nil, .connector?):
+            case (.shape?, .shape?), (.connector?, .connector?), (.group?, .group?), (.shape?, nil), (nil, .shape?),
+                (.connector?, nil), (nil, .connector?), (.group?, nil), (nil, .group?):
                 if before[id] != after[id] { changed.items.insert(id) }
             default:
                 if before[id] != after[id] { return nil }

@@ -34,7 +34,8 @@ import Testing
         #expect(parts(of: page.removing(selection)) == ([.numbered(2), .numbered(3)], [2]))
         #expect(page.removing(PageSelection()) == page)
         let both = PageSelection(strokes: [StrokeID(value: 1), StrokeID(value: 2)], items: [.numbered(1)])
-        #expect(both.subtracting(selection) == PageSelection(strokes: [StrokeID(value: 2)]))
+        let second = PageSelection(strokes: [StrokeID(value: 2)])
+        #expect(both.subtracting(selection) == second && second.union(selection) == both)
         #expect(PageSelection().isEmpty && !selection.isEmpty && !PageSelection(items: [.numbered(1)]).isEmpty)
     }
 

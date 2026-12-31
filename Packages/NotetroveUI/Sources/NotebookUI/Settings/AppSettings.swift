@@ -23,6 +23,11 @@ final class AppSettings {
         didSet { store.set(holdsToMakeShapes, forKey: "holdsToMakeShapes") }
     }
 
+    /// Whether shapes line up with others while they are moved.
+    var snapsToShapes: Bool {
+        didSet { store.set(snapsToShapes, forKey: "snapsToShapes") }
+    }
+
     var railEdge: RailEdge {
         didSet { store.set(railEdge.rawValue, forKey: "railEdge") }
     }
@@ -58,6 +63,7 @@ final class AppSettings {
         self.store = store
         paper = store.string(forKey: "paper").flatMap(Paper.init) ?? .matchSystem
         drawsWithFinger = store.bool(forKey: "drawsWithFinger")
+        snapsToShapes = store.object(forKey: "snapsToShapes") as? Bool ?? true
         holdsToMakeShapes = store.object(forKey: "holdsToMakeShapes") as? Bool ?? true
         railEdge = store.string(forKey: "railEdge").flatMap(RailEdge.init) ?? .left
         palette = store.string(forKey: "palette").flatMap(PaletteLayout.Shape.init) ?? .arc

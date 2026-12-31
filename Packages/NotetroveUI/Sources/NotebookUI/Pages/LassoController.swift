@@ -76,7 +76,7 @@ final class LassoController {
             let strokes = loaded.editableLayers.flatMap(\.strokes).filter { stroke in
                 pages.traces.trace(of: stroke, on: page.page).isMostly(in: region)
             }
-            let items = loaded.editableItems.filter { $0.trace?.isMostly(in: region) == true }
+            let items = loaded.editableItems.filter { ItemTrace($0).isMostly(in: region) }
             pages.selection.select(
                 PageSelection(strokes: Set(strokes.map(\.id)), items: Set(items.map(\.id))),
                 on: page

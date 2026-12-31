@@ -31,6 +31,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Snap to Other Shapes", isOn: $settings.snapsToShapes)
                     Toggle("Draw with a Finger", isOn: $settings.drawsWithFinger)
                 }
             }

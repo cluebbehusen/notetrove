@@ -48,9 +48,11 @@ import Testing
 
     @Test func showsWhereConnectorsWillBe() throws {
         let moved = second.moved(by: .translation(x: 10, y: 0))
-        let followers = try page.followers(of: [moved], besides: PageSelection(items: [moved.id]))
-        #expect(followers.map(\.path.text) == ["M100 30L310 30"])
-        #expect(try page.followers(of: [moved], besides: PageSelection(items: [moved.id, line.id])).isEmpty)
+        let followers = try page.followers(of: [.shape(moved)])
+        #expect(followers.compactMap(\.connector?.path.text) == ["M100 30L310 30"])
+        #expect(try page.followers(of: [.shape(moved), .connector(line)]).isEmpty)
+        // The page has to hide them before anything has moved.
+        #expect(try page.followers(of: [.shape(second)]) == [.connector(line)])
     }
 
     /// Other software can have drawn a line in its own way.
@@ -99,7 +101,9 @@ import Testing
     @Test func copiesAreConnectedToEachOther() throws {
         let distance = PageTransform.translation(x: 0, y: 200)
         let all: Set = [first.id, second.id, line.id]
-        try change(first.id, second.id, line.id) { [$0, $0.copy(as: ItemID()).moved(by: distance, with: all)] }
+        try change(first.id, second.id, line.id) {
+            [$0, $0.copy(as: ItemID(), newID: StrokeID.random).moved(by: distance, with: all)]
+        }
         let shapes = try page.editableShapes
         let copy = try #require(try connectors.last)
         #expect(try connectors.first == line)
