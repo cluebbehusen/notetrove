@@ -10,15 +10,34 @@ public struct PageContents: Hashable, Sendable {
     public let damage: [DamageError]
 }
 
-public indirect enum PageItem: Hashable, Sendable {
+public enum PageItem: Hashable, Sendable {
     case ink(InkLayer)
-    case group([PageItem])
+    case shape(PageShape)
+    case connector(PageConnector)
+    case group(PageGroup)
     /// An item that this version of the app can't draw. The place of its frame is marked on the page, if it has one.
-    case other(frame: PageRect?)
+    case other(ItemID, frame: PageRect?)
+
+    public var id: ItemID {
+        switch self {
+        case .ink(let layer): layer.id
+        case .shape(let shape): shape.id
+        case .connector(let connector): connector.id
+        case .group(let group): group.id
+        case .other(let id, _): id
+        }
+    }
+}
+
+/// Items that belong together. They are drawn at the place of the group.
+public struct PageGroup: Hashable, Sendable {
+    public let id: ItemID
+    public let items: [PageItem]
 }
 
 /// Strokes from bottom to top.
 public struct InkLayer: Hashable, Sendable {
+    public let id: ItemID
     /// The position among the items of the page or group.
     public let index: Int
     /// Whether new highlighter strokes go here instead of notes.
@@ -34,6 +53,7 @@ extension PageContents {
     /// The same page with other strokes in one of its layers, without reading all of it again.
     public func replacingStrokes(of layer: InkLayer, with strokes: [Stroke]) -> PageContents {
         let new = InkLayer(
+            id: layer.id,
             index: layer.index,
             isForHighlights: layer.isForHighlights,
             isMultiplied: layer.isMultiplied,
@@ -52,6 +72,24 @@ extension PageContents {
     }
 }
 
+extension PageContents {
+    /// The typed text in shapes and on connectors, for people who can't see it.
+    public var labels: [String] {
+        Self.labels(in: items)
+    }
+
+    private static func labels(in items: [PageItem]) -> [String] {
+        items.flatMap { item -> [String] in
+            switch item {
+            case .shape(let shape): [shape.label?.plainText].compactMap(\.self)
+            case .connector(let connector): [connector.label?.plainText].compactMap(\.self)
+            case .group(let group): labels(in: group.items)
+            case .ink, .other: []
+            }
+        }
+    }
+}
+
 extension Page {
     public var contents: PageContents {
         var reader = ContentsReader()
@@ -63,7 +101,7 @@ private struct ContentsReader {
     private static let deepestGroup = 16
 
     private var damage: [DamageError] = []
-    private var itemIDs: Set<String> = []
+    private var itemIDs: Set<ItemID> = []
     private var strokeIDs: Set<StrokeID> = []
 
     mutating func read(_ page: Page) -> PageContents {
@@ -94,7 +132,7 @@ private struct ContentsReader {
 
     private mutating func readItems(_ items: [JSONValue], depth: Int) -> [PageItem] {
         items.enumerated().compactMap { index, json in
-            guard let item = json.object, let id = item["id"]?.string, PageID(id) != nil,
+            guard let item = json.object, let id = item["id"]?.string.flatMap(ItemID.init),
                 let type = item["type"]?.string,
                 itemIDs.insert(id).inserted
             else {
@@ -102,21 +140,26 @@ private struct ContentsReader {
                 return nil
             }
             switch type {
-            case "ink": return readLayer(item, index: index, place: "ink \(id)")
-            case "group": return readGroup(item, depth: depth, place: "group \(id)")
+            case "ink": return readLayer(item, id, index: index)
+            case "group": return readGroup(item, id, depth: depth)
+            case "shape":
+                return attempt { () throws(DamageError) in
+                    try PageShape(item, id: id).map(PageItem.shape) ?? .other(id, frame: PageRect(item["frame"]))
+                }
+            case "connector": return attempt { () throws(DamageError) in .connector(try PageConnector(item, id: id)) }
             default:
                 if let field = item.damagedField(type: type) {
                     damage.append(DamageError(place: "\(type) \(id)", field: field))
                     return nil
                 }
-                return .other(frame: PageRect(item["frame"]))
+                return .other(id, frame: PageRect(item["frame"]))
             }
         }
     }
 
-    private mutating func readLayer(_ item: JSONObject, index: Int, place: String) -> PageItem? {
+    private mutating func readLayer(_ item: JSONObject, _ id: ItemID, index: Int) -> PageItem? {
         guard let entries = item["strokes"]?.elements else {
-            damage.append(DamageError(place: place, field: "strokes"))
+            damage.append(DamageError(place: "ink \(id)", field: "strokes"))
             return nil
         }
         let strokes = entries.compactMap { json -> Stroke? in
@@ -129,6 +172,7 @@ private struct ContentsReader {
         }
         return .ink(
             InkLayer(
+                id: id,
                 index: index,
                 isForHighlights: item["role"] == .string("highlight"),
                 isMultiplied: item["blend"] == .string("multiply"),
@@ -138,12 +182,12 @@ private struct ContentsReader {
         )
     }
 
-    private mutating func readGroup(_ item: JSONObject, depth: Int, place: String) -> PageItem? {
+    private mutating func readGroup(_ item: JSONObject, _ id: ItemID, depth: Int) -> PageItem? {
         guard depth < Self.deepestGroup, let members = item["items"]?.elements else {
-            damage.append(DamageError(place: place, field: "items"))
+            damage.append(DamageError(place: "group \(id)", field: "items"))
             return nil
         }
-        return .group(readItems(members, depth: depth + 1))
+        return .group(PageGroup(id: id, items: readItems(members, depth: depth + 1)))
     }
 }
 
@@ -154,23 +198,9 @@ extension JSONObject {
             switch type {
             case "text": [("frame", hasFrame), ("paragraphs", self["paragraphs"]?.elements != nil)]
             case "image": [("frame", hasFrame), ("asset", self["asset"]?.string.flatMap(AssetName.init) != nil)]
-            case "shape": [("frame", hasFrame), ("kind", self["kind"]?.string != nil)]
-            case "connector":
-                [
-                    ("path", self["path"]?.string.flatMap(PathData.init) != nil),
-                    ("stroke", self["stroke"]?.object != nil),
-                    ("from", hasEnd("from")), ("to", hasEnd("to")),
-                ]
             default: []
             }
         return checks.first { !$0.isValid }?.field
-    }
-
-    /// Whether an end of a connector is attached to an item or has a position of its own.
-    private func hasEnd(_ field: String) -> Bool {
-        guard let end = self[field]?.object else { return false }
-        return end["item"]?.string.flatMap(PageID.init) != nil
-            ? end["at"]?.coordinates(count: 2) != nil : end["point"]?.coordinates(count: 2) != nil
     }
 
     private var hasFrame: Bool {

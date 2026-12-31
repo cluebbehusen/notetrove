@@ -16,6 +16,16 @@ import Testing
         #expect(PathData(path.text) == path)
     }
 
+    @Test func everyPointCanBeMoved() throws {
+        let path = try #require(PathData("M0 0L1 2Q3 4 5 6C7 8 9 10 11 12Z"))
+        #expect(path.points.map(\.x) == [0, 1, 3, 5, 7, 9, 11])
+        let end = PagePoint(x: 50, y: 60)
+        #expect(
+            PathData(path.elements.map { $0.ending(at: end) }).text == "M50 60L50 60Q3 4 50 60C7 8 9 10 50 60Z"
+        )
+        #expect(path.map { PagePoint(x: $0.x + 1, y: $0.y) }.text == "M1 0L2 2Q4 4 6 6C8 8 10 10 12 12Z")
+    }
+
     @Test func roundsToThreeDecimals() {
         #expect(PathData([.move(PagePoint(x: 1.0 / 3, y: -0.0001))]).text == "M0.333 0")
     }

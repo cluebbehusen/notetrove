@@ -15,6 +15,8 @@ INKS = {"pen", "monoline", "fountain", "reed", "marker", "pencil", "crayon", "wa
 ITEM_TYPES = {"ink", "text", "image", "shape", "connector", "group"}
 SHAPES = {"rectangle", "ellipse", "triangle", "diamond", "polygon", "polyline"}
 DEEPEST_GROUP = 16
+TEXT_SIZES = (0.1, 10_000)
+LINE_BREAK = re.compile("[\n\r\v\f\x85\u2028\u2029]")
 
 STROKE_ID = re.compile(r"[0-9a-f]{8}")
 ASSET_NAME = re.compile(r"([0-9a-f]{64})\.[a-z0-9]{1,8}")
@@ -23,7 +25,7 @@ NUMBER = r"-?[0-9]+(?:\.[0-9]+)?"
 
 
 def path_command(letters, count):
-    return rf"[{letters}]\s*{NUMBER}(?:[\s,]+{NUMBER}){{{count - 1}}}\s*"
+    return rf"[{letters}]\s*{NUMBER}(?:(?:\s*,\s*|\s+){NUMBER}){{{count - 1}}}\s*"
 
 
 PATH = re.compile(
@@ -46,6 +48,10 @@ class Report:
 
 def matches(pattern, value):
     return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
+def is_path(value):
+    return matches(PATH, value) and all(abs(float(n)) <= LARGEST_VALUE for n in re.findall(NUMBER, value))
 
 
 def are_numbers(value, count):
@@ -91,7 +97,7 @@ def check_stroke(stroke, place, report):
     if "transform" in stroke and not are_numbers(stroke["transform"], 6):
         report.error(place, "transform needs six numbers")
     mask = stroke.get("mask")
-    if mask is not None and not (isinstance(mask, dict) and matches(PATH, mask.get("d"))):
+    if mask is not None and not (isinstance(mask, dict) and is_path(mask.get("d"))):
         report.error(place, "mask is not a valid path")
 
 
@@ -101,6 +107,8 @@ def check_connector_end(name, end, item_ids, place, report):
             report.error(place, f"{name} needs an item or a point")
     elif not are_numbers(end.get("at"), 2) or not all(0 <= v <= 1 for v in end["at"]):
         report.error(place, f"{name} needs a position from 0 to 1")
+    elif not matches(UUID, end["item"]):
+        report.error(place, f"{name} needs the id of an item")
     elif end["item"] not in item_ids:
         report.warn(place, f"{name} refers to a missing item, keep the stored path")
 
@@ -117,16 +125,111 @@ def check_text(text, place, report):
         report.error(place, "paragraphs is missing")
 
 
+def is_number(value, lowest, highest=LARGEST_VALUE):
+    return are_numbers([value], 1) and lowest <= value <= highest
+
+
+def is_line(line, count):
+    if not isinstance(line, dict) or not all(is_integer(line.get(name)) for name in ("p", "from", "to")):
+        return False
+    if not are_numbers([line.get(name) for name in ("x", "baseline", "width")], 3):
+        return False
+    if not isinstance(line.get("marker", ""), str):
+        return False
+    return 0 <= line["p"] < count and is_number(line.get("size", 15), *TEXT_SIZES)
+
+
+def is_complete(text, lines):
+    """Whether every character is in one line. Only spaces at which a line was broken are in none."""
+    position = 0
+    for line in lines:
+        if not position <= line["from"] <= line["to"] <= len(text) or text[position : line["from"]].strip():
+            return False
+        if line["width"] <= 0 and text[line["from"] : line["to"]].strip():
+            return False
+        position = line["to"]
+    return not text[position:].strip()
+
+
+def is_label(label):
+    paragraphs, lines = label["paragraphs"], label["lines"]
+    if not isinstance(paragraphs, list) or not isinstance(lines, list):
+        return False
+    runs = [[run["text"] for run in paragraph["runs"]] for paragraph in paragraphs]
+    if any(not isinstance(text, str) or LINE_BREAK.search(text) for texts in runs for text in texts):
+        return False
+    if not all(is_line(line, len(runs)) for line in lines):
+        return False
+    lines_of = [[] for _ in runs]
+    for line in lines:
+        lines_of[line["p"]].append(line)
+    return (
+        all(is_complete("".join(run), lines) for run, lines in zip(runs, lines_of, strict=True))
+        and is_number(label.get("size", 15), *TEXT_SIZES)
+        and matches(COLOR, label.get("color", "#000000FF"))
+    )
+
+
+def check_label(item, place, report):
+    """Text in a shape or on a connector. Nobody could see a part of it that is in no line."""
+    try:
+        is_valid = "text" not in item or is_label(item["text"])
+    except (KeyError, TypeError, AttributeError):
+        is_valid = False
+    if not is_valid:
+        report.error(place, "text needs paragraphs and lines that fit them")
+
+
+def check_line_style(item, place, report):
+    style = item.get("stroke")
+    if (
+        not isinstance(style, dict)
+        or not is_number(style.get("width"), 0)
+        or not matches(COLOR, style.get("color"))
+    ):
+        report.error(place, "stroke needs a color and a width")
+
+
+def are_points(value, least, largest=LARGEST_VALUE, lowest=-LARGEST_VALUE):
+    return (
+        isinstance(value, list)
+        and len(value) >= least
+        and all(are_numbers(point, 2) and all(lowest <= n <= largest for n in point) for point in value)
+    )
+
+
 def check_shape(shape, place, report):
-    if shape.get("kind") not in SHAPES:
-        report.warn(place, f"unknown shape {shape.get('kind')!r}, draw its frame")
+    kind = shape.get("kind")
+    if not isinstance(kind, str):
+        report.error(place, "kind is missing")
+    elif kind not in SHAPES:
+        report.warn(place, f"unknown shape {kind!r}, mark its frame")
+        return
+    if are_numbers(shape.get("frame"), 4) and min(shape["frame"][2:]) < 0:
+        report.error(place, "frame has a negative size")
+    if kind in ("polygon", "polyline") and not are_points(shape.get("points"), 2, 1, 0):
+        report.error(place, "points needs at least two pairs of numbers from 0 to 1")
+    if kind == "rectangle" and not is_number(shape.get("radius", 0), 0):
+        report.error(place, "radius is out of range")
+    if not is_number(shape.get("rotation", 0), -LARGEST_VALUE):
+        report.error(place, "rotation is out of range")
+    if "stroke" in shape:
+        check_line_style(shape, place, report)
+    if "fill" in shape and not (
+        isinstance(shape["fill"], dict) and matches(COLOR, shape["fill"].get("color"))
+    ):
+        report.error(place, "fill needs a color")
+    check_label(shape, place, report)
 
 
 def check_connector(connector, place, report):
-    if not matches(PATH, connector.get("path")):
-        report.error(place, "path is not valid")
-    if not isinstance(connector.get("stroke"), dict):
-        report.error(place, "stroke is missing")
+    path = connector.get("path")
+    if not is_path(path) or path.count("M") != 1 or "Z" in path or not set("LQC").intersection(path):
+        report.error(place, "path is not one line")
+    if not are_points(connector.get("bends", []), 0):
+        report.error(place, "bends must be pairs of numbers")
+    check_line_style(connector, place, report)
+    check_label(connector, place, report)
 
 
 ITEM_CHECKS = {"ink": check_layer, "text": check_text, "shape": check_shape, "connector": check_connector}
@@ -138,6 +241,8 @@ def check_item(item, item_ids, place, report):
         report.warn(place, "unknown type of item, keep it")
     if kind in ("text", "image", "shape") and not are_numbers(item.get("frame"), 4):
         report.error(place, "frame needs four numbers")
+    if kind == "group" and not isinstance(item.get("items"), list):
+        report.error(place, "items is missing")
     if kind in ITEM_CHECKS:
         ITEM_CHECKS[kind](item, place, report)
     if kind == "connector":

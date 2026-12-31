@@ -80,7 +80,7 @@ let package = Package(
         ),
         .testTarget(
             name: "NotebookRenderTests",
-            dependencies: ["NotebookRender", "NotebookFormat"],
+            dependencies: ["TestSupport", "NotebookRender", "NotebookFormat"],
             swiftSettings: settings
         ),
         .target(

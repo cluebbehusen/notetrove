@@ -11,6 +11,7 @@
 #endif
 
 public import NotebookFormat
+import PencilKit
 
 extension PageColor {
     public init(_ color: PlatformColor) {
@@ -30,6 +31,15 @@ extension PageColor {
                 value << 8 | UInt32((min(max(component, 0), 1) * 255).rounded())
             }
         )
+    }
+
+    /// How ink of this color looks on dark paper.
+    var asDarkInk: PageColor {
+        #if canImport(UIKit)
+            PageColor(PKInkingTool.convertColor(platformColor, from: .light, to: .dark))
+        #else
+            PageColor(PKInkingToolReference.invertColor(cgColor).takeUnretainedValue())
+        #endif
     }
 
     var cgColor: CGColor {

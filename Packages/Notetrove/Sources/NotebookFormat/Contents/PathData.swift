@@ -6,6 +6,28 @@ public struct PathData: Hashable, Sendable {
         case quadratic(PagePoint, PagePoint)
         case cubic(PagePoint, PagePoint, PagePoint)
         case close
+
+        /// The same line or curve with another end.
+        public func ending(at point: PagePoint) -> Element {
+            switch self {
+            case .move: .move(point)
+            case .line: .line(point)
+            case .quadratic(let control, _): .quadratic(control, point)
+            case .cubic(let first, let second, _): .cubic(first, second, point)
+            case .close: .close
+            }
+        }
+    }
+
+    /// Whether this is one line that isn't closed.
+    var isOpenLine: Bool {
+        elements.count > 1
+            && elements.dropFirst().allSatisfy { element in
+                switch element {
+                case .line, .quadratic, .cubic: true
+                case .move, .close: false
+                }
+            }
     }
 
     public let elements: [Element]
@@ -30,6 +52,32 @@ public struct PathData: Hashable, Sendable {
 
     public var text: String {
         elements.map(Self.text).joined()
+    }
+
+    /// The points of all elements in order, including those that only pull at a curve.
+    public var points: [PagePoint] {
+        elements.flatMap { element -> [PagePoint] in
+            switch element {
+            case .move(let point), .line(let point): [point]
+            case .quadratic(let control, let end): [control, end]
+            case .cubic(let first, let second, let end): [first, second, end]
+            case .close: []
+            }
+        }
+    }
+
+    public func map(_ move: (PagePoint) -> PagePoint) -> PathData {
+        PathData(
+            elements.map { element in
+                switch element {
+                case .move(let point): .move(move(point))
+                case .line(let point): .line(move(point))
+                case .quadratic(let control, let end): .quadratic(move(control), move(end))
+                case .cubic(let first, let second, let end): .cubic(move(first), move(second), move(end))
+                case .close: .close
+                }
+            }
+        )
     }
 
     private static func text(for element: Element) -> String {
